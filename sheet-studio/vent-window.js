@@ -1,0 +1,57 @@
+"use strict";
+
+const localKey=document.querySelector('meta[name="local-token"]').content;
+let canceling=false;
+
+async function api(path, body) {
+  const options={headers:{"X-Local-Token":localKey}};
+  if(body!==undefined){
+    options.method="POST";
+    options.headers["Content-Type"]="application/json";
+    options.body=JSON.stringify(body);
+  }
+  let response;
+  try { response=await fetch(path,options); }
+  catch { throw Error("Открой окно «Вентиляция» заново."); }
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error||"Не удалось выполнить действие.");
+  return data;
+}
+
+async function cancelCadCommand(){
+  if(canceling)return;
+  canceling=true;
+  try{
+    const current=await api("/api/cad");
+    const result=await api("/api/cad/cancel",{document:current.document});
+    notifyTool(result.cancelled?"Команда отменена.":"В AutoCAD нет активной команды.");
+  }catch(e){notifyTool(e.message,true);}
+  finally{canceling=false;}
+}
+
+function notifyTool(message,error){
+  if(window.roomStatus)window.roomStatus(message,error);
+  else window.ductTools?.status(message,error);
+}
+const params=new URLSearchParams(location.search);
+const utilityHost=params.get("host")==="1" ? window.chrome?.webview : null;
+if(utilityHost){
+  window.openOwnedRoom=()=>utilityHost.postMessage({action:"open-tool",tool:"room"});
+  window.closeUtility=()=>utilityHost.postMessage({action:"close-tool"});
+}else{
+  window.closeUtility=()=>window.close();
+}
+async function bootUtility(){
+  if(window.openRoomArea){window.openRoomArea();return;}
+  const tool=params.get("tool")||"node";
+  const ticket=params.get("ticket");
+  const source=ticket?await api("/api/window/source",{ticket}):{};
+  const start=()=>window.ductTools.open(tool,source);
+  document.getElementById("open-vent").onclick=start;
+  start();
+}
+void bootUtility().catch(e=>{document.body.textContent=e.message;});
+const pulse=()=>api("/api/pulse").catch(e=>notifyTool(e.message,true));
+pulse();
+setInterval(pulse,25000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulse();});

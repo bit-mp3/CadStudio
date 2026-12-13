@@ -1,0 +1,11 @@
+* text=auto
+*.cs text eol=lf
+*.py text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.iss text eol=crlf
+*.json text eol=lf
+*.lsp -text
+*.lin -text
+*.cuix binary
+*.png binary

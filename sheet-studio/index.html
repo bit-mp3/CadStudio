@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="local-token" content="__LOCAL_TOKEN__">
+  <title>Листы и штампы</title>
+  <link rel="stylesheet" href="/style.css">
+  <!--STAMP_ASSETS-->
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span id="brand-title">Листы и штампы</span></div>
+    <div class="top-tools">
+      <button id="open-commands" type="button" class="pin-button">Команды AutoCAD</button>
+      <button id="pin-window" type="button" class="pin-button" aria-pressed="false">Поверх окон</button>
+      <button id="cancel-main-command" type="button" class="pin-button" data-cancel-cad aria-label="Снять команду AutoCAD" hidden>Снять команду</button>
+      <div class="connection" role="status"><span id="cad-light" class="light" aria-hidden="true"></span><span id="cad-state">Проверяем AutoCAD</span></div>
+    </div>
+  </header>
+  <main>
+    <section id="compact-menu" aria-labelledby="compact-title" hidden>
+      <h1 id="compact-title">Оформление чертежей</h1>
+      <div class="compact-search-box">
+        <input id="compact-search" type="search" aria-label="Поиск по командам AutoCAD" placeholder="Найти команду…" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="compact-groups" class="compact-groups" aria-busy="true"></div>
+      <div id="compact-results" class="compact-commands compact-results" hidden></div>
+      <p id="compact-note" class="compact-note" role="status">Загружаем команды…</p>
+    </section>
+    <button id="compact-back" type="button" class="text-button" hidden><span aria-hidden="true">‹</span> Инструменты оформления</button>
+    <div class="page-head" id="editor-heading">
+      <div>
+        <h1 id="editor-title" tabindex="-1">Основная надпись</h1>
+        <p id="active-layout"><span id="active-layout-name">Лист AutoCAD</span> <span id="active-paper-size" hidden></span></p>
+        <p id="paper-setup-note" class="paper-note" role="status" hidden></p>
+      </div>
+      <div class="page-actions">
+        <button id="open-book" type="button" class="secondary">Ведомость листов</button>
+        <button id="refresh-cad" type="button" class="secondary">Обновить лист</button>
+        <button id="place-current" type="button" class="primary">Применить к листу</button>
+      </div>
+    </div>
+    <div class="workspace" id="editor-workspace">
+      <nav class="compact-editor-tabs" id="compact-editor-tabs" aria-label="Раздел редактора" hidden>
+        <button type="button" data-editor-tab="paper" aria-pressed="true">Формат листа</button>
+        <button type="button" data-editor-tab="stamp" aria-pressed="false">Поля штампа</button>
+      </nav>
+      <section id="stamp-editor" class="editor" aria-label="Редактор штампа">
+        <div id="stamp-form-options" class="stamp-form-options" hidden></div>
+        <nav class="tabs" aria-label="Поля штампа">
+          <button type="button" aria-pressed="true" data-page="main-fields">Данные листа</button>
+          <button type="button" aria-pressed="false" data-page="people-fields">Подписи</button>
+          <button type="button" aria-pressed="false" data-page="revision-fields">Изменения</button>
+        </nav>
+        <div class="editor-body">
+          <section id="main-fields" class="fields" aria-label="Данные листа">
+            <label class="wide">Обозначение документа<input id="code" maxlength="64" placeholder="Например, 24-ВК" autocomplete="off"></label>
+            <label class="wide">Объект строительства<textarea id="object" rows="2" maxlength="160" placeholder="Наименование объекта"></textarea></label>
+            <label class="wide">Здание или сооружение<input id="section" maxlength="75" placeholder="Наименование здания или сооружения"></label>
+            <label class="wide">Наименование листа<textarea id="title" rows="2" maxlength="100" placeholder="План на отметке 0.000"></textarea></label>
+            <label class="wide">Организация<input id="organization" maxlength="60" placeholder="Название организации"></label>
+            <label>Стадия<input id="stage" maxlength="8" placeholder="Р"></label>
+            <label>Лист<input id="number" maxlength="8" inputmode="numeric" placeholder="1"></label>
+            <label>Листов<input id="total" maxlength="8" inputmode="numeric" placeholder="6"></label>
+            <label hidden>Масса изделия<input id="mass" maxlength="16"></label>
+            <label hidden>Масштаб<input id="scale" maxlength="16" placeholder="1:10"></label>
+            <label class="wide" hidden>Обозначение материала<input id="material" maxlength="65"></label>
+          </section>
+          <section id="people-fields" aria-label="Подписи" hidden>
+            <div class="signature-bar">
+              <label>Набор должностей<select id="signature-set"></select></label>
+              <button id="apply-signatures" type="button" class="secondary compact">Применить</button>
+              <button id="undo-signatures" type="button" class="text-button" disabled>Отменить</button>
+            </div>
+            <p id="signature-summary" class="signature-hint"></p>
+            <details id="signature-library">
+              <summary>Сохранить свой набор</summary>
+              <div class="signature-bar">
+                <label>Название набора<input id="signature-name" maxlength="40" placeholder="Например, Моя группа ОВ"></label>
+                <button id="save-signatures" class="secondary compact" type="button">Сохранить</button>
+              </div>
+              <label class="check-line"><input type="checkbox" id="save-signers"> С фамилиями, подписями и датами</label>
+              <p class="signature-hint">Набор останется на этом компьютере в текущем профиле редактора.</p>
+            </details>
+            <p id="signature-feedback" class="signature-hint" role="status" hidden></p>
+            <div id="signature-rows" class="rows"></div>
+          </section>
+          <section id="revision-fields" class="rows" aria-label="Изменения" hidden></section>
+          <details id="stamp-detail"><summary>Предпросмотр штампа</summary>
+            <canvas id="stamp-detail-canvas" aria-label="Основная надпись с данными редактора"></canvas>
+          </details>
+        </div>
+        <footer class="editor-footer">
+          <span id="save-state" role="status">Загружаем данные</span>
+          <button id="read-stamp" class="text-button" type="button">Считать с листа</button>
+          <button id="fill-selected" class="text-button" type="button">Заполнить выделенный штамп</button>
+        </footer>
+      </section>
+      <aside class="right-side" aria-label="Настройки и предпросмотр листа">
+        <section class="preview-card">
+          <div id="standard-tabs" class="standard-tabs" role="tablist" aria-label="Стандарт формата" hidden>
+            <button id="format-gost" type="button" role="tab" data-standard="gost" aria-controls="paper-options" aria-selected="true">ГОСТ 2.301-68</button>
+            <button id="format-iso" type="button" role="tab" data-standard="iso" aria-controls="paper-options" aria-selected="false" tabindex="-1">ISO 216</button>
+            <button id="format-manual" type="button" role="tab" data-standard="manual" aria-controls="paper-options" aria-selected="false" tabindex="-1">Ручной размер</button>
+          </div>
+          <div class="sheet-preview">
+            <div class="preview-head">
+              <div><h2 id="sheet-preview-title">Предпросмотр листа</h2><p id="paper-size" role="status">420 × 297 мм</p></div>
+              <button type="button" id="zoom-stamp" class="secondary compact" aria-pressed="false">Крупно</button>
+            </div>
+            <div class="drawing-pad">
+              <canvas id="preview" width="600" height="420" aria-label="Расположение рамки и штампа на листе"></canvas>
+            </div>
+          </div>
+          <div id="paper-options" class="paper-settings">
+            <label>Формат листа
+              <select id="format"></select>
+            </label>
+            <label>Ориентация
+              <select id="orientation"><option value="auto">По листу</option><option value="landscape">Альбомная</option><option value="portrait">Книжная</option></select>
+            </label>
+            <label>Кратность по ГОСТ
+              <select id="multiple"></select>
+            </label>
+            <label hidden>Ширина рамки, мм<input id="custom_width" type="number" min="26" max="5000" step="0.1" required></label>
+            <label hidden>Высота рамки, мм<input id="custom_height" type="number" min="26" max="5000" step="0.1" required></label>
+            <label>Нижнее поле, мм
+              <select id="bottom_margin"><option>5</option><option>10</option><option>15</option><option>20</option></select>
+            </label>
+            <div id="frame-numbering-options" class="frame-numbering" hidden>
+              <label>Номер листа в томе
+                <select id="frame-numbering">
+                  <option value="none">Без номера</option>
+                  <option value="auto">Автоматически</option>
+                  <option value="manual">Вручную</option>
+                </select>
+              </label>
+              <label id="frame-volume-control" hidden>Номер
+                <input id="frame-volume-number" type="number" min="1" max="9999" step="1" required disabled>
+              </label>
+              <p id="frame-numbering-order" class="paper-note" hidden>По порядку вкладок листов.</p>
+            </div>
+            <p id="tabular-a4-note" class="paper-standard paper-note" hidden>Альбомный А4. У новой рамки поле для подшивки сверху.</p>
+            <label class="paper-standard check-line"><input id="include_stamp" type="checkbox" checked> Вставить штамп</label>
+            <label class="paper-standard">Основная надпись по ГОСТ Р 21.101-2026
+              <select id="form"></select>
+            </label>
+          </div>
+          <section id="frame-stamp-options" class="frame-stamp-options" aria-label="Штамп" hidden>
+            <label class="check-line"><input id="frame-with-stamp" type="checkbox" aria-controls="frame-stamp-fields"> Вставить штамп вместе с рамкой</label>
+            <div id="frame-stamp-fields" class="frame-stamp-fields" hidden>
+              <div id="frame-inherit-options" class="frame-inherit-options" hidden>
+                <label class="check-line"><input id="frame-inherit-previous" type="checkbox" aria-describedby="frame-inherit-hint"> Брать данные с предыдущего листа</label>
+                <label id="inherit-signatures-option" class="check-line" hidden><input id="inherit-signatures" type="checkbox" checked> Брать подписи с предыдущего листа</label>
+                <p id="frame-inherit-hint" class="paper-note">На новый лист переносятся объект, стадия и подписи. Номер увеличивается на один.</p>
+              </div>
+            </div>
+          </section>
+          <div class="paper-actions">
+            <button id="place-configured" type="button" class="secondary">Вставить рамку</button>
+            <button id="place-new" type="button" class="secondary">Создать лист</button>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <p id="message" class="message" role="status" hidden></p>
+    <footer id="frame-dialog-actions" class="frame-dialog-actions" hidden>
+      <button id="close-frame-dialog" type="button" class="text-button">Закрыть</button>
+      <button id="cancel-frame-command" type="button" class="secondary" data-cancel-cad aria-label="Снять команду AutoCAD" hidden>Снять команду</button>
+      <button id="place-pdf" type="button" class="secondary" hidden>Вставить для PDF без полей</button>
+    </footer>
+  </main>
+  <dialog id="book-dialog" aria-labelledby="book-title">
+    <header class="dialog-header"><div><h2 id="book-title">Ведомость листов</h2><p id="book-drawing"></p></div>
+      <button id="close-book" class="secondary compact" type="button">Закрыть</button></header>
+    <div class="book-scroll">
+      <table class="book-table">
+        <thead><tr><th scope="col">Выбрать</th><th scope="col">Лист</th><th scope="col">Наименование</th><th id="book-stamp-column" scope="col">Номер</th><th id="book-volume-column" scope="col" hidden>В томе</th><th scope="col">Листов</th></tr></thead>
+        <tbody id="book-rows"></tbody>
+      </table>
+    </div>
+    <div class="book-actions">
+      <label id="book-kind-control" hidden>Нумерация
+        <select id="book-kind"><option value="stamp">В штампе</option><option value="volume">В томе</option></select>
+      </label>
+      <label>Порядок
+        <select id="book-order"><option value="layout">По вкладкам</option><option value="name">По названию</option><option value="number">По номеру</option></select>
+      </label>
+      <label>Первый номер<input id="first-number" type="number" min="1" max="9999" value="1"></label>
+      <button id="refresh-book" class="secondary" type="button">Обновить</button>
+      <button id="cancel-book-command" class="secondary" type="button" data-cancel-cad aria-label="Снять команду AutoCAD" hidden>Снять команду</button>
+      <button id="number-book" class="primary" type="button" disabled>Пронумеровать</button>
+      <button id="insert-book" class="secondary" type="button" disabled>Вставить ведомость</button>
+    </div>
+    <p id="book-message" role="status"></p>
+  </dialog>
+  <dialog id="commands-dialog" aria-labelledby="commands-title">
+    <header class="dialog-header"><h2 id="commands-title">Команды AutoCAD</h2>
+      <div class="dialog-actions">
+        <button id="cancel-search-command" class="secondary compact" type="button" data-cancel-cad aria-label="Снять команду AutoCAD" hidden>Снять команду</button>
+        <button id="close-commands" class="secondary compact" type="button">Закрыть</button>
+      </div>
+    </header>
+    <label>Поиск команд<input id="command-search" type="search" autocomplete="off"></label>
+    <div id="command-results" class="command-results"></div>
+    <p id="command-note" role="status"></p>
+  </dialog>
+  <dialog id="operation-dialog" aria-labelledby="operation-title">
+    <header class="dialog-header">
+      <div><h2 id="operation-title"></h2><p id="operation-drawing"></p></div>
+      <button id="close-operation" class="secondary compact" type="button">Закрыть</button>
+    </header>
+    <div class="operation-selection">
+      <div><strong>Объекты AutoCAD</strong><p id="operation-selection" role="status">Выдели нужные объекты в чертеже.</p></div>
+      <button id="capture-selection" class="secondary compact" type="button">Считать выделение</button>
+    </div>
+    <div class="operation-fields" id="operation-fields"></div>
+    <div id="operation-result" class="operation-result" role="status" hidden></div>
+    <footer class="operation-footer">
+      <button id="cancel-operation-command" class="secondary" type="button" data-cancel-cad aria-label="Снять команду AutoCAD" hidden>Снять команду</button>
+      <button id="execute-operation" class="primary" type="button">Применить</button>
+    </footer>
+  </dialog>
+</body>
+</html>

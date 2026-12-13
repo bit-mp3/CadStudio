@@ -1,0 +1,140 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using Autodesk.AutoCAD.DatabaseServices;
+
+namespace CadStudio;
+
+internal static class FramePageSetup
+{
+    private static readonly Regex MediaSize = new(
+        @"\(([\d.]+)_x_([\d.]+)_MM\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static (double Width, double Height) PaperSize(Layout layout)
+    {
+        return ReadPaperSize(layout)
+            ?? throw new InvalidOperationException("В параметрах листа укажи бумагу с размерами от 26 до 5000 мм.");
+    }
+
+    internal static (double Width, double Height)? ReadPaperSize(Layout layout)
+    {
+        try
+        {
+            var size = layout.PlotPaperSize;
+            var (width, height) = layout.PlotRotation is PlotRotation.Degrees090 or PlotRotation.Degrees270
+                ? (size.Y, size.X)
+                : (size.X, size.Y);
+            return width is >= 25.99 and <= 5000 && height is >= 25.99 and <= 5000
+                ? (Math.Round(width, 2), Math.Round(height, 2))
+                : null;
+        }
+        catch (Autodesk.AutoCAD.Runtime.Exception)
+        {
+            return null;
+        }
+    }
+
+    internal static bool NeedsPlotSetup(Layout layout)
+    {
+        try
+        {
+            string device = layout.PlotConfigurationName?.Trim() ?? "";
+            if (IsNoDevice(device))
+                return true;
+
+            var hasAvailableDevices = false;
+            foreach (string? available in PlotSettingsValidator.Current.GetPlotDeviceList())
+            {
+                if (available is null || IsNoDevice(available))
+                    continue;
+                hasAvailableDevices = true;
+                if (device.Equals(available, StringComparison.OrdinalIgnoreCase)
+                    || (device.EndsWith(".pc3", StringComparison.OrdinalIgnoreCase)
+                        && Path.GetFileName(device).Equals(Path.GetFileName(available), StringComparison.OrdinalIgnoreCase)))
+                    return false;
+            }
+            return hasAvailableDevices;
+        }
+        catch (Autodesk.AutoCAD.Runtime.Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsNoDevice(string name) =>
+        string.IsNullOrWhiteSpace(name)
+        || name.Equals("none", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("нет", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("none_device", StringComparison.OrdinalIgnoreCase);
+
+    internal static (double Left, double Bottom, double Right, double Top) Margins(Layout layout, bool gost)
+    {
+        try
+        {
+            var margins = layout.PlotPaperMargins;
+            var (left, bottom, right, top) = (
+                margins.MinPoint.X, margins.MinPoint.Y, margins.MaxPoint.X, margins.MaxPoint.Y);
+            if (!gost)
+            {
+                // Preserve printable-area placement for ISO and manual formats.
+                return layout.PlotRotation is PlotRotation.Degrees090 or PlotRotation.Degrees270
+                    ? (bottom, left, top, right)
+                    : (left, bottom, right, top);
+            }
+            return layout.PlotRotation switch
+            {
+                PlotRotation.Degrees090 => (bottom, right, top, left),
+                PlotRotation.Degrees180 => (right, top, left, bottom),
+                PlotRotation.Degrees270 => (top, left, bottom, right),
+                _ => (left, bottom, right, top),
+            };
+        }
+        catch (Autodesk.AutoCAD.Runtime.Exception error)
+        {
+            if (!gost)
+                return (0, 0, 0, 0);
+            throw new InvalidOperationException(
+                "Не удалось определить поля печати листа. Проверь устройство печати в параметрах листа.", error);
+        }
+    }
+
+    internal static void Configure(Layout layout, double width, double height)
+    {
+        var validator = PlotSettingsValidator.Current;
+        validator.SetPlotConfigurationName(layout, "DWG To PDF.pc3", null);
+        validator.RefreshLists(layout);
+        string? selected = null;
+        bool rotate = true;
+        foreach (string? media in validator.GetCanonicalMediaNameList(layout))
+        {
+            if (media is null || !media.Contains("full_bleed", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var match = MediaSize.Match(media);
+            if (!match.Success
+                || !double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double first)
+                || !double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double second))
+                continue;
+            bool needsRotation = (first, second) != (width, height);
+            if (needsRotation && (first, second) != (height, width))
+                continue;
+            if (selected is not null && ((needsRotation && !rotate)
+                || (needsRotation == rotate && string.CompareOrdinal(media, selected) >= 0)))
+                continue;
+            selected = media;
+            rotate = needsRotation;
+        }
+        if (selected is null)
+            throw new InvalidOperationException(
+                "В DWG To PDF нет бумаги такого размера. Можно вставить рамку по настройкам на лист большего размера.");
+        validator.SetCanonicalMediaName(layout, selected);
+        validator.SetPlotPaperUnits(layout, PlotPaperUnit.Millimeters);
+        validator.SetPlotRotation(layout, rotate ? PlotRotation.Degrees090 : PlotRotation.Degrees000);
+        validator.SetPlotType(layout, PlotType.Window);
+        validator.SetPlotWindowArea(layout, new Extents2d(0, 0, width, height));
+        validator.SetPlotCentered(layout, true);
+        validator.SetUseStandardScale(layout, false);
+        validator.SetCustomPrintScale(layout, new CustomScale(1, 1));
+        layout.PrintLineweights = true;
+    }
+}

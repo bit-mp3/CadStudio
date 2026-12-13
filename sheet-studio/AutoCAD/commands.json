@@ -1,0 +1,367 @@
+[
+  {
+    "group": "Аннотации",
+    "label": "Копирование с нумерацией",
+    "command": "CSTNUMBERCOPY"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Размеры вдоль линии",
+    "command": "CSTDIMBYLINE"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Разбивка размеров",
+    "command": "CSTDIMBREAK"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Выравнивание размеров",
+    "command": "CSTDIMJUSTIF"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Быстрая копия текста",
+    "command": "CSTTEXTTRANSFER"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Ручные размеры",
+    "command": "CSTDIMOVERRIDES"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Текст по центру",
+    "command": "CSTCENTERTEXT"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Очистка форматирования",
+    "command": "CSTSTRIPMTEXT"
+  },
+  {
+    "group": "Аннотации",
+    "label": "Добавить текст",
+    "command": "CSTADDTEXT"
+  },
+  {
+    "group": "Оформление",
+    "label": "Форматки",
+    "command": "CSTSHEETFRAME"
+  },
+  {
+    "group": "Оформление",
+    "label": "Штампы",
+    "command": "CSTSHEETSTAMP"
+  },
+  {
+    "group": "Оформление",
+    "label": "Общие данные",
+    "command": "CADSTUDIOBOOK"
+  },
+  {
+    "group": "Оформление",
+    "label": "Нумератор листов",
+    "command": "CSTSHEETNUMBER"
+  },
+  {
+    "group": "Оформление",
+    "label": "Таблицы",
+    "command": "CSTTABLES"
+  },
+  {
+    "group": "Оформление",
+    "label": "Собрать таблицу",
+    "command": "CSTTABLEBUILD"
+  },
+  {
+    "group": "Оформление",
+    "label": "Собрать мультивыноску",
+    "command": "CSTLEADERBUILD"
+  },
+  {
+    "group": "Оформление",
+    "label": "Сортировка таблиц",
+    "command": "CSTTABLESORT"
+  },
+  {
+    "group": "Оформление",
+    "label": "Стандарты",
+    "command": "CSTSTANDARDS"
+  },
+  {
+    "group": "Оформление",
+    "label": "Примечания",
+    "command": "CSTNOTES"
+  },
+  {
+    "group": "Оформление",
+    "label": "Шаблоны. Стадия П",
+    "command": "CSTDOCS"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Мультикопирование",
+    "command": "CSTMULTICOPY"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Мультимасштаб",
+    "command": "CSTMULTISCALE"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Мультиповорот",
+    "command": "CSTMULTIROTATE"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Мультизеркало",
+    "command": "CSTMULTIMIRROR"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Мультисмещение",
+    "command": "CSTMULTIOFFSET"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Преобразовать 3D полилинию в LW",
+    "command": "CSTPLINE3D"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Убрать совпадающие вершины",
+    "command": "CSTPLDUP"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Убрать вершины на прямой",
+    "command": "CSTPLCOLLINEAR"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Объект в вершинах полилинии",
+    "command": "CSTPLOBJECT"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Заменить дугу прямой",
+    "command": "CSTPLSTRAIGHT"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Заменить прямую дугой",
+    "command": "CSTPLARC"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Добавить вершину",
+    "command": "CSTPLADD"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Прямоугольник по трём точкам",
+    "command": "CSTPLRECT"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Заменить все дуги прямыми",
+    "command": "CSTPLFLAT"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Средняя линия",
+    "command": "CSTPLMID"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Переместить вершину",
+    "command": "CSTPLMOVE"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Разделить в пересечениях",
+    "command": "CSTPLSPLIT"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Объекты в пересечениях",
+    "command": "CSTPLCROSS"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Четырёхугольник по точкам",
+    "command": "CSTPLQUAD"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Штриховка откосов",
+    "command": "CSTSLOPE"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Задать высоту",
+    "command": "CSTSETZ"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Замена блоков",
+    "command": "CSTBLKREPLACE"
+  },
+  {
+    "group": "Редактирование",
+    "label": "Угол поворота атрибутов",
+    "command": "CSTATTRROTATE"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Нумерация",
+    "command": "CSTNUMBERING"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Выбрать пересекаемые",
+    "command": "CSTSELECTCROSS"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Автослои",
+    "command": "CSTLAYERAUTO"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Порядок по слою",
+    "command": "CADSTUDIOLAYERORDER"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Объединение листов Revit",
+    "command": "CSTMERGELAYOUTS"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Выбор по образцу",
+    "command": "CSTSELSIM"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Очистить масштабы",
+    "command": "CSTREMOVESCALES"
+  },
+  {
+    "group": "Утилиты",
+    "label": "Менеджер листов",
+    "command": "CSTLAYOUTMANAGER"
+  },
+  {
+    "group": "Сведения и Расчеты",
+    "label": "Сумма длин",
+    "command": "CADSTUDIOLENGTH"
+  },
+  {
+    "group": "Сведения и Расчеты",
+    "label": "Сумма площадей",
+    "command": "CSTTOTALAREA"
+  },
+  {
+    "group": "Сведения и Расчеты",
+    "label": "Арматура",
+    "command": "CSTARTMASS"
+  },
+  {
+    "group": "Сведения и Расчеты",
+    "label": "Сетки",
+    "command": "CSTMESHMASS"
+  },
+  {
+    "group": "Сведения и Расчеты",
+    "label": "Калькулятор",
+    "command": "CSTCALC"
+  },
+  {
+    "group": "Изделия",
+    "label": "Вставить изделие",
+    "command": "CSTPRODUCTINSERT"
+  },
+  {
+    "group": "Изделия",
+    "label": "Спецификации",
+    "command": "CSTSPDSSPEC"
+  },
+  {
+    "group": "Изделия",
+    "label": "База DWG",
+    "command": "CSTDWGBASE"
+  },
+  {
+    "group": "Изделия",
+    "label": "Позиция изделий",
+    "command": "CSTPRPOSITION"
+  },
+  {
+    "group": "Изделия",
+    "label": "Изделия в таблицу",
+    "command": "CSTPRTOTABLE"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Панель чертежей",
+    "command": "CADSTUDIOOPEN"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Новый лист",
+    "command": "CSTSHEETNEW"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Сменить формат",
+    "command": "CSTSHEETFORMAT"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Видовой экран",
+    "command": "CSTSHEETVIEW"
+  },
+  {
+    "group": "Чертежи",
+    "label": "PDF листа",
+    "command": "CSTSHEETPDF"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Комплект в PDF",
+    "command": "CSTSHEETBOOK"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Координационная ось",
+    "command": "CSTSPDSAXIS"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Отметка уровня",
+    "command": "CSTSPDSLEVEL"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Выноска",
+    "command": "CSTSPDSLEADER"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Обозначить разрез",
+    "command": "CSTSPDSSECTION"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Масштаб обозначений",
+    "command": "CSTSPDSSCALE"
+  },
+  {
+    "group": "Чертежи",
+    "label": "Нумерация ячеек",
+    "command": "CSTTABLENUM"
+  }
+]

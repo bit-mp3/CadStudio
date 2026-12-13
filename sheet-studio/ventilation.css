@@ -1,0 +1,199 @@
+#vent-panel{
+  color:var(--ink);font:13px/1.35 "Segoe UI",sans-serif;border:1px solid var(--control-line);
+  width:min(386px,98vw);max-width:100vw;max-height:97dvh;padding:0;border-radius:6px;overflow:hidden;
+  box-shadow:0 12px 40px #19213135;
+}
+#vent-panel[open]{display:flex;flex-direction:column}
+#vent-panel::backdrop{background:#1d26385c}
+#vent-panel :is(header,nav,footer,.vent-pair,#vent-summary){display:flex;align-items:center;gap:6px;flex:none}
+#vent-panel header{background:var(--chrome);color:white;padding:6px 10px}
+#vent-panel h2{color:inherit;margin:0;font:600 15px/1.25 "Segoe UI",sans-serif;flex:1}
+#vent-panel button{border:1px solid var(--control-line);background:#fff;color:var(--ink);font:inherit;
+  font-weight:550;padding:4px 8px;min-height:28px;border-radius:4px}
+#vent-panel button:enabled:hover{border-color:var(--accent);background:var(--hover);color:var(--accent-dark)}
+#vent-panel :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#vent-panel #vent-close{color:white;background:transparent;border-color:transparent;font-size:21px;line-height:1;padding:2px;width:28px}
+#vent-panel #vent-close:hover{background:#a82c23}
+#vent-panel #vent-close:focus-visible{outline-color:#fff}
+#vent-nav{border-bottom:1px solid var(--line);padding:0 10px}
+#vent-panel #vent-nav button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;padding:6px 0}
+#vent-panel #vent-nav button[aria-pressed=true]{border-bottom-color:var(--accent);color:var(--accent)}
+#vent-body{flex:auto;min-height:0;overflow:auto;scrollbar-width:thin;padding:10px 12px}
+#vent-panel fieldset{margin:0;border:0;padding:0;min-width:0}
+#vent-panel .vent-pair{margin-bottom:8px;gap:0}
+#vent-panel .vent-pair button{flex:1 1 50%;border-radius:0 4px 4px 0}
+#vent-panel .vent-pair button:first-child{border-radius:4px 0 0 4px}
+#vent-panel .vent-pair [aria-pressed=true]{background:var(--selected);color:var(--accent-dark);border-color:var(--accent)}
+#vent-panel .vent-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px}
+#vent-panel .vent-fields label{min-width:0;display:grid;gap:3px;font-size:12px;color:var(--subtle)}
+#vent-panel .vent-span{grid-column:1/-1}
+#vent-panel :is(input:not([type=checkbox]),select){width:100%;margin:0;min-width:0;min-height:28px;padding:4px 6px;font-size:13px;font-weight:450;border-radius:4px}
+#vent-panel .vent-auto{display:flex;align-items:center;gap:6px;margin:9px 0;font-size:12px}
+#vent-panel #vent-automatic{width:15px;height:15px;min-height:0;margin:0;flex:none}
+#vent-panel #vent-summary,#vent-panel #vent-problem{background:#f3f6fb;border:1px solid var(--line);border-radius:4px;padding:6px 8px;font-variant-numeric:tabular-nums}
+#vent-panel #vent-summary div{flex:1;min-width:0;overflow-wrap:anywhere}
+#vent-panel #vent-summary strong,#vent-panel #vent-summary b{font-size:15px;font-weight:650;overflow-wrap:anywhere}
+#vent-panel #vent-summary b{color:var(--accent-dark);max-width:42%}
+#vent-panel #vent-summary small{display:block;color:var(--subtle);font-size:12px}
+#vent-panel #vent-problem,#vent-panel #vent-status{color:var(--subtle);font-size:12px;line-height:1.35}
+#vent-panel #vent-status.vent-error{color:var(--alert)}
+#vent-panel #vent-drawing{margin-top:8px}
+#vent-panel #vent-tag{display:block;white-space:pre-wrap;overflow-wrap:anywhere;text-align:center;padding:6px 0;border-bottom:1px solid #687991;margin:3px 0 5px}
+#vent-panel .vent-only{margin-bottom:8px}
+#vent-panel footer{padding:8px 10px;border-top:1px solid var(--line)}
+#vent-panel footer button{font-size:12px;flex:auto;padding-inline:5px}
+#vent-panel #vent-cancel{border-color:transparent;color:var(--subtle)}
+#vent-panel .vent-primary{background:var(--accent);border-color:var(--accent);color:white}
+#vent-panel .vent-primary:hover:enabled{color:white;background:var(--accent-dark)}
+#vent-panel .vent-primary:focus-visible{outline-color:white;outline-offset:-4px}
+@media(max-width:400px),(max-height:450px){
+  #vent-panel{width:100vw;max-height:100dvh;border-radius:0}
+  #vent-panel header{padding:3px 7px}
+  #vent-panel #vent-nav button{padding-block:3px}
+  #vent-body{padding:6px 8px}
+  #vent-panel #vent-summary{padding:3px 5px}
+  #vent-panel #vent-summary :is(strong,b){font-size:13px}
+  #vent-panel .vent-fields{gap:4px 6px}
+  #vent-panel footer{gap:4px;padding:4px}
+  #vent-panel footer button{font-size:11.5px;padding:3px}
+  #vent-panel .vent-span{display:flex!important;align-items:center;gap:5px}
+  #vent-panel #vent-tag{padding-block:3px}
+  #vent-panel .vent-auto{margin:5px 0}
+  #vent-panel .vent-pair{margin-bottom:4px}
+}
+
+
+#vent-panel [hidden]{display:none!important}
+#vent-panel .vent-check,#vent-panel .vent-tools{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:12px}
+#vent-panel .vent-tools{justify-content:space-between;margin-bottom:8px}
+#vent-panel #vent-guides-tools{flex-wrap:wrap;margin:8px 0}
+#vent-panel #vent-toggle-guides{font-size:12px;padding:3px 7px}
+#vent-panel .vent-check input{width:15px;height:15px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+#vent-panel .vent-fields .vent-check{display:flex;align-items:center;align-self:end;min-height:28px;padding-left:4px}
+#vent-panel .vent-sketch{position:relative;background:#f6f9fd;border:1px solid var(--line);border-radius:4px;margin:9px 0 0}
+#vent-symbol{display:block;width:100%;height:clamp(120px,29vh,192px);stroke:#263f61;fill:none;stroke-width:1.15;stroke-linejoin:round}
+#vent-panel .vent-node-head{display:flex;gap:6px;align-items:center}
+#vent-panel #vent-reset{flex:none;padding:2px 6px;font-size:11.5px;min-height:28px;color:var(--accent)}
+#vent-panel #vent-symbol-error{font-size:12px;color:var(--alert);margin:5px 0}
+#vent-panel #vent-symbol-error:empty{display:none}
+#vent-panel #vent-status{margin:0;padding:0 12px 8px;overflow-wrap:anywhere;max-height:22vh;overflow:auto;flex:none}
+#vent-panel #vent-radius:placeholder-shown{font-style:normal}
+#vent-panel #vent-start{color:var(--accent)}
+#vent-panel #vent-nav button:focus-visible{outline-offset:-3px}
+@media(max-height:460px),(max-width:320px){
+  #vent-panel .vent-tools{margin-bottom:5px}
+  #vent-panel .vent-fields label{font-size:11.5px}
+  #vent-panel #vent-drawing{margin-top:3px}
+  #vent-panel .vent-sketch{margin-top:5px}
+  #vent-panel #vent-status{padding:0 8px 4px;font-size:11.5px}
+  #vent-panel #vent-nodes .vent-fields label:not(.vent-check){display:flex;align-items:center;justify-content:space-between;font-size:11px}
+  #vent-panel #vent-nodes :is(input:not([type=checkbox]),#vent-angle){width:43%;padding-inline:3px;font-size:12px}
+  #vent-panel #vent-kind{font-size:12px;padding-inline:3px}
+  #vent-panel #vent-reset{padding-inline:4px}
+  #vent-symbol{height:115px}
+}
+
+.vent-window{display:grid;min-height:100dvh;place-items:center}
+.vent-window:has(#vent-panel[open]) #open-vent{visibility:hidden}
+.vent-window #vent-panel::backdrop{background:#e2e7ee}
+.vent-window #open-vent{color:white;background:var(--accent);border:0;padding:8px 14px;border-radius:4px}
+
+#vent-panel #vent-profile,#vent-panel .vent-tgv-checks{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#vent-panel #vent-profile{border-bottom:1px solid var(--line);margin-bottom:8px;padding:0 0 7px}
+#vent-panel #vent-profile label:first-child{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--subtle)}
+#vent-panel #vent-style{width:102px}
+#vent-panel #vent-tgv-fields{margin-top:7px}
+#vent-panel .vent-tgv-checks{margin-top:8px}
+#vent-panel #vent-path-view{margin-top:9px}
+#vent-panel #vent-path-svg{display:block;width:100%;height:clamp(112px,25vh,192px)}
+#vent-panel svg.tgv{border-radius:4px;background:#232d3c;fill:none;stroke:#70e1ff;stroke-width:1.55px;stroke-linejoin:round}
+#vent-panel svg.tgv .axis{stroke:#ff78cb;stroke-width:1px;stroke-dasharray:6 2 1 2}
+#vent-panel svg.tgv.thin{stroke-width:1px}
+#vent-panel svg.tgv.thin .axis{stroke-width:.7px}
+#vent-panel #vent-path-label{display:block;font-size:11.5px;margin-top:4px;color:var(--ink);font-variant-numeric:tabular-nums}
+#vent-panel #vent-path-error{font-size:12px;color:var(--alert);margin:7px 0 0}
+#vent-panel #vent-path-error:empty{display:none}
+@media(max-width:350px){
+  #vent-panel #vent-style{width:88px}
+  #vent-panel #vent-profile label:first-child{gap:4px}
+  #vent-panel .vent-tgv-checks{align-items:flex-start;flex-direction:column}
+}
+
+#vent-panel #vent-path-view{position:relative}
+#vent-panel :is(#vent-path-svg,#vent-symbol):not(:empty){cursor:zoom-in}
+#vent-panel button.vent-zoom{position:absolute;right:5px;top:5px;display:grid;place-items:center;min-height:28px;width:28px;padding:0;background:#ffffffec;color:#283e5f;border:1px solid #bec9d6}
+#vent-panel .tgv+button.vent-zoom{background:#263548eb;color:white;border:1px solid #697b94}
+#vent-panel .tgv+button.vent-zoom:hover{background:#435b76}
+#vent-panel #vent-detail{width:min(980px,97vw);max-width:97vw;max-height:97dvh;margin:auto;padding:0;border-radius:6px;overflow:hidden}
+#vent-panel #vent-detail[open]{display:flex;flex-direction:column}
+#vent-panel #vent-back{font-size:12px;padding:3px 8px;flex-shrink:0}
+#vent-panel #vent-enlarged{min-height:0;height:min(78dvh,780px);background:#f6f9fd}
+#vent-panel #vent-enlarged svg{width:100%;height:100%;display:block;border-radius:0}
+#vent-panel #vent-enlarged svg:not(.tgv){stroke:#263f61;fill:none;stroke-width:1.15;stroke-linejoin:round}
+
+#vent-panel #vent-shade{display:grid;grid-template-columns:1fr auto;align-items:end;gap:7px;margin:0 0 8px}
+#vent-panel #vent-shade label{min-width:0;display:grid;gap:3px;color:var(--subtle);font-size:12px}
+#vent-panel #vent-per-run{padding-inline:7px;color:var(--accent);font-size:12px}
+#vent-panel #vent-per-run:disabled{color:var(--subtle)}
+#vent-panel #vent-parts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 9px;background:#f3f6fb;flex:none}
+#vent-panel #vent-part{max-width:180px;flex:1 0 100px}
+#vent-panel #vent-flip{background:var(--accent);color:white;border-color:var(--accent)}
+#vent-panel #vent-flip:hover{background:var(--accent-dark);color:white}
+#vent-panel #vent-part-note{font-size:12px;padding:6px 10px;color:var(--subtle);display:block}
+#vent-panel #vent-detail #vent-enlarged{height:min(72dvh,760px)}
+#vent-panel .vent-interactive{cursor:crosshair}
+#vent-panel .vent-current-part{pointer-events:none;stroke:#ffcd6a;stroke-width:3px;fill:none;stroke-linecap:round}
+
+@media(max-width:350px){
+  #vent-panel #vent-shade{gap:4px;grid-template-columns:1fr auto}
+  #vent-panel #vent-shade label{font-size:11px}
+  #vent-panel #vent-per-run{font-size:11px;padding-inline:4px}
+  #vent-panel #vent-parts{padding:4px;gap:3px}
+  #vent-panel #vent-parts :is(select,button){font-size:11.5px;padding-inline:4px}
+}
+
+#vent-panel #vent-air-box{display:flex;align-items:center;margin-bottom:9px}
+#vent-panel #vent-air-box button{font-size:12px;flex:1}
+#vent-panel #vent-exhaust{border-radius:4px 0 0 4px}
+#vent-panel #vent-supply{border-radius:0 4px 4px 0}
+#vent-panel #vent-air-box [aria-pressed=true]{color:var(--accent-dark);border-color:var(--accent);background:var(--selected)}
+#vent-panel #vent-room-open{margin-left:10px;border-color:transparent;color:var(--accent-dark);padding-inline:3px}
+#vent-panel #vent-air-box [aria-pressed]:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:#0081a1}
+#vent-panel #vent-air-box #vent-supply:before{background:#cb5c1a}
+#vent-panel #vent-ax-tab{white-space:nowrap}
+#vent-panel.ax-window{width:min(990px,100vw);height:min(752px,100dvh);max-height:100dvh}
+#vent-panel.ax-window #vent-ax-box .ax-break{grid-template-columns:1fr 1fr 1fr}
+#vent-panel.ax-window #vent-ax-box .ax-presets{display:flex;gap:6px;padding-top:4px}
+#vent-panel.ax-window #vent-ax-box .ax-presets button{flex:1;font-size:12px;color:var(--accent-dark);padding:4px}
+#vent-panel.ax-window #vent-ax-box .ax-presets button:first-child{margin-left:0}
+#vent-panel.ax-window #vent-ax-count{font-size:12px;white-space:normal}
+#vent-panel.ax-window #vent-ax-box{align-content:start}
+#vent-panel.ax-window footer button{font-size:13px;min-height:34px}
+@media(max-width:754px){
+ #vent-panel.ax-window{height:min(840px,100dvh)}
+ #vent-panel.ax-window #vent-ax-svg{height:clamp(138px,calc(100dvh - 557px),270px)}
+}
+@media(min-width:755px){
+ #vent-panel.ax-window #vent-body{position:relative;padding:16px 16px 10px max(50%,calc(100% - 388px));min-height:0}
+ #vent-panel.ax-window #vent-ax-box{gap:14px}
+ #vent-panel.ax-window #vent-ax-screen,#vent-panel.ax-window #vent-ax-error{position:absolute;inset:16px min(calc(50% + 15px),403px) 12px 16px;display:flex;flex-direction:column;min-height:395px}
+ #vent-panel.ax-window #vent-ax-svg{height:auto;flex:1;min-height:0}
+ #vent-panel.ax-window #vent-ax-box .ax-main{grid-template-columns:1fr 1fr}
+ #vent-panel.ax-window #vent-ax-box :is(input:not([type=checkbox]),select,button){min-height:32px}
+ #vent-panel.ax-window #vent-ax-box label:not(.vent-check){font-size:13px}
+ #vent-panel.ax-window #vent-ax-count{padding:9px 12px}
+ #vent-panel.ax-window footer{justify-content:flex-end;gap:10px}
+ #vent-panel.ax-window footer button{flex:0 1 155px}
+ #vent-panel.ax-window #vent-cancel{margin-right:auto}
+ #vent-panel.ax-window #vent-status{padding:7px 16px}
+}
+@media(min-width:755px) and (max-height:675px){
+ #vent-panel.ax-window #vent-ax-box{gap:8px}
+ #vent-panel.ax-window #vent-body{padding-block:10px 6px}
+}
+@media(max-width:410px){
+ #vent-panel.ax-window footer button{font-size:11.5px}
+ #vent-panel #vent-nav{padding-inline:4px;gap:4px}
+ #vent-panel #vent-air-box button{padding-inline:2px}
+ #vent-panel #vent-room-open{margin-left:4px}
+}

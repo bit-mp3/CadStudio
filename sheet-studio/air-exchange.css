@@ -1,0 +1,43 @@
+#vent-panel.balance-window {width:min(486px,100vw);font-variant-numeric:tabular-nums}
+#vent-panel #vent-tab-balance {flex:1.04}
+#vent-panel #vent-balance {display:grid;gap:8px;min-width:0;font:13px/1.35 "Segoe UI",sans-serif}
+#vent-balance :where(.bal-grid,.bal-select,.bal-source,#bal-totals,.bal-checks) {display:grid;gap:7px;align-items:end}
+#vent-balance .bal-select {grid-template-columns:minmax(0,1fr) repeat(3,auto)}
+#vent-balance .bal-grid {grid-template-columns:.7fr 1.2fr 1.15fr 1fr}
+#vent-balance .bal-source {grid-template-columns:minmax(0,1fr) minmax(64px,.45fr) auto}
+#vent-balance .bal-checks {grid-template-columns:1fr 1fr}
+#vent-panel #vent-balance label:not(.vent-check) {display:grid;gap:3px;color:var(--subtle);font-size:12px;min-width:0}
+#vent-panel #vent-balance :is(input:not([type=checkbox]),select) {max-width:100%;width:100%;min-width:0;font:13px "Segoe UI",sans-serif;min-height:30px;padding:4px 6px}
+#vent-panel #vent-balance button {font-size:12px;padding:4px 7px;min-height:30px}
+#vent-panel #vent-balance #bal-room {color:var(--accent-dark)}
+#vent-balance #bal-totals {grid-template-columns:1fr 1fr 1.15fr;padding:9px 10px;background:#202c3b;color:#d9e3f0;align-items:start;border-radius:4px;font-size:12px}
+#bal-totals strong {display:block;color:white;font-size:18px;overflow-wrap:anywhere}
+#bal-totals #bal-floor {color:#8edfff}
+#bal-result {padding-top:7px;border-top:1px solid var(--line);display:grid;gap:4px}
+#bal-formula,#bal-requirements,#vent-balance details p {margin:0;font-size:12px}
+#bal-requirements {font-weight:600;color:var(--accent-dark)}
+#bal-pick {padding:8px;background:#f1f5fa;display:grid;gap:5px;border-radius:4px}
+#bal-duct-note {font-size:14px;font-weight:600}
+#bal-grilles {font-size:12px;line-height:1.5;color:var(--subtle)}
+#vent-balance details summary {font-size:12px;color:var(--accent-dark);cursor:pointer;padding:5px 0}
+#vent-balance details p {padding:4px 0}
+#vent-balance .bal-scroll {overflow:auto}
+#vent-balance table {width:100%;border-collapse:collapse;font-size:12px}
+#vent-balance :is(td,th) {padding:4px;text-align:right;font-size:12px;border-bottom:1px solid var(--line);background:transparent;color:inherit}
+#vent-balance .bal-current {background:#dcecff}
+@media(max-width:400px) {
+  #vent-balance .bal-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #vent-panel #vent-balance button {font-size:11.5px;padding-inline:3px}
+  #vent-balance .bal-select {grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:3px}
+  #vent-balance #bal-totals {font-size:11px;padding-inline:6px;align-items:end}
+  #bal-totals strong {font-size:15px}
+  #vent-panel #vent-nav button {font-size:12px}
+  #vent-panel #vent-balance :is(input:not([type=checkbox]),select) {padding-inline:3px}
+}
+@media(max-width:345px){
+  #vent-balance .bal-select {grid-template-columns:1fr 1fr 1fr}
+  #vent-balance .bal-select label {grid-column:1/-1}
+  #vent-balance .bal-source {grid-template-columns:minmax(0,1fr) auto}
+  #vent-balance .bal-source label:first-child {grid-column:1/-1}
+}
+

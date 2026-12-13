@@ -1,0 +1,70 @@
+"""The paused ventilation diagram must not appear in either launcher."""
+import json
+import threading
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+import server
+import vent_window
+
+
+class VentVisibilityTests(unittest.TestCase):
+    def start(self, handler):
+        service = server.LocalApp(("127.0.0.1", 0), handler)
+        service.app = vent_window.VentSession(service.server_address)
+        self.addCleanup(service.server_close)
+        worker = threading.Thread(target=service.serve_forever, args=(.02,), daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(service.shutdown)
+        self.app = service.app
+
+    def request(self, path, data=None):
+        request = Request(self.app.origin + path, headers={"X-Local-Token": self.app.key},
+                          data=None if data is None else json.dumps(data).encode())
+        try:
+            with urlopen(request, timeout=3) as response:
+                return response.status, response.read().decode()
+        except HTTPError as exc:
+            with exc:
+                return exc.code, exc.read().decode()
+
+    def check_pages(self):
+        for path in ["/", "/?tool=axon", "/utility?tool=route", "/utility?tool=node",
+                     "/utility?tool=size", "/utility?tool=label"]:
+            code, html = self.request(path)
+            self.assertEqual(code, 200, path)
+            self.assertIn("ventilation.js", html)
+            self.assertNotIn("vent-axon", html)
+            self.assertNotIn("Аксонометрия", html)
+        self.assertIn("room-area.js", self.request("/utility?tool=room")[1])
+        self.assertIn("air-exchange.js", self.request("/utility?tool=balance")[1])
+        for path in ["/air-exchange.js", "/air-exchange.css"]:
+            self.assertEqual(self.request(path)[0], 200, path)
+        code, result = self.request("/api/ventilation/balance", dict(
+            rows=[dict(area=32, rooms=2, stove="gas", bath=1, wc=1)], selected=0, floors=16))
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(result)["building"], 2800)
+        health = json.loads(self.request("/health")[1])
+        self.assertTrue(health["roomThermal"] and health["airExchange"])
+        self.assertFalse(health["ventAxon"])
+        self.assertTrue(health["ventGuides"])
+        for path in ["/vent-axon.js", "/vent-axon.css", "/utility?tool=axon"]:
+            self.assertEqual(self.request(path)[0], 404, path)
+        with patch.object(server, "open_window") as launch:
+            self.assertGreaterEqual(self.request("/api/window/utility", {"tool":"axon"})[0], 400)
+            launch.assert_not_called()
+        with patch.object(self.app, "read_cad") as cad:
+            for action in ("read", "preview", "insert"):
+                self.assertEqual(self.request("/api/ventilation/axon-" + action, {})[0], 404)
+            cad.assert_not_called()
+
+    def test_main_menu(self):
+        self.start(server.Handler)
+        self.check_pages()
+
+    def test_standalone(self):
+        self.start(vent_window.VentHandler)
+        self.check_pages()

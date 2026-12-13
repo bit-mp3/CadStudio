@@ -1,0 +1,525 @@
+"""Local Windows application for editing and placing AutoCAD title blocks."""
+
+import argparse
+import copy
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlencode, urlsplit
+from urllib.request import urlopen
+import webbrowser
+
+import autocad
+import geometry_tools
+import ventilation
+import vent_commands
+import vent_axon
+import room_area
+import air_exchange
+from stamp import FIELDS, GOST_EXTENDED, ISO_PAPER, PAPER, new_stamp, validate
+from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE, FORM_REVISIONS, form_geometry
+
+
+ROOT = Path(__file__).parent
+ASSETS = {"/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
+ASSETS.update({"/vent-window.js":("vent-window.js","text/javascript"),
+               "/room-area.js":("room-area.js","text/javascript"),"/room-area.css":("room-area.css","text/css")})
+# Keep plan guides and their block checks available while the diagram UI is paused.
+VENT_AXON_ENABLED = False
+VENT_SCRIPTS = (("vent-axon",) if VENT_AXON_ENABLED else ()) + ("air-exchange", "ventilation")
+HYBRID = ("hybrid", "hybrid-templates", "hybrid-sheets", *VENT_SCRIPTS)
+for section in HYBRID:
+    for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
+        filename = f"{section}.{extension}"
+        ASSETS["/" + filename] = (filename, mime)
+MAX_POST = 100_000
+COMMANDS = ROOT / "AutoCAD/commands.json"
+UTILITIES = {"room": (540,730), "node": (460,785), "route": (468,790),
+             "label": (472,806), "size": (456,652), "balance": (516,818)}
+if VENT_AXON_ENABLED:
+    UTILITIES["axon"] = (974,726)
+
+
+def utility_page(key, tool):
+    if tool not in UTILITIES:
+        tool = "node"
+    title = {"room":"Площадь комнаты","axon":"Аксонометрия"}.get(tool,"Вентиляция")
+    if tool == "room":
+        css, js, content = ["room-area"], ["room-area"], '<main id="room-root"></main>'
+    else:
+        css, js = reversed(VENT_SCRIPTS), VENT_SCRIPTS
+        content = '<button id="open-vent">Открыть вентиляцию</button>'
+    assets = "".join(f'<link rel="stylesheet" href="/{item}.css">' for item in ["style",*css])
+    assets += "".join(f'<script defer src="/{item}.js"></script>' for item in [*js,"vent-window"])
+    return (f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>{title}</title>'
+            f'<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f'<meta name="local-token" content="{key}">{assets}</head>'
+            f'<body class="vent-window">{content}</body></html>').encode()
+
+
+def utility_request(app, raw):
+    """Only allow local tool names. Handoffs stay in memory and expire after a minute."""
+    tool = raw.get("tool")
+    if not isinstance(tool,str) or tool not in UTILITIES:
+        raise ValueError("Выбери инструмент.")
+    ticket = secrets.token_urlsafe(16)
+    with app.cad_lock:
+        now = time.monotonic()
+        pending = {key:value for key,value in getattr(app,"handoffs",{}).items() if now-value[0]<60}
+        if len(pending)>=12:
+            raise ValueError("Слишком много открывающихся окон. Подожди минуту.")
+        pending[ticket] = now, {"last":raw.get("last") if tool=="axon" else None,
+                                "air": "supply" if raw.get("air")=="supply" else "exhaust"}
+        app.handoffs = pending
+    open_window(app.origin+"/utility?"+urlencode({"tool":tool,"ticket":ticket}))
+    return {"opened":True}
+
+
+class Storage:
+    def __init__(self, path):
+        self.path = path
+        path.mkdir(parents=True, exist_ok=True)
+
+    def read(self, name, default):
+        try:
+            return json.loads((self.path / f"{name}.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return default
+
+    def write(self, name, data):
+        target = self.path / f"{name}.json"
+        temporary = target.with_name(f"{target.name}.{secrets.token_hex(6)}.tmp")
+        try:
+            with temporary.open("x", encoding="utf-8") as file:
+                json.dump(data, file, ensure_ascii=False, indent=2)
+                file.flush()
+                os.fsync(file.fileno())
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+class Studio:
+    def __init__(self, storage, origin):
+        self.storage = storage
+        self.origin = origin
+        self.host = urlsplit(origin).netloc
+        self.key = secrets.token_urlsafe(32)
+        self.lock = threading.RLock()
+        self.cad_lock = threading.Lock()
+        self.state = storage.read("stamp", {"stamp": new_stamp(), "revision": 0})
+        self.state["stamp"] = validate(self.state["stamp"], self.state["stamp"]["id"])
+        storage.write("stamp", self.state)
+
+    def public_state(self, *, all_forms=False):
+        with self.lock:
+            stamp = copy.deepcopy(self.state["stamp"])
+            return {
+                **copy.deepcopy(self.state), **form_geometry(stamp), "fields": FIELDS,
+                **({"geometries": {n: form_geometry({**stamp, "form": n}) for n in (3, 4, 5, 6)}}
+                   if all_forms else {}),
+                "placementContents": ["frame", "stamp", "frame_stamp"],
+                "placementPdfSetup": True,
+                "nextSheetFromPrevious": True,
+                "chooseInheritedPeople": True,
+                "cadCancel": True,
+                "papers": {"gost": PAPER, "iso": ISO_PAPER, "extended": GOST_EXTENDED},
+                "forms": {
+                    "labels": {3: "Форма 3. Рабочие чертежи", **FORM_LABELS},
+                    "fields": {3: list(FIELDS)[:8], **FORM_FIELDS}, "fieldLabels": FORM_FIELD_LABELS,
+                    "people": {3: list(range(6)), **FORM_PEOPLE},
+                    "revisions": {3: 4, **FORM_REVISIONS},
+                },
+            }
+
+    def save(self, raw):
+        with self.lock:
+            current = self.state["stamp"]
+            stamp = validate(raw, current["id"])
+            if stamp != current:
+                if raw.get("revision") != self.state["revision"]:
+                    raise ValueError("Штамп изменился в другом окне. Обнови страницу перед редактированием.")
+                pending = {**self.state, "stamp": stamp, "revision": self.state["revision"] + 1}
+                try:
+                    self.storage.write("stamp", pending)
+                except OSError as error:
+                    raise ValueError("Штамп не сохранён. Проверь свободное место и доступ к папке приложения.") from error
+                self.state = pending
+            return self.public_state()
+
+    def read_cad(self, operation, *, timeout=-1):
+        if not self.cad_lock.acquire(timeout=timeout):
+            raise autocad.CadBusy("Дождись завершения текущей операции AutoCAD.")
+        try:
+            return operation()
+        finally:
+            self.cad_lock.release()
+
+    def apply_people(self, raw):
+        handles, document = raw.get("handles"), raw.get("document")
+        requested, fields = raw.get("stamp"), raw.get("fields", [])
+        if (not isinstance(document, str) or not document.isascii() or not document.isdecimal()
+                or not isinstance(handles, list) or not 1 <= len(handles) <= 500
+                or any(not isinstance(h, str) or not h for h in handles)
+                or len(set(handles)) != len(handles) or not isinstance(requested, dict)
+                or not isinstance(fields, list) or any(k not in ("code", "object", "section", "organization", "stage")
+                                                      for k in fields)):
+            raise ValueError("Проверь выбранные листы и общие поля.")
+        options = {}
+        if "targets" in raw:
+            targets = raw["targets"]
+            if (not isinstance(targets, dict) or set(targets) != set(handles)
+                    or any(not isinstance(row, dict) or set(row) != {"form", "stampHandle"}
+                           or type(row["form"]) is not int or row["form"] not in (3, 4, 5)
+                           or not isinstance(row["stampHandle"], str) or not row["stampHandle"].strip()
+                           for row in targets.values())):
+                raise ValueError("Обнови список штампов и выбери листы заново.")
+            options["targets"] = targets
+
+        def apply():
+            with self.lock:
+                current = self.state["stamp"]
+                stamp = validate(requested, current["id"])
+                if requested.get("id") != current["id"] or stamp != current:
+                    raise ValueError("Данные штампа изменились. Проверь их перед повторной записью.")
+            return autocad.bulk_people(handles, document, stamp, fields=fields, **options)
+        return self.read_cad(apply, timeout=0)
+
+    def apply_to_cad(self, raw):
+        mode, content = raw.get("mode"), raw.get("content")
+        page_setup = raw.get("pageSetup")
+        inherit_previous = raw.get("inheritPrevious", False)
+        inherit_people = raw.get("inheritPeople", True)
+        if mode not in ("current", "new", "selected", "configured"):
+            raise ValueError("Выбери действие для AutoCAD.")
+        if content not in (None, "frame", "stamp", "frame_stamp"):
+            raise ValueError("Выбери инструмент для AutoCAD.")
+        if page_setup is not None and (page_setup != "pdf" or content not in autocad.FRAME_CONTENTS
+                                       or mode not in ("current", "configured")):
+            raise ValueError("PDF без полей настраивается при вставке рамки на текущий лист.")
+        if type(inherit_previous) is not bool or type(inherit_people) is not bool or (not inherit_people and not inherit_previous):
+            raise ValueError("Проверь настройку автозаполнения нового листа.")
+        if inherit_previous and (mode != "new" or content != "frame_stamp"):
+            raise ValueError("Автозаполнение доступно при создании нового листа с рамкой и штампом.")
+        if not self.cad_lock.acquire(blocking=False):
+            raise autocad.CadBusy("Дождись завершения текущей операции AutoCAD.")
+        try:
+            with self.lock:
+                if "revision" in raw and raw["revision"] != self.state["revision"]:
+                    raise ValueError("Штамп изменился в другом окне. Открой редактор заново и проверь данные.")
+                stamp = copy.deepcopy(self.state["stamp"])
+            if not isinstance(raw.get("document"), str):
+                raise ValueError("Обнови текущий чертёж в редакторе.")
+            result = autocad.apply(stamp, mode, raw.get("target"), raw["document"], content=content,
+                                   page_setup=page_setup, inherit_previous=inherit_previous, inherit_people=inherit_people)
+            with self.lock:
+                if self.state.get("cad") != result:
+                    pending = {**self.state, "cad": result}
+                    try:
+                        self.storage.write("stamp", pending)
+                    except OSError:
+                        # The drawing has already changed. Never suggest repeating the insertion.
+                        return {**result, "warning": "Сведения о последней вставке не сохранены. Повторять вставку не нужно."}
+                    self.state = pending
+                return result
+        finally:
+            self.cad_lock.release()
+
+
+class LocalApp(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR may allow two independent draft stores on one port.
+    allow_reuse_address = os.name != "nt"
+    daemon_threads = True
+    app: Studio
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def respond(self, code, body, mime):
+        self.send_response(code)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'self'; script-src 'self'; "
+                         "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_json(self, payload, code=200):
+        self.respond(code, json.dumps(payload, ensure_ascii=False).encode(), "application/json")
+
+    def allowed_host(self):
+        return self.headers.get("Host", "") == self.server.app.host
+
+    def authorized(self):
+        origin = self.headers.get("Origin")
+        return ((not origin or origin == self.server.app.origin)
+                and secrets.compare_digest(self.headers.get("X-Local-Token", ""), self.server.app.key))
+
+    def do_GET(self):
+        if not self.allowed_host():
+            return self.send_json({"error": "Используй локальный адрес приложения."}, 403)
+        url = urlsplit(self.path)
+        app = self.server.app
+        if url.path == "/utility":
+            from urllib.parse import parse_qs
+            tool = parse_qs(url.query).get("tool",[""])[0]
+            if tool not in UTILITIES:
+                return self.send_json({},404)
+            return self.respond(200,utility_page(app.key,tool),"text/html")
+        if url.path == "/":
+            page = (ROOT / "index.html").read_text(encoding="utf-8").replace("__LOCAL_TOKEN__", app.key)
+            page = page.replace("<!--STAMP_ASSETS-->", "\n".join(
+                f'<link rel="stylesheet" href="/{part}.css"><script defer src="/{part}.js"></script>'
+                for part in HYBRID))
+            return self.respond(200, page.encode(), "text/html")
+        if url.path in ASSETS:
+            name, mime = ASSETS[url.path]
+            return self.respond(200, (ROOT / name).read_bytes(), mime)
+        if url.path == "/health":
+            return self.send_json({"app": "sheet-studio", "version": "1.2.0", "paperRepair": True, "placementPdfSetup": True,
+                                   "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
+                                   "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
+                                   "ventilation": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
+                                   "ventRoundMarks": True, "ventAxon": VENT_AXON_ENABLED, "ventSystems":True, "roomArea":True,
+                                   "ventGuides":True, "airExchange":True, "roomThermal":True})
+        if url.path == "/favicon.ico":
+            return self.respond(204, b"", "image/x-icon")
+        if not self.authorized():
+            return self.send_json({"error": "Открой редактор заново."}, 403)
+        if url.path == "/api/pulse":
+            if hasattr(app,"last_seen"):
+                app.last_seen = time.monotonic()
+            return self.send_json({"ready":True})
+        if url.path == "/api/state":
+            return self.send_json(app.public_state(all_forms=True))
+        if url.path == "/api/commands":
+            commands = json.loads(COMMANDS.read_text(encoding="utf-8"))
+            return self.send_json([command for command in commands if command["command"] != "CADSTUDIOOPEN"])
+        if url.path == "/api/cad":
+            try:
+                return self.send_json(app.read_cad(autocad.status, timeout=0))
+            except autocad.CadBusy as error:
+                return self.send_json({"error": str(error), "code": "cad_busy"}, 409)
+            except autocad.CadError as error:
+                return self.send_json({"error": str(error)}, 409)
+            except Exception:
+                return self.send_json({"error": "Не удалось прочитать параметры текущего листа AutoCAD."}, 409)
+        if url.path == "/api/book":
+            try:
+                return self.send_json(app.read_cad(autocad.book, timeout=0))
+            except autocad.CadBusy as error:
+                return self.send_json({"error": str(error), "code": "cad_busy"}, 409)
+            except autocad.CadError as error:
+                return self.send_json({"error": str(error)}, 409)
+            except Exception:
+                return self.send_json({"error": "Не удалось получить ведомость листов."}, 409)
+        if url.path == "/api/stamp":
+            try:
+                return self.send_json(app.read_cad(autocad.read_stamp))
+            except autocad.CadError as error:
+                return self.send_json({"error": str(error)}, 409)
+            except Exception:
+                return self.send_json({"error": "Не удалось прочитать поля штампа на текущем листе."}, 409)
+        return self.send_json({"error": "Страница не найдена."}, 404)
+
+    def do_POST(self):
+        if not self.allowed_host() or not self.authorized():
+            return self.send_json({"error": "Открой редактор заново."}, 403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= MAX_POST:
+                raise ValueError("Размер данных превышает допустимый.")
+            raw = json.loads(self.rfile.read(length))
+            if not isinstance(raw, dict):
+                raise ValueError("Формат данных не распознан.")
+            app = self.server.app
+            if self.path == "/api/window/utility":
+                return self.send_json(utility_request(app,raw))
+            if self.path == "/api/window/source":
+                ticket = raw.get("ticket")
+                if not isinstance(ticket,str):
+                    raise ValueError("Открой инструмент заново.")
+                with app.cad_lock:
+                    stamp, opts = getattr(app,"handoffs",{}).pop(ticket,(0,{}))
+                return self.send_json(opts if time.monotonic()-stamp < 60 else {})
+            if self.path == "/api/room/read":
+                return self.send_json(app.read_cad(lambda: room_area.capture(raw.get("document")),timeout=0))
+            if self.path == "/api/ventilation/balance":
+                return self.send_json(air_exchange.preview(raw))
+            if self.path == "/api/ventilation/living-area":
+                return self.send_json(app.read_cad(lambda: air_exchange.read_area(raw.get("document")),timeout=0))
+            if self.path == "/api/room/preview":
+                return self.send_json(room_area.preview(raw))
+            if self.path == "/api/room/insert":
+                return self.send_json(app.read_cad(lambda: room_area.insert(raw),timeout=0))
+            if self.path == "/api/save":
+                return self.send_json(app.save(raw))
+            if self.path == "/api/place":
+                return self.send_json(app.apply_to_cad(raw))
+            if self.path == "/api/book/people":
+                return self.send_json(app.apply_people(raw))
+            if self.path == "/api/ventilation/context":
+                return self.send_json(app.read_cad(lambda: ventilation.context(raw.get("document"), preview=raw.get("preview") is True), timeout=0))
+            if not VENT_AXON_ENABLED and self.path.startswith("/api/ventilation/axon-"):
+                return self.send_json({"error":"Инструмент временно отключён."}, 404)
+            if self.path == "/api/ventilation/axon-read":
+                return self.send_json(app.read_cad(lambda: vent_axon.capture(raw.get("document")),timeout=0))
+            if self.path == "/api/ventilation/axon-preview":
+                return self.send_json(vent_axon.preview(raw))
+            if self.path == "/api/ventilation/axon-insert":
+                return self.send_json(app.read_cad(lambda: vent_axon.insert(raw),timeout=0))
+            if self.path == "/api/ventilation/preview":
+                return self.send_json(ventilation.preview(raw))
+            if self.path == "/api/ventilation/symbol":
+                return self.send_json(vent_commands.symbol(raw))
+            if self.path == "/api/ventilation/start":
+                return self.send_json(app.read_cad(lambda: vent_commands.start(raw), timeout=0))
+            if self.path == "/api/ventilation/draw":
+                return self.send_json(app.read_cad(lambda: ventilation.draw(raw), timeout=0))
+            if self.path == "/api/cad/cancel":
+                expected = raw.get("document")
+                if expected is not None and (not isinstance(expected, str) or not expected.isascii()
+                                             or not expected.isdecimal() or len(expected) > 20):
+                    raise ValueError("Обнови текущий чертёж в редакторе.")
+                return self.send_json(app.read_cad(lambda: autocad.cancel_command(expected), timeout=1.2))
+            if self.path == "/api/selection":
+                with app.cad_lock:
+                    result = geometry_tools.inspect_selection(raw.get("document"))
+                return self.send_json(result)
+            if self.path == "/api/operation":
+                if not isinstance(raw.get("options"), dict) or not isinstance(raw.get("document"), str):
+                    raise ValueError("Считай выделение AutoCAD перед применением.")
+                with app.cad_lock:
+                    return self.send_json(geometry_tools.run(raw.get("command"), raw["options"], raw["document"]))
+            if self.path == "/api/command":
+                command = raw.get("command")
+                commands = json.loads(COMMANDS.read_text(encoding="utf-8"))
+                if command not in {item["command"] for item in commands if item["command"] != "CADSTUDIOOPEN"}:
+                    raise ValueError("Команда не входит в набор приложения.")
+                with app.cad_lock:
+                    autocad.run_command(command, raw.get("document"))
+                return self.send_json({"started": True})
+            if self.path == "/api/book/renumber":
+                handles, first = raw.get("handles"), raw.get("first")
+                kind = raw.get("kind", "stamp")
+                if (not isinstance(handles, list) or not handles or len(handles) > 500
+                        or any(not isinstance(value, str) for value in handles) or type(first) is not int
+                        or not 1 <= first <= 9999):
+                    raise ValueError("Отметь листы и укажи начальный номер от 1 до 9999.")
+                if kind not in ("stamp", "volume"):
+                    raise ValueError("Выбери поле для нумерации.")
+                if kind == "volume" and first + len(handles) - 1 > 9999:
+                    raise ValueError("Последний номер в томе должен быть не больше 9999.")
+                with app.cad_lock:
+                    return self.send_json(autocad.renumber(handles, first, raw.get("target"), kind=kind))
+            if self.path == "/api/book/insert":
+                with app.cad_lock:
+                    count = autocad.insert_register(raw.get("target"), raw.get("layoutTarget"))
+                return self.send_json({"count": count})
+            if self.path == "/api/window/pin":
+                return self.send_json(pin_window(raw.get("enabled") is True))
+            return self.send_json({"error": "Действие отсутствует."}, 404)
+        except autocad.CadBusy as error:
+            return self.send_json({"error": str(error), "code": "cad_busy"}, 409)
+        except (ValueError, autocad.CadError) as error:
+            return self.send_json({"error": str(error)}, 409)
+
+
+def open_window(url):
+    edge = shutil.which("msedge")
+    if not edge and os.name == "nt":
+        for root in (os.getenv("ProgramFiles"), os.getenv("ProgramFiles(x86)")):
+            if root:
+                candidate = Path(root) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
+                if candidate.is_file():
+                    edge = str(candidate)
+                    break
+    if edge:
+        from urllib.parse import parse_qs
+        tool = parse_qs(urlsplit(url).query).get("tool",[""])[0]
+        args = [edge,"--app="+url]
+        if tool in UTILITIES:
+            w,h = UTILITIES[tool]
+            args.append(f"--window-size={w},{h}")
+        subprocess.Popen(args)
+    else:
+        webbrowser.open(url)
+
+
+def pin_window(enabled):
+    try:
+        import win32con
+        import win32gui
+    except ImportError as error:
+        raise ValueError("Закрепление доступно в отдельном окне Windows.") from error
+    window = win32gui.GetForegroundWindow()
+    if (win32gui.GetWindowText(window) != "Листы и штампы"
+            or win32gui.GetClassName(window) != "Chrome_WidgetWin_1"):
+        raise ValueError("Открой отдельное окно редактора через Запустить.cmd, чтобы закрепить его.")
+    win32gui.SetWindowPos(window, win32con.HWND_TOPMOST if enabled else win32con.HWND_NOTOPMOST,
+                         0, 0, 0, 0, win32con.SWP_NOSIZE | win32con.SWP_NOMOVE | win32con.SWP_NOACTIVATE)
+    return {"enabled": enabled}
+
+
+def watch_owner(server, pid):
+    """Stop only this local server when the AutoCAD process that started it exits."""
+    import win32api
+    import win32event
+    if pid <= 0:
+        raise ValueError("Invalid AutoCAD process id")
+    owner = win32api.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE only
+
+    def wait_for_exit():
+        try:
+            if win32event.WaitForSingleObject(owner, win32event.INFINITE) == win32event.WAIT_OBJECT_0:
+                server.shutdown()
+        finally:
+            owner.Close()
+
+    threading.Thread(target=wait_for_exit, name="CadStudioOwner", daemon=True).start()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--owner-pid", type=int)
+    parser.add_argument("--data", type=Path,
+                        default=Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SheetStudio")
+    parser.add_argument("--open", action="store_true")
+    parser.add_argument("--tool")
+    args = parser.parse_args()
+    url = f"http://127.0.0.1:{args.port}"
+    entry = url + ("/?" + urlencode({"tool": args.tool}) if args.tool else "/")
+    try:
+        server = LocalApp(("127.0.0.1", args.port), Handler)
+    except OSError:
+        if args.open:
+            with urlopen(url + "/health", timeout=1) as response:
+                if json.load(response).get("app") == "sheet-studio":
+                    open_window(entry)
+                    return
+        raise
+    server.app = Studio(Storage(args.data), url)
+    print(url, flush=True)
+    if args.open:
+        open_window(entry)
+    with server:
+        if args.owner_pid is not None:
+            watch_owner(server, args.owner_pid)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

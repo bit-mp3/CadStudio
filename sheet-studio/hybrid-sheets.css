@@ -1,0 +1,154 @@
+/* The sheet picker shares the editor's light drawing surface. Only the list
+   scrolls at normal heights. Compact windows can scroll the fields as well. */
+#hybrid #hs-toggle[aria-expanded="true"] {
+  color: var(--accent-dark); background: var(--selected); border-color: #a4bddd;
+}
+#hybrid #hs-side {
+  --hs-ink: var(--ink);
+  --hs-soft: var(--subtle);
+  --hs-line: var(--line);
+  --hs-accent: var(--accent);
+  --hs-wash: var(--selected);
+  box-sizing: border-box;
+  flex: 0 0 224px;
+  width: min(224px, 100%);
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--hs-ink);
+  background: white;
+  border-right: 1px solid var(--hs-line);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
+#hybrid #hs-side[hidden], #hs-side [hidden] { display: none; }
+#hs-side strong { color: var(--hs-ink); font-size: 13px; font-weight: 650; }
+#hs-side .hs-head, #hs-side .hs-review-actions {
+  display: flex; align-items: center; gap: 4px; flex: none;
+}
+#hs-side .hs-head { padding: 8px 8px 4px 12px; }
+#hs-side .hs-head strong { margin-right: auto; font-size: 14px; }
+#hs-side button {
+  min-width: 0; min-height: 32px; border: 1px solid var(--hs-line);
+  padding: 5px 10px; border-radius: 5px; background: #fff;
+  color: var(--hs-ink); font: inherit; font-weight: 600; white-space: normal;
+}
+#hs-side .hs-head button {
+  display: grid; place-items: center; width: 28px; min-height: 28px; padding: 4px;
+  color: var(--hs-soft); border-color: transparent;
+}
+#hs-side svg {
+  display: block; fill: none; stroke: currentColor;
+  stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8;
+}
+#hs-side button:hover:enabled { color: var(--accent-dark); background: var(--hs-wash); }
+#hs-side :is(button,input):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+#hs-side #hs-drawing {
+  flex: none; padding: 0 12px 8px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--hs-soft);
+}
+#hs-side .hs-body {
+  display: flex; flex: 1 1 auto; flex-direction: column;
+  min-height: 98px; overflow-y: auto; scrollbar-width: thin;
+  border-block: 1px solid var(--hs-line); overscroll-behavior: contain;
+}
+#hs-side label {
+  flex: none; min-height: 27px; display: flex; align-items: center;
+  gap: 8px; padding: 4px 12px; margin: 0; color: inherit;
+  font-size: 13px; font-weight: 400; cursor: pointer; overflow-wrap: anywhere;
+}
+#hs-side label:hover:has(:enabled) { background: var(--hover); }
+#hs-side label:has(input:checked) { color: var(--accent-dark); background: var(--hs-wash); }
+#hs-side label:has(input:disabled) { cursor: default; color: var(--hs-soft); }
+#hs-side input[type="checkbox"] {
+  flex: none; appearance: auto; width: 15px; height: 15px; min-height: 0;
+  padding: 0; margin: 0; accent-color: var(--hs-accent); cursor: inherit;
+}
+#hs-side .hs-all {
+  min-height: 34px; font-weight: 600; background: #f6f7fa;
+  border-bottom: 1px solid var(--hs-line);
+}
+#hs-side #hs-count, #hs-side #hs-form {
+  margin-left: auto; font-weight: 500; font-size: 12px;
+  color: var(--hs-soft); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#hs-list { flex: 1 1 auto; min-height: 92px; overflow-y: auto; scrollbar-width: thin; }
+#hs-list:empty { min-height: 0; flex: 0 0 auto; }
+#hs-side #hs-list label { min-height: 44px; padding-block: 6px; border-bottom: 1px solid #e5e9ee; }
+#hs-list label > span { min-width: 0; display: grid; gap: 2px; }
+#hs-list label > span > span, #hs-list small {
+  display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+#hs-list small, #hs-side .hs-note { color: var(--hs-soft); font-size: 12px; font-weight: 400; }
+#hs-list .hs-unavailable small { white-space: normal; }
+#hs-fields { flex: none; border-top: 1px solid var(--hs-line); padding-top: 9px; }
+#hs-fields strong { display: block; padding: 0 12px 4px; }
+#hs-fields .hs-required {
+  display: flex; align-items: center; gap: 8px; min-height: 27px;
+  padding: 4px 12px; color: var(--accent-dark); font-weight: 600;
+}
+#hs-fields .hs-required::before {
+  content: ""; flex: none; box-sizing: border-box; width: 11px; height: 6px;
+  margin: 0 2px 3px; border-bottom: 2px solid; border-left: 2px solid; transform: rotate(-45deg);
+}
+#hs-side .hs-note { flex: none; padding: 6px 12px 10px; }
+#hs-side .hs-actions { flex: none; padding: 10px; }
+#hs-side #hs-status {
+  max-height: 6em; overflow-y: auto; margin-bottom: 7px; color: var(--accent-dark);
+  font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+}
+#hs-side #hs-status:empty { display: none; }
+#hs-side #hs-status.hs-error { color: #a52e26; }
+#hs-side #hs-apply { width: 100%; }
+#hs-side :is(#hs-apply,#hs-confirm) {
+  background: var(--hs-accent); color: #fff; border-color: var(--hs-accent); min-height: 34px;
+}
+#hs-side :is(#hs-apply,#hs-confirm):enabled:hover { background: var(--accent-dark); }
+#hs-side #hs-apply:disabled { opacity: 1; background: #f1f3f6; color: var(--hs-soft); border-color: var(--hs-line); }
+#hs-side #hs-review {
+  width: min(420px, 94vw); max-height: 92vh; padding: 18px; margin: auto;
+  border: 1px solid var(--hs-line); background: white; color: var(--hs-ink);
+  overflow-wrap: anywhere; border-radius: 8px; font-size: 13px; line-height: 1.45;
+}
+#hs-side #hs-review[open] { display: flex; flex-direction: column; gap: 12px; }
+#hs-side #hs-review h2 { margin: 0; font-size: 17px; }
+#hs-review-body { overflow-y: auto; min-height: 52px; }
+#hs-review-body ul, #hs-review-body ol { padding-inline-start: 22px; margin: 5px 0 10px; }
+#hs-review-body li { margin-bottom: 3px; }
+#hs-review-body p { margin: 6px 0; }
+#hs-side #hs-warning { margin: 0; color: #794709; background: #fff6e6; border-radius: 4px; padding: 9px; }
+#hs-side .hs-review-actions { justify-content: flex-end; gap: 8px; }
+#hs-side .hs-review-actions button { min-width: 92px; }
+@media (max-width: 780px) {
+  #hybrid .hy-work #hs-side {
+    position: absolute; inset: 0 auto 0 0; z-index: 5;
+    box-shadow: 6px 0 18px #1a233021;
+  }
+}
+@media (max-height: 480px) {
+  #hs-side .hs-head { padding-top: 3px; }
+  #hs-side .hs-actions { padding: 6px 10px; }
+  #hs-side #hs-review { padding: 10px; }
+  #hs-side #hs-review[open] { gap: 7px; }
+}
+/* In the standard AutoCAD dialog keep the sheet list and field choices side by side. */
+@media(min-width:510px) and (max-width:780px) and (max-height:750px){
+  #hybrid .hy-work #hs-side{width:min(490px,96%)}
+  #hs-side #hs-drawing{display:none}
+  #hs-side .hs-body{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(115px,1fr);align-content:start}
+  #hs-side .hs-all{grid-column:1;grid-row:1}
+  #hs-side #hs-list{grid-column:1;grid-row:2;min-width:0}
+  #hs-side #hs-fields{grid-column:2;grid-row:1/3;align-self:start;padding:7px 0;border-top:0;border-left:1px solid var(--hs-line)}
+  #hs-side #hs-fields label{min-height:26px}
+  #hs-side #hs-note{grid-column:2;grid-row:1/3;align-self:end;margin-top:206px}
+  #hs-side .hs-actions{padding:7px 10px}
+  #hs-side #hs-list label{min-height:40px;padding-block:4px}
+}
