@@ -35,7 +35,7 @@ internal static class CheckNative
     {
         string folder = year == 2027 ? contents : Path.Combine(contents, year.ToString());
         var dll = Assembly.LoadFrom(Path.Combine(folder, "CadStudio.Palette.dll"));
-        Require(dll.GetName().Version!.ToString(3) == "1.4.0", "Unexpected plugin version");
+        Require(dll.GetName().Version!.ToString(3) == "1.5.0", "Unexpected plugin version");
         string api = new[] { "20.0", "20.1", "21.0", "22.0", "23.0", "23.1", "24.0", "24.1",
                              "24.2", "24.3", "25.0", "25.1", "26.0" }[year - 2015];
         foreach (var name in new[] { "AcMgd", "AcDbMgd", "AcCoreMgd" })
@@ -85,11 +85,11 @@ internal static class CheckNative
 #endif
             return (bool)check.Invoke(null, new[] { root, packaged })!;
         }
-        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"1.4.0\",\"ownerPid\":";
+        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"1.5.0\",\"ownerPid\":";
         const string basic = "{\"app\":\"sheet-studio\"}";
         string current = prefix + pid + "}";
         Require(Verify(current) && !Verify("{}") && Verify(basic, false), "Editor compatibility check");
-        foreach (var bad in new[] { basic, current.Replace("1.4.0", "1.3.0"), current.Replace("ownerPid", "other"),
+        foreach (var bad in new[] { basic, current.Replace("1.5.0", "1.4.0"), current.Replace("ownerPid", "other"),
                                     prefix + "1}", prefix + "null}", prefix + "\"" + pid + "\"}" })
         {
             try
@@ -106,7 +106,9 @@ internal static class CheckNative
 
     private static void CheckRoutes(Assembly dll, Type panel)
     {
-        var presentation = dll.GetType("CadStudio.ToolDialog", true)!.GetMethod("Presentation", Static)!;
+        var dialog = dll.GetType("CadStudio.ToolDialog", true)!;
+        var presentation = dialog.GetMethod("Presentation", Static)!;
+        var companion = dialog.GetMethod("IsCompanion", Static)!;
         var page = panel.GetMethod("PageFor", Instance)!;
         var valid = panel.GetMethod("IsLocalPage", Static)!;
         // Only exercise routing. The constructor would create a real WPF control.
@@ -120,7 +122,7 @@ internal static class CheckNative
         const string origin = "http://127.0.0.1:8766/";
         Require(Route("") == origin + "?compact=1&host=1&utilityHost=1", "Invalid palette URL");
         panel.GetField("_dialog", Instance)!.SetValue(view, true);
-        foreach (var key in new[] { "room", "balance", "size", "route", "node", "label", "frames", "stamp", "book" })
+        foreach (var key in new[] { "room", "check", "balance", "size", "route", "node", "label", "frames", "stamp", "book" })
         {
             const string app = "?compact=1&host=1&dialog=1&view=";
             var expected = key switch
@@ -129,8 +131,18 @@ internal static class CheckNative
                 "stamp" => app + "frames&tab=stamp",
                 _ => "utility?host=1&tool=" + key
             };
-            Require(presentation.Invoke(null, new object[] { key }) != null &&
+            var config = presentation.Invoke(null, new object[] { key });
+            Require(config != null &&
                 Route(key) == origin + expected && Allowed(Route(key)), "Invalid dialog route " + key);
+            Require((bool)companion.Invoke(null, new object[] { key })! == (key is "room" or "check"),
+                "Incorrect companion window " + key);
+            if (key == "check")
+            {
+                var type = config!.GetType();
+                Require((string)type.GetProperty("Title")!.GetValue(config)! == "Проверка трасс" &&
+                    (double)type.GetProperty("Width")!.GetValue(config)! == 560 &&
+                    (double)type.GetProperty("Height")!.GetValue(config)! == 760, "Invalid check window");
+            }
         }
         Require(!Allowed("http://127.0.0.1:8765/") && !Allowed(origin + "utility?host=1&tool=bad"),
             "Unexpected WebView route");

@@ -28,13 +28,14 @@ class VentHandler(Handler):
             tool = parse_qs(urlsplit(self.path).query).get("tool",["node"])[0]
             return self.respond(200,utility_page(self.server.app.key,tool),"text/html")
         if path in {"/health","/utility","/api/cad","/api/pulse","/ventilation.js","/vent-blocks.js","/vent-blocks.css","/vent-axon.js",
-                    "/vent-axon.css","/vent-window.js","/style.css","/ventilation.css","/favicon.ico",
+                    "/vent-check.css","/vent-check.js","/vent-axon.css","/vent-window.js","/style.css","/ventilation.css","/favicon.ico",
                     "/room-area.js","/room-area.css","/air-exchange.js","/air-exchange.css"}:
             return super().do_GET()
         return self.send_json({},404)
 
     def do_POST(self):
-        if self.path not in {"/api/ventilation/" + k for k in ("symbol", "designs", "blocks", "block-preview", "block-insert", "block-import",
+        if self.path not in {"/api/ventilation/" + k for k in ("check", "check-layers", "check-locate",
+                                                              "symbol", "designs", "blocks", "block-preview", "block-insert", "block-import",
                                                               "start", "context", "draw", "preview",
                                                                "balance","living-area","axon-read", "axon-preview", "axon-insert")} | {
                 "/api/cad/cancel","/api/room/read","/api/room/preview","/api/room/insert",
@@ -49,7 +50,7 @@ def main(tool="node"):
     with LocalApp(("127.0.0.1", 0), VentHandler) as server:
         server.app = VentSession(server.server_address)
         server.timeout = 1
-        open_window(server.app.origin + ("/?tool="+tool if tool in ("axon","room","balance") else "/"))
+        open_window(server.app.origin + ("/?tool="+tool if tool in ("axon","room","balance","check") else "/"))
         # Give Edge time to launch and tolerate throttled timers in a background tab.
         while time.monotonic() - server.app.last_seen < 180 or server.app.cad_lock.locked():
             server.handle_request()

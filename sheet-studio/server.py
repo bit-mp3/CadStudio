@@ -21,6 +21,7 @@ import ventilation
 import vent_commands
 import vent_blocks
 import vent_import
+import vent_review
 import vent_axon
 import room_area
 import air_exchange
@@ -31,6 +32,7 @@ from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE
 ROOT = Path(__file__).parent
 ASSETS = {"/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
 ASSETS.update({"/vent-window.js":("vent-window.js","text/javascript"),
+               "/vent-check.js":("vent-check.js","text/javascript"),"/vent-check.css":("vent-check.css","text/css"),
                "/room-area.js":("room-area.js","text/javascript"),"/room-area.css":("room-area.css","text/css")})
 # Keep plan guides and their block checks available while the diagram UI is paused.
 VENT_AXON_ENABLED = False
@@ -42,7 +44,7 @@ for section in HYBRID:
         ASSETS["/" + filename] = (filename, mime)
 MAX_POST = 100_000
 COMMANDS = ROOT / "AutoCAD/commands.json"
-UTILITIES = {"room": (540,730), "node": (460,785), "route": (468,790),
+UTILITIES = {"check": (560,760), "room": (540,730), "node": (460,785), "route": (468,790),
              "label": (472,806), "size": (456,652), "balance": (516,818)}
 if VENT_AXON_ENABLED:
     UTILITIES["axon"] = (974,726)
@@ -51,8 +53,10 @@ if VENT_AXON_ENABLED:
 def utility_page(key, tool):
     if tool not in UTILITIES:
         tool = "node"
-    title = {"room":"Площадь комнаты","axon":"Аксонометрия"}.get(tool,"Вентиляция")
-    if tool == "room":
+    title = {"check":"Проверка трасс","room":"Площадь комнаты","axon":"Аксонометрия"}.get(tool,"Вентиляция")
+    if tool == "check":
+        css, js, content = ["vent-check"], ["vent-check"], '<main id="route-review"></main>'
+    elif tool == "room":
         css, js, content = ["room-area"], ["room-area"], '<main id="room-root"></main>'
     else:
         css, js = reversed(VENT_SCRIPTS), VENT_SCRIPTS
@@ -290,10 +294,10 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.4.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.5.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
-                                   "ventilation": True, "ventBlocks": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
+                                   "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
                                    "ventRoundMarks": True, "ventAxon": VENT_AXON_ENABLED, "ventSystems":True, "roomArea":True,
                                    "ventGuides":True, "airExchange":True, "roomThermal":True})
         if url.path == "/favicon.ico":
@@ -372,6 +376,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.apply_to_cad(raw))
             if self.path == "/api/book/people":
                 return self.send_json(app.apply_people(raw))
+            if self.path == "/api/ventilation/check-layers":
+                return self.send_json(app.read_cad(lambda: vent_review.layers(raw), timeout=0))
+            if self.path == "/api/ventilation/check":
+                return self.send_json(app.read_cad(lambda: vent_review.scan(app, raw), timeout=0))
+            if self.path == "/api/ventilation/check-locate":
+                return self.send_json(app.read_cad(lambda: vent_review.locate(app, raw), timeout=0))
             if self.path == "/api/ventilation/context":
                 return self.send_json(app.read_cad(lambda: ventilation.context(raw.get("document"), preview=raw.get("preview") is True), timeout=0))
             if not VENT_AXON_ENABLED and self.path.startswith("/api/ventilation/axon-"):

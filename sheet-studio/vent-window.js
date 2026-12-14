@@ -30,12 +30,14 @@ async function cancelCadCommand(){
 }
 
 function notifyTool(message,error){
-  if(window.roomStatus)window.roomStatus(message,error);
+  if(window.checkStatus)window.checkStatus(message,error);
+  else if(window.roomStatus)window.roomStatus(message,error);
   else window.ductTools?.status(message,error);
 }
 const params=new URLSearchParams(location.search);
 const utilityHost=params.get("host")==="1" ? window.chrome?.webview : null;
 if(utilityHost){
+  window.openOwnedCheck=()=>utilityHost.postMessage({action:"open-tool",tool:"check"});
   window.openOwnedRoom=()=>utilityHost.postMessage({action:"open-tool",tool:"room"});
   window.closeUtility=()=>utilityHost.postMessage({action:"close-tool"});
 }else{
@@ -43,6 +45,7 @@ if(utilityHost){
 }
 async function bootUtility(){
   if(window.openRoomArea){window.openRoomArea();return;}
+  if(window.openVentCheck){await window.openVentCheck();return;}
   const tool=params.get("tool")||"node";
   const ticket=params.get("ticket");
   const source=ticket?await api("/api/window/source",{ticket}):{};

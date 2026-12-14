@@ -1329,6 +1329,7 @@ if (nativeHost && dialogMode) {
 function openUtility(tool) {
   if (nativeHost && !dialogMode) {
     if (query.get("utilityHost") === "1") return openTool(tool);
+    if (tool === "check") return api("/api/window/utility", {tool});
     // The 1.1 palette only accepts sheet tools. Stay inside its WebView until it is updated.
     window.openOwnedRoom = openPaletteRoom;
     return tool === "room" ? openPaletteRoom() : window.ductTools.open(tool);

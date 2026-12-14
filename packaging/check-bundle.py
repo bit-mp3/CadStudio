@@ -66,7 +66,7 @@ def verify(bundle):
     for name in ("Start.lsp","Bridge.lsp","CadStudio.lsp"):
         assert (files/"legacy"/name).read_text(encoding="cp1251")
     assert (files/"legacy"/"vent_import.lsp").read_text(encoding="cp1251") == (files/"app"/"vent_import.lsp").read_text(encoding="utf-8-sig")
-    for name in ("vent-blocks.js","vent-blocks.css"):
+    for name in ("vent-blocks.js","vent-blocks.css","vent-check.js","vent-check.css","vent_scan.py","vent_rules.py","vent_review.py"):
         assert (files/"app"/name).stat().st_size>0
     compat=files/"compat"/"CadStudio.Window.exe"
     subprocess.run([compat,"--check"],timeout=10,check=True)
@@ -114,7 +114,8 @@ def verify(bundle):
             draft["fields"]["title"]="QA"
             api("/api/save",draft)
             assert api("/api/state")["stamp"]["fields"]["title"]=="QA"
-            assert health.get("ventBlocks")
+            assert health.get("ventBlocks") and health.get("ventCheck")
+            assert b'vent-check.js' in urlopen(url+"/utility?tool=check",timeout=5).read()
             assert len(api("/api/ventilation/designs",{"kind":"unit","style":"tgv"})["designs"])==5
             assembly=api("/api/ventilation/symbol",{"kind":"assembly","style":"tgv","endDesigns":{"0":2,"1":4}})
             assert len(assembly["grilles"])==3

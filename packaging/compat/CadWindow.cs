@@ -14,7 +14,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
 [assembly: System.Reflection.AssemblyProduct("CadStudio")]
 [assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD")]
 
@@ -46,7 +46,7 @@ internal sealed class CadWindow : Form
             case "frames": return Dialog + "&view=frames";
             case "stamp": return Dialog + "&view=frames&tab=stamp";
             case "book": return Dialog + "&view=book";
-            case "room": case "size": case "node": case "balance": case "route": case "label":
+            case "room": case "check": case "size": case "node": case "balance": case "route": case "label":
                 return Origin + "/utility?host=1&tool=" + tool;
             case "CSTMULTIROTATE": case "CSTMULTISCALE": case "CSTMULTIMIRROR": case "CSTMULTIOFFSET":
             case "CSTSETZ": case "CADSTUDIOLENGTH": case "CSTTOTALAREA":
@@ -67,7 +67,7 @@ internal sealed class CadWindow : Form
             using (var response = await responseTask)
             using (var reader = new StreamReader(response.GetResponseStream())) {
                 var data = Json.Deserialize<Dictionary<string, object>>(await reader.ReadToEndAsync());
-                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.4.0"
+                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.5.0"
                     && Convert.ToInt32(data["ownerPid"]) == processId;
             }
         } catch (WebException) { return false; }
@@ -112,6 +112,7 @@ internal sealed class CadWindow : Form
             case "stamp": Text = "Штампы"; size = new Size(705, 650); break;
             case "book": Text = "Ведомость листов"; size = new Size(670, 520); break;
             case "room": Text = "Площадь комнаты"; size = new Size(540, 730); break;
+            case "check": Text = "Проверка трасс"; size = new Size(560, 760); break;
             default:
                 if (address.StartsWith(Origin + "/utility")) {
                     Text = "Вентиляция"; size = new Size(520, 800);
@@ -182,7 +183,7 @@ internal sealed class CadWindow : Form
             case "open-tool":
                 if (!msg.TryGetValue("tool", out value)) return;
                 string name = value as string;
-                if (Route(name) != null && (target == "palette" || name == "room"))
+                if (Route(name) != null && (target == "palette" || name == "room" || name == "check"))
                     BeginInvoke(new Action(() => Open(name)));
                 break;
             case "close-tool":
@@ -234,14 +235,15 @@ internal sealed class CadWindow : Form
 
     static bool Check()
     {
-        foreach (string tool in new [] { "palette", "frames", "stamp", "book", "room", "size", "node",
+        foreach (string tool in new [] { "palette", "frames", "stamp", "book", "room", "check", "size", "node",
             "balance", "route", "label", "CSTMULTIROTATE", "CSTMULTISCALE", "CSTMULTIMIRROR",
             "CSTMULTIOFFSET", "CSTSETZ", "CADSTUDIOLENGTH", "CSTTOTALAREA" }) {
             string url = Route(tool);
             if (url == null || new Uri(url).GetLeftPart(UriPartial.Authority) != Origin) return false;
         }
         var launch = ServerStart(123);
-        return Route("unknown") == null && File.Exists(launch.FileName) &&
+        return Route("check") == Origin + "/utility?host=1&tool=check" &&
+            Route("unknown") == null && File.Exists(launch.FileName) &&
             File.Exists(Path.Combine(launch.WorkingDirectory, "server.py")) &&
             launch.Arguments.EndsWith("--port 8766 --owner-pid 123");
     }

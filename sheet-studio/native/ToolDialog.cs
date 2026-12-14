@@ -23,11 +23,7 @@ internal sealed class ToolDialog : Window
     private ToolDialog(IntPtr owner, ToolPresentation tool)
     {
         _owner = owner;
-        _panel = new SheetPanel(dialog: true, closeTool: HideTool, openTool: name =>
-        {
-            if (name == "room")
-                PalettePlugin.ShowRoomArea();
-        });
+        _panel = new SheetPanel(dialog: true, closeTool: HideTool, openTool: PalettePlugin.ShowCompanion);
         Content = _panel;
         ShowInTaskbar = false;
         WindowStyle = WindowStyle.ToolWindow;
@@ -184,8 +180,10 @@ internal sealed class ToolDialog : Window
         SetWindowPos(dialog, IntPtr.Zero, x, y, 0, 0, NoSize | NoZOrder | NoActivate);
     }
 
+    internal static bool IsCompanion(string name) => name is "room" or "check";
+
     internal static bool IsUtility(string name) =>
-        name is "balance" or "size" or "route" or "node" or "label" or "room";
+        IsCompanion(name) || name is "balance" or "size" or "route" or "node" or "label";
 
     internal static ToolPresentation? Presentation(string name) => name switch
     {
@@ -193,6 +191,7 @@ internal sealed class ToolDialog : Window
         "stamp" => new("Штампы", 705, 650),
         "book" => new("Ведомость листов", 670, 520),
         "room" => new("Площадь комнаты", 540, 730),
+        "check" => new("Проверка трасс", 560, 760),
         "balance" or "size" or "route" or "node" or "label" => new("Вентиляция", 520, 800),
         "CSTMULTIROTATE" => new("Мультиповорот", 475, 500),
         "CSTMULTISCALE" => new("Мультимасштаб", 475, 500),

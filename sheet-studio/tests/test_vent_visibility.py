@@ -51,7 +51,19 @@ class VentVisibilityTests(unittest.TestCase):
         self.assertTrue(health["roomThermal"] and health["airExchange"])
         self.assertFalse(health["ventAxon"])
         self.assertTrue(health["ventGuides"])
-        self.assertTrue(health["ventBlocks"])
+        self.assertTrue(health["ventBlocks"] and health["ventCheck"])
+        self.assertIn("vent-check.js", self.request("/utility?tool=check")[1])
+        for asset in ("/vent-check.css","/vent-check.js"):
+            self.assertEqual(self.request(asset)[0], 200, asset)
+        for action, method in (("check-layers", "layers"),("check","scan"),("check-locate","locate")):
+            with patch.object(server.vent_review, method, return_value={"ok":True}) as check:
+                raw = {"document":"101"}
+                code, result = self.request("/api/ventilation/"+action, raw)
+                self.assertEqual((code, json.loads(result)), (200, {"ok": True}), action)
+                if method == "layers":
+                    check.assert_called_once_with(raw)
+                else:
+                    check.assert_called_once_with(self.app,raw)
         for asset in ("/vent-blocks.js", "/vent-blocks.css"):
             self.assertEqual(self.request(asset)[0], 200, asset)
         for kind in ("pair", "assembly", "unit", "shaft", "end", "wall"):

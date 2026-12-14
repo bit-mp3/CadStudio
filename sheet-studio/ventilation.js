@@ -8,6 +8,7 @@ window.ductTools = (() => {
     {label:"Подбор сечения", ductTool:"size", keywords:"расход скорость диаметр размеры воздуховод"},
     {label:"Трасса по оси", ductTool:"route", keywords:"план контуры отрезок воздуховод полилиния отводы"},
     {label:"Вентблок и шахта", ductTool:"node", keywords:"блок DWG узел разводка вставка оборудование"},
+    {label:"Проверка трасс", ductTool:"check", keywords:"разрыв зазор дубль наложение пересечение стены отметка высота перепад ошибка труба проверка стыков"},
     {label:"Марки воздуховодов", ductTool:"label", keywords:"подпись система воздуховод"}
   ].map(item=>({...item,group:"Вентиляция"}));
   if(window.ventAxon)commands.push({group:"Вентиляция",label:"Аксонометрия",ductTool:"axon",
@@ -26,6 +27,7 @@ window.ductTools = (() => {
   async function utility(tool,extra={}){
     if(pending||canceling)return;
     try{
+      if(tool==="check" && window.openOwnedCheck)return await window.openOwnedCheck();
       if(tool==="room" && window.openOwnedRoom) return await window.openOwnedRoom();
       await api("/api/window/utility",{tool,air:air(),...extra});
     }catch(e){id("status").hidden=false;status(e.message,true);}
@@ -634,7 +636,7 @@ window.ductTools = (() => {
     dialog=document.createElement("dialog");dialog.id="vent-panel";
     dialog.setAttribute("aria-labelledby","vent-heading");
     dialog.innerHTML='<header><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2.5-2.5M4 16h10a3 3 0 1 1-3 3"/></svg><h2 id="vent-heading">Вентиляция</h2><button id="vent-close" aria-label="Закрыть вентиляцию">×</button></header>'+
-      '<nav id="vent-nav" aria-label="Воздуховоды"><button id="vent-tab-balance" title="Воздухообмен квартир">Обмен</button><button id="vent-tab-size">Сечение</button><button id="vent-tab-plan">Трасса</button><button id="vent-tab-node">Узлы</button></nav>'+
+      '<nav id="vent-nav" aria-label="Воздуховоды"><button id="vent-tab-balance" title="Воздухообмен квартир">Обмен</button><button id="vent-tab-size">Сечение</button><button id="vent-tab-plan">Трасса</button><button id="vent-tab-node">Узлы</button><button id="vent-check-open" title="Проверка трасс в отдельном окне" aria-label="Проверка трасс">Проверка</button></nav>'+
       '<div id="vent-body"><fieldset id="vent-air-box" aria-label="Слой системы"><input type="hidden" id="vent-air" value="exhaust">'+
       '<button id="vent-exhaust" aria-pressed="true" title="Вентиляция - Вытяжка">Вытяжка</button>'+
       '<button id="vent-supply" aria-pressed="false" title="Вентиляция - Приток">Приток</button>'+
@@ -706,6 +708,7 @@ window.ductTools = (() => {
     dialog.querySelectorAll("input").forEach(i=>i.autocomplete="off");
     load();
     for(const k of ["supply","exhaust"])id(k).onclick=()=>{setAir(k);remember();if(stage!=="axon")update();};
+    id("check-open").onclick=()=>utility("check");
     id("room-open").onclick=()=>utility("room");
     id("close").onclick=()=>{if(!pending)dialog.close();};
     dialog.oncancel=e=>{if(pending)e.preventDefault();};

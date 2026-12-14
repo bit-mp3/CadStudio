@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using Autodesk.AutoCAD.DatabaseServices;
@@ -16,16 +17,15 @@ public sealed class PalettePlugin : IExtensionApplication
 {
     private static PaletteSet? _palette;
     private static SheetPanel? _panel;
-    private static ToolDialog? _toolDialog;
-    private static ToolDialog? _roomDialog;
+    private static readonly Dictionary<string, ToolDialog> Dialogs = new();
 
     public void Initialize() => AcadApp.Idle += ShowAtStartup;
 
     public void Terminate()
     {
         AcadApp.Idle -= ShowAtStartup;
-        _roomDialog?.CloseDirectly();
-        _toolDialog?.CloseDirectly();
+        foreach (var dialog in new List<ToolDialog>(Dialogs.Values))
+            dialog.CloseDirectly();
         _panel?.Dispose();
     }
 
@@ -93,33 +93,27 @@ public sealed class PalettePlugin : IExtensionApplication
         }
     }
 
-    internal static void ShowRoomArea() => TryShow("room");
+    internal static void ShowCompanion(string name)
+    {
+        if (ToolDialog.IsCompanion(name))
+            TryShow(name);
+    }
 
     private static bool ShowToolDialog(string name)
     {
         if (ToolDialog.Presentation(name) is not ToolPresentation tool)
             return false;
 
-        // Measuring a room should leave an unfinished air balance open.
-        if (name == "room")
+        // Measurements and checks must leave the active editor and its draft intact.
+        var slot = ToolDialog.IsCompanion(name) ? name : "main";
+        if (!Dialogs.TryGetValue(slot, out var dialog))
         {
-            if (_roomDialog is null)
-            {
-                _roomDialog = ToolDialog.ShowOwned(AcadApp.MainWindow.Handle, tool);
-                _roomDialog.Closed += (_, _) => _roomDialog = null;
-            }
-            _roomDialog.Open(name, tool);
-            return true;
+            dialog = ToolDialog.ShowOwned(AcadApp.MainWindow.Handle, tool);
+            Dialogs.Add(slot, dialog);
+            dialog.Closed += (_, _) => Dialogs.Remove(slot);
         }
 
-        if (_toolDialog is null)
-        {
-            // Modeless so selecting objects or a layout in AutoCAD still works.
-            _toolDialog = ToolDialog.ShowOwned(AcadApp.MainWindow.Handle, tool);
-            _toolDialog.Closed += (_, _) => _toolDialog = null;
-        }
-
-        _toolDialog.Open(name, tool);
+        dialog.Open(name, tool);
         return true;
     }
 
