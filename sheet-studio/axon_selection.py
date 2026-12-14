@@ -108,7 +108,7 @@ def _restore(items, block=False):
               (layer == tgv_layers.OUTLINE.casefold() or layer in tgv_layers.AIR_BY_LAYER)):
             outlines.append(item)
     if not segments or len(segments)>2*ventilation.MAX_AXES or len(arcs)>ventilation.MAX_AXES:
-        raise CadError("Выдели разводку ТГВ вместе с осевыми линиями.")
+        raise CadError("Выдели разводку воздуховодов вместе с осевыми линиями.")
     if block:
         # TGV presets keep both centre marks at local (0,0). Only the
         # longitudinal mark is a real connection between the two runs.
@@ -134,27 +134,32 @@ def _restore(items, block=False):
 
 
 def _plain_assembly(items):
-    """The original 52-line assembly has no axes. Verify its entire template first."""
+    """The plain assembly has no axes. Verify its entire template first."""
     import vent_symbols
 
     error = "Блок разводки изменён. Выдели исходные оси воздуховода."
     lines = [_line(obj) for obj, kind, _ in items if kind == _LINE]
     arcs = [obj for obj, kind, _ in items if kind == _ARC]
-    if len(lines) != 52 or len(arcs) != 4:
+    if not 50 <= len(lines) <= 54 or len(arcs) != 4 or len(items) != len(lines) + len(arcs):
         raise CadError(error)
-    # The first sides define the unit. Each terminal starts with a face,
-    # followed by three triangle edges and two transverse duct marks.
-    faces = (28, 36, 44)
+    # Decoration changes the number of strokes near the beginning. Each
+    # of the three terminals at the end always contains eight lines.
+    faces = (-24, -16, -8)
     try:
-        expected = vent_symbols.symbol(dict(
+        settings = dict(
             kind="assembly", mirror=lines[0][0][0]>0,
             boxWidth=round(math.dist(*lines[0])), boxDepth=round(math.dist(*lines[1])),
-            duct=round(math.dist(*lines[faces[0]+4])), terminal=round(math.dist(*lines[faces[0]]))))
+            duct=round(math.dist(*lines[faces[0]+4])), terminal=round(math.dist(*lines[faces[0]])))
+        for design in range(5):
+            expected = vent_symbols.symbol(dict(settings, design=design))
+            if len(expected["lines"]) == len(lines) and all(
+                    math.dist(a,p) <= _EPS and math.dist(b,q) <= _EPS
+                    for (a,b), (p,q) in zip(lines,expected["lines"],strict=True)):
+                break
+        else:
+            raise CadError(error)
     except ValueError as exc:
         raise CadError(error) from exc
-    for (a,b), (p,q) in zip(lines,expected["lines"],strict=True):
-        if math.dist(a,p)>_EPS or math.dist(b,q)>_EPS:
-            raise CadError(error)
     for arc, (p,r,a,b) in zip(arcs,expected["arcs"],strict=True):
         if (math.dist(_point(arc.Center),p)>_EPS or abs(arc.Radius-r)>_EPS
                 or math.dist(_point(arc.Normal),_Z)>1e-8
@@ -168,7 +173,7 @@ def _plain_assembly(items):
 def _block_paths(doc, ref, cache):
     name = ref.Name
     if not name.upper().startswith(("CST_OV_ASSEMBLY_", "CST_OV_PAIR_")):
-        raise CadError("Выдели блок разводки ТГВ на два или три выхода.")
+        raise CadError("Выдели блок разводки на два или три выхода.")
     sx, sy, angle = ref.XScaleFactor, ref.YScaleFactor, ref.Rotation
     if (not all(map(math.isfinite, (sx,sy,angle))) or sx == 0 or sy == 0
             or not math.isclose(abs(sx),abs(sy)) or math.dist(_point(ref.Normal),_Z)>1e-8):
@@ -187,7 +192,7 @@ def _block_paths(doc, ref, cache):
             raise CadError("Выдели исходный блок разводки без внешней ссылки.")
         entities = (definition.Item(i) for i in range(size))
         items = [(o,o.ObjectName,o.Layer.casefold()) for o in entities]
-        if size == 56 and name.upper().startswith("CST_OV_ASSEMBLY_") and not any(
+        if name.upper().startswith("CST_OV_ASSEMBLY_") and not any(
                 _is_axis(*item) for item in items):
             cache[name] = _plain_assembly(items)
         else:
@@ -380,7 +385,7 @@ def read(doc, expected, handles=None):
     units = ventilation._check_document(doc,expected)
     n = doc.PickfirstSelectionSet.Count
     if not 1 <= n <= MAX_OBJECTS:
-        raise CadError("Выдели оси, готовые трассы или блоки разводки ТГВ.")
+        raise CadError("Выдели оси, готовые трассы или блоки разводки.")
     if handles is not None and (not isinstance(handles,list) or len(handles)!=n
             or not all(isinstance(h,str) and h for h in handles) or len(set(handles))!=n):
         raise CadError("Выделение изменилось. Считай объекты заново.")

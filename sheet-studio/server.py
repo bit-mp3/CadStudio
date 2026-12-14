@@ -19,6 +19,8 @@ import autocad
 import geometry_tools
 import ventilation
 import vent_commands
+import vent_blocks
+import vent_import
 import vent_axon
 import room_area
 import air_exchange
@@ -32,7 +34,7 @@ ASSETS.update({"/vent-window.js":("vent-window.js","text/javascript"),
                "/room-area.js":("room-area.js","text/javascript"),"/room-area.css":("room-area.css","text/css")})
 # Keep plan guides and their block checks available while the diagram UI is paused.
 VENT_AXON_ENABLED = False
-VENT_SCRIPTS = (("vent-axon",) if VENT_AXON_ENABLED else ()) + ("air-exchange", "ventilation")
+VENT_SCRIPTS = (("vent-axon",) if VENT_AXON_ENABLED else ()) + ("air-exchange", "vent-blocks", "ventilation")
 HYBRID = ("hybrid", "hybrid-templates", "hybrid-sheets", *VENT_SCRIPTS)
 for section in HYBRID:
     for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
@@ -288,10 +290,10 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.3.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.4.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
-                                   "ventilation": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
+                                   "ventilation": True, "ventBlocks": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
                                    "ventRoundMarks": True, "ventAxon": VENT_AXON_ENABLED, "ventSystems":True, "roomArea":True,
                                    "ventGuides":True, "airExchange":True, "roomThermal":True})
         if url.path == "/favicon.ico":
@@ -382,6 +384,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.read_cad(lambda: vent_axon.insert(raw),timeout=0))
             if self.path == "/api/ventilation/preview":
                 return self.send_json(ventilation.preview(raw))
+            if self.path == "/api/ventilation/designs":
+                options = {k: raw[k] for k in ("kind", "style") if k in raw}
+                return self.send_json({"designs": [vent_commands.symbol(dict(options, design=i)) for i in range(5)]})
+            if self.path == "/api/ventilation/blocks":
+                return self.send_json(app.read_cad(lambda: vent_blocks.listing(raw), timeout=0))
+            if self.path == "/api/ventilation/block-preview":
+                return self.send_json(app.read_cad(lambda: vent_blocks.preview(raw), timeout=0))
+            if self.path == "/api/ventilation/block-insert":
+                return self.send_json(app.read_cad(lambda: vent_blocks.insert(raw), timeout=0))
+            if self.path == "/api/ventilation/block-import":
+                return self.send_json(app.read_cad(lambda: vent_import.start(raw), timeout=0))
             if self.path == "/api/ventilation/symbol":
                 return self.send_json(vent_commands.symbol(raw))
             if self.path == "/api/ventilation/start":

@@ -4,19 +4,20 @@
 // choice, independent of manufacturer catalogues and project requirements.
 window.ductTools = (() => {
   const commands = [
-    {label:"Воздухообмен квартир", ductTool:"balance", keywords:"ТГВ расход кухня ванная приток этаж квартира решётки спутник"},
+    {label:"Воздухообмен квартир", ductTool:"balance", keywords:"расход кухня ванная приток этаж квартира решётки спутник"},
     {label:"Подбор сечения", ductTool:"size", keywords:"расход скорость диаметр размеры воздуховод"},
     {label:"Трасса по оси", ductTool:"route", keywords:"план контуры отрезок воздуховод полилиния отводы"},
-    {label:"Вентблок и шахта", ductTool:"node", keywords:"ТГВ узел разводка вставка оборудование"},
+    {label:"Вентблок и шахта", ductTool:"node", keywords:"блок DWG узел разводка вставка оборудование"},
     {label:"Марки воздуховодов", ductTool:"label", keywords:"подпись система воздуховод"}
   ].map(item=>({...item,group:"Вентиляция"}));
   if(window.ventAxon)commands.push({group:"Вентиляция",label:"Аксонометрия",ductTool:"axon",
-    keywords:"ОВ ТГВ вентиляция схема стояк этажи опуски"});
+    keywords:"ОВ вентиляция схема стояк этажи опуски"});
   commands.push({group:"Оформление",label:"Площадь комнаты",ductTool:"room",keywords:"площадь помещения оси чистая площадь метраж"});
-  let axon, balance;
+  let axon, balance, library, outlets;
   const air=()=>id("air").value;
   function setAir(value){
     if(!["supply","exhaust"].includes(value))return;
+    if(id("air").value!==value)sides.node=emptySides();
     id("air").value=value;
     const system=id("system");
     if(/^[ПВ]\d+$/i.test(system.value))system.value=(value==="supply"?"П":"В")+system.value.slice(1);
@@ -46,24 +47,28 @@ window.ductTools = (() => {
     ...(tgv()&&["pair","assembly"].includes(val("kind"))?appearance():{}),
     ...(tgv()&&shading&&["wall","end"].includes(val("kind"))?{reverseEnds:[...sides.node.reverseEnds]}:{}),
     style:tgv()?"tgv":"plain",thin:id("thin").checked,wallLength:measure("wall-length"),wallWidth:measure("wall-width"),
-    kind:val("kind"),boxWidth:measure("box-width"),boxDepth:measure("box-depth"),
+    kind:val("kind"),design:library.design(),boxWidth:measure("box-width"),boxDepth:measure("box-depth"),
     duct:measure("duct"),terminal:measure("end"),angle:measure("angle"),mirror:id("mirror").checked
   });
   const guide="Выдели открытую полилинию или отрезки в модели. Отводы строятся на вершинах полилинии.";
   let routing=false,checking=false,tgvAvailable=false,shading=false,roundMarks=false;
-  const emptySides=()=>({flips:[],reverseEnds:[]});
+  const emptySides=()=>({flips:[],reverseEnds:[],endDesigns:{},endBlocks:{}});
   const sides={node:emptySides(),plan:emptySides()};
   function appearance(){
     if(!shading)return {};
     // Earlier services couple the curved mark to a solid exterior strip.
     const shadow=roundMarks?val("shadow"):"none";
     const result={shadow,reverseEnds:[...sides[stage].reverseEnds]};
+    const ends=stage==="node"?library.ends():sides.plan.endDesigns;
+    if(Object.keys(ends).length)result.endDesigns={...ends};
+    const blocks=sides[stage].endBlocks;
+    if(Object.keys(blocks).length)result.endBlocks={...blocks};
     if(shadow!=="none"){
       result.flips=[...sides[stage].flips];
     }
     return result;
   }
-  const legacy="Для узлов и отводов открой «Вентиляция.cmd». В панели пока работает предыдущая версия службы.";
+  const legacy="Перезапусти AutoCAD, чтобы обновить панель вентиляции.";
   async function checkService(){
     checking=true;
     sync();
@@ -117,16 +122,17 @@ window.ductTools = (() => {
     const origin=svg===id("symbol")?[0,0]:data.axes[0][0];
     const local=([x,y])=>[x-origin[0],y-origin[1]];
     svg.parts=[
-      ...(data.shadeAxes||[]).map((axis,i)=>({key:"flips",i,line:axis.map(local)})),
-      ...(data.grilles||[]).map((axis,i)=>({key:"reverseEnds",i,line:axis.map(local)}))
+      ...(data.grilles||[]).map((axis,i)=>({key:"reverseEnds",i,line:axis.map(local)})),
+      ...(data.shadeAxes||[]).map((axis,i)=>({key:"flips",i,line:axis.map(local)}))
     ];
     plot(shapePath(origin,data.lines,data.arcs,data.circles),"vents");
+    outlets.draw(g,data.blockRefs,local,elem);
     if(data.axes)plot(shapePath(origin,data.axes,data.axis_arcs),"axis");
     svg.classList.toggle("tgv",data.style==="tgv");
     svg.classList.toggle("thin",!!data.thin);
     svg.replaceChildren(g);
     const {x,y,width,height}=svg.getBBox();
-    const pad=Math.max(width,height)*.052;
+    const pad=Math.max(width,height,1e-6)*.052;
     svg.setAttribute("viewBox",[x-pad,y-pad,width+2*pad,height+2*pad].join(" "));
     if(svg===id("symbol")){
       const r=pad*.29;
@@ -174,6 +180,8 @@ window.ductTools = (() => {
     id("thin").parentElement.hidden=!tgv();
     const shadeOn=shading&&tgv()&&(advanced||(isNode&&["assembly","pair"].includes(val("kind"))));
     id("shade").hidden=!shadeOn;
+    id("per-run").textContent=advanced&&val("ends")==="none"?"По участкам":"Выходы";
+    id("per-run").title="Выбрать блоки на выходах и направления дуг";
     id("shadow").parentElement.hidden=!roundMarks;
     id("tgv-fields").hidden=!advanced;
     id("terminal").disabled=val("ends")==="none";
@@ -191,22 +199,40 @@ window.ductTools = (() => {
   }
 
   function previewSymbol(){
+    const custom=library.sync();
     const options=chip(),ticket=++generation;
     const assembly=["assembly","pair"].includes(options.kind),end=options.kind==="end",wall=options.kind==="wall";
-    id("angle").parentElement.firstChild.nodeValue=wall?"Стена":"Поворот";
+    id("angle").parentElement.firstChild.nodeValue=!custom&&wall?"Стена":"Поворот";
     [...id("angle").options].forEach((item,index)=>{
-      item.textContent=wall?["Сверху","Слева","Снизу","Справа"][index]:item.value+"°";
+      item.textContent=!custom&&wall?["Сверху","Слева","Снизу","Справа"][index]:item.value+"°";
     });
-    for(const k of ["box-width","box-depth"])id(k).parentElement.hidden=end||wall;
-    for(const k of ["wall-length","wall-width"])id(k).parentElement.hidden=!wall;
-    id("duct").parentElement.hidden=!assembly;
-    id("end").parentElement.hidden=!assembly&&!end;
-    id("mirror").parentElement.hidden=options.kind==="shaft"||end||wall;
+    for(const k of ["box-width","box-depth"])id(k).parentElement.hidden=custom||end||wall;
+    for(const k of ["wall-length","wall-width"])id(k).parentElement.hidden=custom||!wall;
+    id("duct").parentElement.hidden=custom||!assembly;
+    id("end").parentElement.hidden=custom||!assembly&&!end;
+    id("mirror").parentElement.hidden=custom||options.kind==="shaft"||end||wall;
     clearTimeout(previewTimer);
     readySymbol=null;
     id("symbol").replaceChildren();
     id("symbol-error").textContent="";
     if(checking||!routing)return;
+    const sketch=id("symbol").parentElement;
+    sketch.hidden=custom;
+    if(custom){
+      id("profile").hidden=id("shade").hidden=true;
+      status("Подготовка блока…");
+      previewTimer=setTimeout(async()=>{
+        try{
+          const {payload,shape,note}=await library.prepare();
+          if(ticket!==generation||!dialog.open||stage!=="node")return;
+          if(shape){sketch.hidden=false;renderSymbol(shape);}
+          readySymbol=payload||null;
+          status(note);
+        }catch(e){if(ticket===generation)status(e.message,true);}
+        finally{if(ticket===generation)sync();}
+      },100);
+      return;
+    }
     const sizes=wall?[options.wallLength,options.wallWidth]:end?[options.terminal]:[options.boxWidth,options.boxDepth];
     if(assembly)sizes.push(options.duct,options.terminal);
     if(sizes.some(n=>!Number.isSafeInteger(n)||n<=0||n>100000)){
@@ -233,13 +259,18 @@ window.ductTools = (() => {
     pending=true;pick=null;routePreview();sync();status("Подключаюсь к модели…");
     try{
       const drawing=await api("/api/cad");
-      const result=await api("/api/ventilation/start",{document:drawing.document,action,...details,air:air()});
+      const {blockAction,...data}=details;
+      if(data.document&&drawing.document!==data.document||Object.values(data.endBlocks||{}).some(b=>b.document!==drawing.document))throw Error("Чертёж сменился. Обнови список блоков.");
+      const body={...data,document:drawing.document,air:air()};
+      if(!blockAction)body.action=action;
+      const result=await api("/api/ventilation/"+(blockAction||"start"),body);
       if(!result.started)throw Error("Повтори запуск в модели.");
       if(action==="toggle-guides"){
         status(result.visible?"Оси показаны. Выдели полилинии от граней блока.":"Оси скрыты. Контуры видны на плане.");
         return;
       }
       remember();
+      if(blockAction==="block-import")return status("Выбери DWG в AutoCAD, затем укажи точку вставки.");
       status(action==="path"?"Щёлкай точки оси в модели. Заверши по Enter, выдели полилинию и нажми «Считать оси».":"Укажи точку вставки на плане. Esc отменяет вставку.");
     }catch(e){status(e.message,true);}
     finally{pending=false;sync();}
@@ -275,7 +306,9 @@ window.ductTools = (() => {
       id("part-note").textContent=msg||"Обновление…";
     }
     id("path-zoom").hidden=!routeReady;
-    id("node-zoom").hidden=!readySymbol;
+    id("node-zoom").hidden=!readySymbol||!id("symbol").childElementCount;
+    id("outlet").disabled=pending||!canEdit;
+    id("end-box").inert=pending||!canEdit;
     id("apply").disabled=pending||!pick||(!quick()&&!section)||canceling||checking||(!routing&&quick())||(detailed()&&!routeReady);
     id("start").disabled=pending||canceling||!routing||checking;
     id("insert").disabled=pending||canceling||!readySymbol||!routing||checking;
@@ -288,7 +321,7 @@ window.ductTools = (() => {
     id("next").disabled=!section||pending;
     id("cancel").disabled=pending||canceling;
     id("close").disabled=pending;
-    for(const node of dialog.querySelectorAll("fieldset"))node.disabled=pending;
+    for(const node of dialog.querySelectorAll("fieldset:not(#vent-end-box)"))node.disabled=pending;
     balance?.sync(pending||canceling);
     axon?.sync(pending||canceling||checking);
     id("nav").inert=pending;
@@ -369,7 +402,9 @@ window.ductTools = (() => {
   }
   function showStage(next) {
     if(pending)return;
+    if(stage==="node"&&next!=="node")library.leave();
     stage=next;
+    dialog.classList.toggle("vent-library-open",stage==="node");
     const drawing=stage==="plan",nodes=stage==="node",scheme=stage==="axon", exchange=stage==="balance";
     id("tab-balance").setAttribute("aria-pressed",exchange);
     id("air-box").hidden=exchange;
@@ -456,16 +491,22 @@ window.ductTools = (() => {
   function markPart(){
     const part=selectedPart(),g=id("enlarged").querySelector("g");
     if(!g||!part)return;
+    const marker=g.parentNode.querySelectorAll(".vent-badge");
+    for(const item of marker)item.classList.toggle("selected",part.key==="reverseEnds"&&item.getAttribute("data-outlet")===String(part.i));
     const mark=document.createElementNS(g.namespaceURI,"path");
     mark.setAttribute("class","vent-current-part");
     mark.setAttribute("vector-effect","non-scaling-stroke");
     mark.setAttribute("d","M"+part.line[0].join(" ")+"L"+part.line[1].join(" "));
     g.querySelector(".vent-current-part")?.remove();
-    g.append(mark);
+    if(part.key==="flips"||!sides[stage].endBlocks[part.i])g.append(mark);
     const changed=sides[stage][part.key].includes(part.i);
+    const outlet=id("outlet");
+    outlet.hidden=part.key!=="reverseEnds"||stage==="node"&&!["assembly","pair"].includes(val("kind"));
+    outlet.value=String((stage==="node"?library.ends():sides.plan.endDesigns)[part.i]||0);
     id("flip").textContent=part.key==="flips"?"Сменить сторону":"Развернуть";
-    id("part-note").textContent=changed?"Направление изменено.":"Выбери участок или решётку прямо на схеме.";
+    id("part-note").textContent=changed?"Направление изменено.":"Щёлкни по номеру выхода или по участку на схеме.";
     id("flip").setAttribute("aria-pressed",changed);
+    outlets.mark(sides[stage].endBlocks[part.i]);
   }
   function enlarge(svg){
     const enlarged=svg.cloneNode(true);
@@ -475,15 +516,46 @@ window.ductTools = (() => {
     id("parts").hidden=!parts.length;
     id("part-note").hidden=!parts.length;
     enlarged.classList.toggle("vent-interactive",!!parts.length);
-    if(!parts.length)return;
+    if(!parts.length){outlets.close();return;}
     const select=id("part"),last=select.value;
+    const frame=enlarged.viewBox.baseVal;
+    const group=enlarged.querySelector("g");
+    const matrix=group.transform.baseVal.consolidate().matrix;
+    const radius=Math.max(frame.width,frame.height)*.021;
+    for(const p of parts){
+      if(p.key!=="reverseEnds")continue;
+      const position=new DOMPoint(...p.line[0]).matrixTransform(matrix);
+      const badge=document.createElementNS(enlarged.namespaceURI,"g");
+      badge.setAttribute("class","vent-badge");
+      badge.setAttribute("data-outlet",p.i);
+      badge.setAttribute("aria-hidden","true");
+      const tip=new DOMPoint(...p.line[1]).matrixTransform(matrix);
+      const vertical=Math.abs(tip.y-position.y)>Math.abs(tip.x-position.x);
+      const delta=radius*2.65;
+      const x=position.x+(vertical?(position.x<frame.x+frame.width/2?1:-1)*delta:0);
+      const y=position.y+(vertical?0:(position.y<frame.y+frame.height/2?1:-1)*delta);
+      const inside=(n,lo,w)=>Math.min(lo+w-radius,Math.max(lo+radius,n));
+      badge.setAttribute("transform","translate("+inside(x,frame.x,frame.width)+" "+inside(y,frame.y,frame.height)+") scale("+radius+")");
+      const circle=document.createElementNS(enlarged.namespaceURI,"circle");
+      circle.setAttribute("r","1");
+      const text=document.createElementNS(enlarged.namespaceURI,"text");
+      text.textContent=p.i+1;
+      text.setAttribute("y",".36");
+      text.setAttribute("text-anchor","middle");
+      badge.append(circle,text);
+      enlarged.append(badge);
+    }
+    const designs=stage==="node"?library.ends():sides.plan.endDesigns;
     select.replaceChildren(...parts.map(p=>{
-      const changed=sides[stage][p.key].includes(p.i);
-      return new Option((p.key==="flips"?"Участок ":"Решётка ")+(p.i+1)+(changed?" *":""),p.key+p.i);
+      const changed=sides[stage][p.key].includes(p.i)||(p.key==="reverseEnds"&&(designs[p.i]||sides[stage].endBlocks[p.i]));
+      return new Option((p.key==="flips"?"Участок ":"Выход ")+(p.i+1)+(changed?" *":""),p.key+p.i);
     }));
     if(id("detail").open&&parts.some(p=>p.key+p.i===last))select.value=last;
     markPart();
     enlarged.onclick=e=>{
+      if(pending||canceling)return;
+      const target=e.target.closest("[data-outlet]")?.getAttribute("data-outlet")??null;
+      if(target!==null){select.value="reverseEnds"+target;markPart();return;}
       const matrix=enlarged.querySelector("g").getScreenCTM();
       const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
       let best=Infinity,at=-1;
@@ -502,13 +574,37 @@ window.ductTools = (() => {
     zoom.setAttribute("aria-labelledby","vent-detail-title");
     zoom.innerHTML='<header><h2 id="vent-detail-title"></h2><button id="vent-back">К настройкам</button></header>'+
       '<div id="vent-parts" hidden><select id="vent-part" aria-label="Участок или решётка"></select>'+
-      '<button id="vent-flip">Сменить сторону</button><button id="vent-reset-parts">Сбросить</button></div>'+
+      '<select id="vent-outlet" hidden aria-label="Блок на выходе"><option value="0">Стандарт</option><option value="1">Контур</option><option value="2">Диагональ</option><option value="3">Крест</option><option value="4">Решётка</option></select>'+
+      '<button id="vent-flip">Сменить сторону</button><button id="vent-reset-parts" title="Сбросить все выходы и направления дуг">Сбросить всё</button></div>'+
       '<div id="vent-enlarged"></div><small id="vent-part-note" role="status" hidden></small>';
     dialog.append(zoom);
+    outlets=window.createVentOutlets({id,api,measure,shapePath,
+      active(){
+        const index=selectedPart()?.i;
+        return {index,block:sides[stage].endBlocks[index],document:stage==="plan"?pick?.document:null};
+      },
+      assign(block){
+        const part=selectedPart();
+        if(part?.key!=="reverseEnds")return;
+        sides[stage].endBlocks[part.i]=block;
+        update();
+      }});
     id("back").onclick=()=>zoom.close();
     id("part").onchange=markPart;
     id("per-run").onclick=()=>id(stage==="node"?"node-zoom":"path-zoom").click();
-    id("reset-parts").onclick=()=>{sides[stage]=emptySides();update();};
+    id("reset-parts").onclick=()=>{sides[stage]=emptySides();if(stage==="node")library.setEnds({});update();};
+    id("outlet").onchange=()=>{
+      const part=selectedPart();
+      if(part?.key!=="reverseEnds")return;
+      if(val("outlet")==="drawing"){void outlets.load();return;}
+      outlets.close();
+      delete sides[stage].endBlocks[part.i];
+      const ends=stage==="node"?library.ends():sides.plan.endDesigns;
+      if(val("outlet")==="0")delete ends[part.i];
+      else ends[part.i]=Number(val("outlet"));
+      if(stage==="node")library.setEnds(ends);
+      update();
+    };
     id("flip").onclick=()=>{
       const part=selectedPart();
       if(!part)return;
@@ -529,7 +625,7 @@ window.ductTools = (() => {
         if(pending||button.hidden||!svg.childElementCount)return;
         enlarge(svg);
         const caption=name==="node"?id("kind").selectedOptions[0].textContent:"Трасса";
-        id("detail-title").textContent=caption+(tgv()?" · ТГВ 3.0":"");
+        id("detail-title").textContent=name==="node"?caption+" · "+library.title():"Трасса · Выходы и участки";
         zoom.showModal();
       };
     }
@@ -544,8 +640,8 @@ window.ductTools = (() => {
       '<button id="vent-supply" aria-pressed="false" title="Вентиляция - Приток">Приток</button>'+
       '<button id="vent-room-open" title="Площадь комнаты в отдельном окне">Площадь ↗</button></fieldset>'+
       '<fieldset id="vent-profile" hidden aria-label="Оформление вентиляции">'+
-      '<label>Стиль<select id="vent-style"><option value="tgv">ТГВ 3.0</option><option value="plain">Обычный</option></select></label>'+
-      '<label class="vent-check" title="Контур 0,20 мм и ось 0,09 мм. В образце 1 и 0,5 мм."><input id="vent-thin" type="checkbox">Тонкие линии</label></fieldset>'+
+      '<label>Стиль<select id="vent-style"><option value="tgv">Подробный</option><option value="plain">Упрощённый</option></select></label>'+
+      '<label class="vent-check" title="Контур 0,20 мм и ось 0,09 мм. По умолчанию 1 и 0,5 мм."><input id="vent-thin" type="checkbox">Тонкие линии</label></fieldset>'+
       '<fieldset id="vent-shade" hidden aria-label="Направление дуг в кружках">'+
       '<label>Дуги в кружках<select id="vent-shadow"><option value="auto">Авто</option><option value="left">Слева</option><option value="right">Справа</option><option value="none">Нет</option></select></label>'+
       '<button id="vent-per-run" aria-haspopup="dialog">По участкам</button></fieldset>'+
@@ -577,7 +673,7 @@ window.ductTools = (() => {
       '<div id="vent-path-view" hidden><svg id="vent-path-svg" role="img" aria-label="Предпросмотр трассы на плане"></svg><small id="vent-path-label" role="status"></small></div>'+
       '<p id="vent-path-error" role="alert"></p></fieldset>'+
       '<fieldset id="vent-nodes" aria-label="Узлы на плане"><div class="vent-fields">'+
-      '<div class="vent-node-head vent-span"><select id="vent-kind" aria-label="Узел"><option value="assembly">Разводка · 3 выхода</option><option value="pair">Разводка · 2 выхода</option><option value="wall">Пристенный знак</option><option value="unit">Вентблок</option><option value="shaft">Шахта</option><option value="end">Окончание канала</option></select><button id="vent-reset">По образцу</button></div>'+
+      '<div class="vent-node-head vent-span"><select id="vent-kind" aria-label="Узел"><option value="assembly">Разводка · 3 выхода</option><option value="pair">Разводка · 2 выхода</option><option value="wall">Пристенный знак</option><option value="unit">Вентблок</option><option value="shaft">Шахта</option><option value="end">Окончание канала</option></select><button id="vent-reset" title="Сбросить параметры узла">Сбросить</button></div>'+
       '<label>Ширина, мм<input id="vent-box-width" inputmode="numeric" value="400"></label>'+
       '<label>Глубина, мм<input id="vent-box-depth" inputmode="numeric" value="300"></label>'+
       '<label>Длина, мм<input id="vent-wall-length" inputmode="numeric" value="550"></label>'+
@@ -604,6 +700,7 @@ window.ductTools = (() => {
         showStage("size");
       }});
     setupPreview();
+    library=window.createVentBlocks({dialog,id,api,air,update,shapePath,measure});
     if(window.ventAxon)axon=window.ventAxon({dialog,id,showStage,status,api,utility,air,setAir,
       setBusy(value){pending=value;sync();},sync,blocked:()=>pending||checking||canceling});
     dialog.querySelectorAll("input").forEach(i=>i.autocomplete="off");
@@ -612,7 +709,7 @@ window.ductTools = (() => {
     id("room-open").onclick=()=>utility("room");
     id("close").onclick=()=>{if(!pending)dialog.close();};
     dialog.oncancel=e=>{if(pending)e.preventDefault();};
-    dialog.onclose=()=>{pick=null;sides.plan=emptySides();routePreview();axon?.show(false);remember();if(document.body.classList.contains("vent-window")&&(window.openOwnedRoom||dialog.classList.contains("ax-window")))window.closeUtility?.();};
+    dialog.onclose=()=>{library.leave();sides.node=emptySides();generation++;clearTimeout(previewTimer);pick=null;sides.plan=emptySides();routePreview();axon?.show(false);remember();if(document.body.classList.contains("vent-window")&&(window.openOwnedRoom||dialog.classList.contains("ax-window")))window.closeUtility?.();};
     id("tab-size").onclick=()=>showStage("size");
     id("tab-balance").onclick=()=>showStage("balance");
     id("tab-plan").onclick=()=>{if(!section)id("quick").checked=true;showStage("plan");};
@@ -626,7 +723,7 @@ window.ductTools = (() => {
       sides.node=emptySides();
       id("shadow").value="auto";
       id("style").value="tgv";id("thin").checked=false;
-      id("angle").value="0";id("mirror").checked=false;id("kind").value="assembly";update();
+      id("angle").value="0";id("mirror").checked=false;library.reset();update();
     };
     id("round").onclick=()=>{shape="round";update();};
     id("rect").onclick=()=>{shape="rect";update();};
@@ -638,7 +735,7 @@ window.ductTools = (() => {
       if(stage==="axon"||stage==="balance")return;
       if(id("detail").contains(e.target)||e.target===id("automatic"))return;
       if(e.target===id("kind"))sides.node=emptySides();
-      if(e.target===id("ends"))sides.plan.reverseEnds=[];
+      if(e.target===id("ends")){sides.plan.reverseEnds=[];sides.plan.endDesigns={};sides.plan.endBlocks={};}
       if(e.target===id("shadow")){sides.node.flips=[];sides.plan.flips=[];}
       update();
     };

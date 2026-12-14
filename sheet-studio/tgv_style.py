@@ -41,14 +41,35 @@ def _round_marks(data, width, directions):
                              (normal-delta) % math.tau, (normal+delta) % math.tau))
 
 
-def _terminal(data, origin, vector, free, width, terminal, reverse, slash, shaded=False):
-    p = _frame(origin, vector)
+def grille_lines(p, terminal, reverse, design, width=0):
+    """Draw from the centre of the duct face in local axial/transverse coordinates."""
     half = terminal / 2
     depth = half * math.sqrt(3)
+    if not design:
+        face, base = (depth, 0) if reverse else (0, depth)
+        return [(p(0, -half), p(0, half)), (p(depth, -half), p(depth, half)),
+                (p(face, 0), p(base, half)), (p(face, 0), p(base, -half))]
+    # A narrow terminal must still meet both walls of the connected duct.
+    near, far = (half, half/2) if reverse else (max(half/2, width/2), half)
+    a, b = p(0, near), p(0, -near)
+    c, d = p(depth, -far), p(depth, far)
+    lines = [(a,b), (b,c), (c,d), (d,a)]
+    if design in (2, 3):
+        lines.append((a,c))
+        if design == 3:
+            lines.append((d,b))
+    elif design == 4:
+        for u in (.6, .2, -.2, -.6):
+            lines.append((p(0, near*u), p(depth, far*u)))
+    return lines
+
+
+def _terminal(data, origin, vector, free, width, terminal, reverse, slash, shaded=False, design=0):
+    p = _frame(origin, vector)
     lines = data["lines"]
-    face, base = (depth, 0) if reverse else (0, depth)
-    lines.extend([(p(0, -half), p(0, half)), (p(depth, -half), p(depth, half)),
-                  (p(face, 0), p(base, half)), (p(face, 0), p(base, -half))])
+    # A DWG reference replaces only the grille. Leave the marks on the duct.
+    if design is not None:
+        lines.extend(grille_lines(p, terminal, reverse, design, width))
     # In the source the band starts 100 mm behind the face and is 30 mm long
     # on a 75 mm duct. Short outlets keep the band clear of the fitting.
     # Keep the 100 and 130 mm stations even on the short tee branch.
@@ -91,6 +112,39 @@ def _indices(settings, key, count):
     return set(indices)
 
 
+def _outlet_map(settings, key, count):
+    """Only accept canonical, zero-based JSON keys for currently present outlets."""
+    values = settings.get(key, {})
+    if (not isinstance(values, dict) or len(values) > count
+            or not values.keys() <= {str(i) for i in range(count)}):
+        raise ValueError("Проверь номера выходов и оформление решёток.")
+    return values
+
+
+def _outlet_ref(raw, index, point, vector, mirror, reverse):
+    """Use the outlet centre, never coordinates or commands supplied by the UI."""
+    import vent_blocks
+
+    if not isinstance(raw, dict) or not vent_blocks._named(raw.get("name")):
+        raise ValueError("Выбери блок для выхода из текущего чертежа.")
+    document = raw.get("document")
+    if (not isinstance(document, str) or not 1 <= len(document) <= 20 or not document.isascii()
+            or not document.removeprefix("-").isdigit() or int(document) == 0):
+        raise ValueError("Обнови список блоков текущего чертежа.")
+    try:
+        scale, offset = vent_blocks._settings(raw)
+        handle = vent_blocks._handle(raw.get("handle"))
+    except CadError as exc:
+        raise ValueError(str(exc)) from exc
+    # Mirror the direction, never the block contents or the user's local offset.
+    # The containing assembly owns the final rotation about its insertion point.
+    dx, dy, _ = vector
+    heading = math.degrees(math.atan2(dy, -dx if mirror else dx))
+    angle = (heading + offset + (180 if reverse else 0)) % 360
+    return dict(index=index, name=raw["name"], handle=handle, document=document,
+                point=point, scale=scale, angle=angle)
+
+
 def _path(routes, width, radius, ends, terminal, unit, settings=None, mirror=False, rotation=0):
     import tgv_path
 
@@ -122,11 +176,22 @@ def _path(routes, width, radius, ends, terminal, unit, settings=None, mirror=Fal
         data["shadeAxes"] = list(data["axes"])
     del data["walls"], data["run_counts"]
     reversed_ends = _indices(settings, "reverseEnds", len(data["ends"]))
+    designs = _outlet_map(settings, "endDesigns", len(data["ends"]))
+    if any(type(value) is not int or not 0 <= value <= 4 for value in designs.values()):
+        raise ValueError("Проверь номера выходов и оформление решёток.")
+    blocks = _outlet_map(settings, "endBlocks", len(data["ends"]))
     data["grilles"] = []
     angle = math.radians(-30 - rotation)
     slash = ((-10 if mirror else 10)*math.cos(angle), 10*math.sin(angle))
     for i, (point, vector, available) in enumerate(data["ends"]):
-        _terminal(data, point, vector, available, width, terminal, i in reversed_ends, slash, bool(directions))
+        reverse = i in reversed_ends
+        design = designs.get(str(i), 0)
+        if str(i) in blocks:
+            ref = _outlet_ref(blocks[str(i)], i, point, vector, mirror, reverse)
+            data.setdefault("blockRefs", []).append(ref)
+            design = None
+        _terminal(data, point, vector, available, width, terminal, reverse,
+                  slash, bool(directions), design)
         data["grilles"].append((point, _frame(point, vector)(terminal*math.sqrt(3)/2, 0)))
     if directions:
         _round_marks(data, width, directions)
@@ -138,7 +203,7 @@ def _path(routes, width, radius, ends, terminal, unit, settings=None, mirror=Fal
 def plan(axes, raw):
     opts = raw.get("tgv", {})
     if not isinstance(opts, dict):
-        raise CadError("Проверь настройки ТГВ.")
+        raise CadError("Проверь параметры воздуховода.")
     guides = opts.get("hideGuides", False)
     thin = opts.get("thin", False)
     if type(guides) is not bool or type(thin) is not bool:
@@ -166,6 +231,8 @@ def _mirror(data):
     for key in ("shadeAxes", "grilles"):
         if key in data:
             data[key] = [tuple(point(p) for p in vertices) for vertices in data[key]]
+    for ref in data.get("blockRefs", ()):
+        ref["point"] = point(ref["point"])
 
 
 def preset(kind, w, h, duct, terminal, angle, mirror, thin, settings=None):
@@ -194,7 +261,7 @@ def preset(kind, w, h, duct, terminal, angle, mirror, thin, settings=None):
         paths = _path(routes, duct, None, "end", terminal, False, settings, mirror, angle)
         for key in ("lines", "arcs", "axes", "axis_arcs", "circles"):
             data[key].extend(paths[key])
-        for key in ("shadeAxes", "grilles"):
+        for key in ("shadeAxes", "grilles", "blockRefs"):
             if key in paths:
                 data[key] = paths[key]
     if mirror:

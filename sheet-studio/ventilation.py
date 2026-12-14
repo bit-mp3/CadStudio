@@ -241,6 +241,8 @@ def _plan(axes, width, radius):
 
 
 def draw(raw: dict):
+    import vent_blocks
+
     mode, half, text_height, label = _options(raw)
     air = raw.get("air", "exhaust")
     tgv_layers.system(air)
@@ -265,6 +267,8 @@ def draw(raw: dict):
         if raw.get("style","plain") not in ("plain","tgv"):
             raise CadError("Выбери оформление воздуховода.")
         tgv = tgv_style.plan(axes,raw) if raw.get("style")=="tgv" and mode!="label" else None
+        refs = tgv.get("blockRefs", ()) if tgv else ()
+        vent_blocks.check_references(doc, refs)
         if tgv:
             bends, length = tgv["bends"], tgv["length"]
             plans = []
@@ -281,6 +285,7 @@ def draw(raw: dict):
             layers = tgv_layers.ensure(doc, resources, air, axes=bool(tgv))
             if tgv:
                 tgv_style.emit(space,tgv,layers,created)
+                vent_blocks.emit_references(doc, space, refs, layers.outline, created)
                 if mode=="both":
                     for run in tgv["labels"]:
                         _segment(space, created, *run, "label", half, text_height, label)
@@ -308,6 +313,7 @@ def draw(raw: dict):
                 raise CadError("Во время построения изменился текущий слой. Повтори построение.")
             if _check_document(doc, expected) != units:
                 raise CadError("Во время построения изменились единицы чертежа.")
+            vent_blocks.check_references(doc, refs)
             doc.EndUndoMark()
         except Exception as error:
             failed = False

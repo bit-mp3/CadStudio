@@ -65,6 +65,9 @@ def verify(bundle):
             assert revision.get("MajorVersion")+"."+revision.get("MinorVersion")==("18.0" if year<2021 else version)
     for name in ("Start.lsp","Bridge.lsp","CadStudio.lsp"):
         assert (files/"legacy"/name).read_text(encoding="cp1251")
+    assert (files/"legacy"/"vent_import.lsp").read_text(encoding="cp1251") == (files/"app"/"vent_import.lsp").read_text(encoding="utf-8-sig")
+    for name in ("vent-blocks.js","vent-blocks.css"):
+        assert (files/"app"/name).stat().st_size>0
     compat=files/"compat"/"CadStudio.Window.exe"
     subprocess.run([compat,"--check"],timeout=10,check=True)
     assert subprocess.run([compat,"0","palette"],timeout=10).returncode==2
@@ -111,6 +114,10 @@ def verify(bundle):
             draft["fields"]["title"]="QA"
             api("/api/save",draft)
             assert api("/api/state")["stamp"]["fields"]["title"]=="QA"
+            assert health.get("ventBlocks")
+            assert len(api("/api/ventilation/designs",{"kind":"unit","style":"tgv"})["designs"])==5
+            assembly=api("/api/ventilation/symbol",{"kind":"assembly","style":"tgv","endDesigns":{"0":2,"1":4}})
+            assert len(assembly["grilles"])==3
             assert api("/api/ventilation/balance",dict(rows=[dict(area=32,rooms=2,stove="gas",bath=1,wc=1)],selected=0,floors=16))["building"]==2800
         finally:
             owner.stdin.close()

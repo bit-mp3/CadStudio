@@ -51,6 +51,23 @@ class VentVisibilityTests(unittest.TestCase):
         self.assertTrue(health["roomThermal"] and health["airExchange"])
         self.assertFalse(health["ventAxon"])
         self.assertTrue(health["ventGuides"])
+        self.assertTrue(health["ventBlocks"])
+        for asset in ("/vent-blocks.js", "/vent-blocks.css"):
+            self.assertEqual(self.request(asset)[0], 200, asset)
+        for kind in ("pair", "assembly", "unit", "shaft", "end", "wall"):
+            code, result = self.request("/api/ventilation/designs", {"kind": kind, "style": "tgv"})
+            self.assertEqual(code, 200, kind)
+            designs = json.loads(result)["designs"]
+            self.assertEqual(len(designs), 5)
+            self.assertEqual(len({json.dumps(x["lines"]) for x in designs}), 5, kind)
+        for action, module, method in (("blocks", server.vent_blocks, "listing"),
+                                       ("block-preview", server.vent_blocks, "preview"),
+                                       ("block-insert", server.vent_blocks, "insert"),
+                                       ("block-import", server.vent_import, "start")):
+            with patch.object(module, method, return_value={"ok": True}) as handler:
+                code, result = self.request("/api/ventilation/" + action, {"document": "101"})
+                self.assertEqual((code, json.loads(result)), (200, {"ok": True}), action)
+                handler.assert_called_once_with({"document": "101"})
         for path in ["/vent-axon.js", "/vent-axon.css", "/utility?tool=axon"]:
             self.assertEqual(self.request(path)[0], 404, path)
         with patch.object(server, "open_window") as launch:

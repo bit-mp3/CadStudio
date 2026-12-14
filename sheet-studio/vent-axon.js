@@ -7,7 +7,7 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
     <fieldset id="vent-ax-box" hidden aria-label="Аксонометрия вентиляции">
       <div class="ax-top">
         <label>Источник<select id="vent-ax-source">
-          <option value="reference">ТГВ · 9 стояков</option>
+          <option value="reference">Схема на 9 стояков</option>
           <option value="example">Один стояк</option>
           <option value="last" disabled>Последняя трасса</option>
           <option value="selection" disabled>Выделение DWG</option>
@@ -26,8 +26,8 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
       <p id="vent-ax-error" role="alert" hidden></p>
       <div class="ax-presets" aria-label="Быстрые настройки">
         <button id="vent-ax-one">Один этаж</button>
-        <button id="vent-ax-six">ТГВ · 6</button>
-        <button id="vent-ax-sixteen" title="Шаг на схеме 4100 мм. Опуски 2800 мм, на 15-м этаже 2500 мм.">Брянск · 16</button>
+        <button id="vent-ax-six">6 этажей</button>
+        <button id="vent-ax-sixteen" title="Шаг на схеме 4100 мм. Опуски 2800 мм, на 15-м этаже 2500 мм.">16 этажей</button>
       </div>
       <div class="ax-row ax-main">
         <label class="vent-check"><input type="checkbox" id="vent-ax-riser" checked>Стояк</label>

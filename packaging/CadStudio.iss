@@ -1,7 +1,7 @@
 ﻿#ifndef Bundle
   #error Specify /DBundle=path to the staged CadStudio.bundle
 #endif
-#define Version "1.3.0"
+#define Version "1.4.0"
 [Setup]
 AppId={{FB9D9983-009F-44C7-B8FF-97A66BD6E6BE}
 AppName=CadStudio
@@ -41,7 +41,7 @@ SetupLogging=no
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 [Messages]
-ReadyLabel1=CadStudio 1.3 для AutoCAD под Windows x64
+ReadyLabel1=CadStudio 1.4 для AutoCAD под Windows x64
 ReadyLabel2a=Сохраните чертежи и закройте AutoCAD. Установщик скопирует файлы для версий с 2007 по 2027 год. До 2012 года нужна ручная загрузка через APPLOAD.
 FinishedLabel=Откройте DWG в AutoCAD. Найдите вкладку «Чертежи» или введите CADSTUDIOPALETTE. В AutoCAD с 2007 по 2011 год сначала загрузите Start.lsp через APPLOAD. Папку с файлом можно открыть из меню «Пуск».
 [Files]

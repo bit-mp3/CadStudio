@@ -6,6 +6,7 @@ import math
 import re
 
 import autocad
+import vent_blocks
 import ventilation
 import tgv_layers
 import tgv_style
@@ -21,7 +22,8 @@ def _check_plane(doc):
 
 def _matches(block, shape, units, layers=None):
     pieces = list(tgv_style.records(shape, layers))
-    if (block.Count != len(pieces) or block.IsXRef
+    refs = shape.get("blockRefs", ())
+    if (block.Count != len(pieces) + len(refs) or block.IsXRef
             or block.Units != units or tuple(block.Origin) != (0, 0, 0)):
         return False
     for i, (kind,element,layer,weight) in enumerate(pieces):
@@ -60,15 +62,22 @@ def _matches(block, shape, units, layers=None):
                     or abs(math.remainder(item.StartAngle - a, math.tau)) > 1e-8
                     or abs(math.remainder(item.EndAngle - b, math.tau)) > 1e-8):
                 return False
-    return True
+    return all(vent_blocks.matches_reference(block.Item(i), ref, layers[0] if layers else "0")
+               for i, ref in enumerate(refs, len(pieces)))
 
 
 def _define(doc, shape, units, layers=None):
     pieces = list(tgv_style.records(shape,layers))
-    key = hashlib.sha256(json.dumps((units, layers, pieces), separators=(",", ":")).encode("ascii")).hexdigest()
+    refs = shape.get("blockRefs", ())
+    vent_blocks.check_references(doc, refs)
+    # A window handle is transient. Identical layouts keep their name after reopening.
+    content = (units, layers, pieces)
+    if refs:
+        content += ([(r["name"], r["handle"], r["point"], r["scale"], r["angle"]) for r in refs],)
+    key = hashlib.sha256(json.dumps(content, separators=(",", ":")).encode("ascii")).hexdigest()
     name = "CST_OV_" + shape["kind"].upper() + "_" + key[:16].upper()
     existing = autocad.get_item(doc.Blocks, name)
-    count = len(pieces)
+    count = len(pieces) + len(refs)
     if existing is not None:
         if not _matches(existing, shape, units, layers):
             raise CadError("Определение узла в этом DWG изменено. Проверь блок " + name + ".")
@@ -78,10 +87,13 @@ def _define(doc, shape, units, layers=None):
     try:
         block.Units = units
         tgv_style.emit(block, shape, layers, [])
+        vent_blocks.emit_references(doc, block, refs, layers[0] if layers else "0", [])
         if block.Count != count or block.Units != units:
             raise CadError("Не все элементы узла попали в блок.")
     except Exception as exc:
         _discard(block)
+        if isinstance(exc, CadError):
+            raise
         raise CadError("AutoCAD не смог собрать блок. Проверь доступ к слою вентиляции.") from exc
     return name, block
 
@@ -143,6 +155,8 @@ def queue_shape(doc, expected, shape, air="exhaust", *, guides=False):
     units = ventilation._check_document(doc, expected)
     layer = ventilation._layer(doc)
     _check_plane(doc)
+    refs = shape.get("blockRefs", ()) if shape else ()
+    vent_blocks.check_references(doc, refs)
     created = None
     added = []
     reveal = None
@@ -171,6 +185,7 @@ def queue_shape(doc, expected, shape, air="exhaust", *, guides=False):
         _check_plane(doc)
         if ventilation._layer(doc) != layer:
             raise CadError("Слой изменился. Повтори построение.")
+        vent_blocks.check_references(doc, refs)
         autocad.post_command(doc, command)
     except Exception as exc:
         if reveal is not None:

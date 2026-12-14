@@ -1,10 +1,43 @@
-"""Parametric 2D plan symbols. The assembly follows the supplied TGV example."""
+"""Parametric plan symbols shared by the preview and the CAD block writer."""
 
 from math import cos, sin, sqrt, pi, tau
 
 import duct_path
 import tgv_layers
 import tgv_style
+
+
+def _decoration(kind, design, width, height, mirror):
+    """Local graphics only. Keep the ports, centre marks and route geometry intact."""
+    x = (-1 if mirror else 1) * width / 2
+    y = -height if kind == "wall" else height
+    base = 0 if kind == "wall" else -height/2
+
+    def point(u, v):
+        return (u*x, base + v*y, 0)
+
+    def frame(dx=0, dy=0):
+        a, b = point(-1+dx, dy), point(1-dx, dy)
+        c, d = point(1-dx, 1-dy), point(-1+dx, 1-dy)
+        return [(a,b), (b,c), (c,d), (d,a)]
+
+    result = []
+    if (kind == "wall" and design == 1) or (kind == "shaft" and design == 3):
+        inset = min(width, height) * .14
+        result.extend(frame(2*inset/width, inset/height))
+    elif design in (2, 3):
+        result.append((point(-1, 0), point(1, 1)))
+        if design == 3:
+            result.append((point(-1, 1), point(1, 0)))
+    elif design == 4:
+        # Four equally spaced slats leave the central axis unobstructed.
+        for i in range(1, 5):
+            if kind == "wall":
+                result.append((point(-1, i/5), point(1, i/5)))
+            else:
+                u = 2*i/5 - 1
+                result.append((point(u, 0), point(u, 1)))
+    return result
 
 
 def symbol(options):
@@ -19,6 +52,9 @@ def symbol(options):
     mirror = options.get("mirror", False)
     if type(rotation) is not int or rotation not in (0, 90, 180, 270) or type(mirror) is not bool:
         raise ValueError("Проверь ориентацию узла.")
+    design = options.get("design", 0)
+    if type(design) is not int or not 0 <= design <= 4:
+        raise ValueError("Выбери один из пяти вариантов оформления.")
 
     def dimension(name, fallback):
         value = options.get(name, fallback)
@@ -39,7 +75,10 @@ def symbol(options):
         limit=t-side*sqrt(3)/2
         base, tip = (limit,t) if reverse else (t,limit)
         e,f,g=(-w,base,0),(w,base,0),(0,tip,0)
-        return dict(lines=[(a,b),(b,c),(c,d),(d,a),(e,f),(f,g),(g,e)],arcs=[],angle=rotation,
+        lines = [(a,b),(b,c),(c,d),(d,a),(e,f),(f,g),(g,e)]
+        if design:
+            lines.extend(_decoration(kind, design, side, height, mirror))
+        return dict(lines=lines,arcs=[],angle=rotation,
                     kind=kind,style=profile,thin=options.get("thin",False),grilles=[((0,t,0),(0,limit,0))])
 
     w = dimension("boxWidth", 400) if kind != "end" else 400
@@ -49,7 +88,12 @@ def symbol(options):
     if kind in ("pair", "assembly") and (duct > h or not duct <= end <= 4 * duct):
         raise ValueError("Канал должен помещаться в блок. Ширина окончания от 1 до 4 ширин канала.")
     if profile=="tgv" and kind in ("assembly","pair","unit"):
-        return tgv_style.preset(kind, w, h, duct, end, rotation, mirror, options.get("thin",False), options)
+        data = tgv_style.preset(kind, w, h, duct, end, rotation, mirror, options.get("thin",False), options)
+        if design:
+            # The first four edges are also used to locate the unit in a drawing.
+            # Only replace the two strokes after those edges, before the ductwork.
+            data["lines"][4:6] = _decoration(kind, design, w, h, mirror)
+        return data
 
     lines, arcs = [], []
 
@@ -95,12 +139,17 @@ def symbol(options):
 
     x, y = w / 2, h / 2
     if kind == "end":
-        terminal(0, 0, 0, 1)
+        if design:
+            lines.extend(tgv_style.grille_lines(lambda a,b: point(-b,a), end, reverse, design))
+        else:
+            terminal(0, 0, 0, 1)
     else:
         for side in (-1, 1):
             line(-x, side*y, x, side*y)
             line(side*x, -y, side*x, y)
-        if kind == "shaft":
+        if design:
+            lines.extend(_decoration(kind, design, w, h, mirror))
+        elif kind == "shaft":
             line(-x, -y, x, y)
             line(-x, y, x, -y)
         else:

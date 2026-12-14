@@ -273,6 +273,25 @@ class DrawTests(unittest.TestCase):
         self.doc.Regen.assert_called_once_with(1)
         self.doc.EndUndoMark.assert_called_once_with()
 
+    def test_outlet_designs_survive_reordered_selection_and_native_draw(self):
+        baseline = ventilation.preview(json.loads(json.dumps(self.raw)))
+        self.raw["tgv"].update(endDesigns={"0": 2, "1": 4}, reverseEnds=[1])
+        preview = ventilation.preview(json.loads(json.dumps(self.raw)))
+        self.assertEqual(preview["grilles"], baseline["grilles"])
+        self.assertEqual(len(preview["lines"]), len(baseline["lines"]) + 5)
+        self.selected.reverse()
+        result = ventilation.draw(self.raw)
+        expected = list(tgv_style.records(preview, (tgv_layers.EXHAUST,)*3))
+        self.assertEqual(result["created"], len(expected))
+        self.assertEqual([(obj.kind, obj.args, obj.Layer, obj.Lineweight) for obj in self.created], expected)
+
+    def test_removed_outlet_fails_before_drawing(self):
+        self.raw["tgv"].update(ends="end", endDesigns={"1": 2})
+        with self.assertRaises(autocad.CadError):
+            ventilation.draw(self.raw)
+        self.doc.StartUndoMark.assert_not_called()
+        self.assertFalse(self.created)
+
     def test_joined_lines_get_one_label_and_leave_guides_unchanged(self):
         raw = {**self.raw, **options(hideGuides=False), "mode": "both", "flow": 800,
                "textHeight": 35, "system": "П1"}
