@@ -68,6 +68,8 @@ def verify(bundle):
     assert (files/"legacy"/"vent_import.lsp").read_text(encoding="cp1251") == (files/"app"/"vent_import.lsp").read_text(encoding="utf-8-sig")
     for name in ("vent-blocks.js","vent-blocks.css","vent-check.js","vent-check.css","vent_scan.py","vent_rules.py","vent_review.py"):
         assert (files/"app"/name).stat().st_size>0
+    tray=files/"tray"/"CadStudio.Tray.exe"
+    subprocess.run([tray,"--check"], check=True, timeout=15)
     compat=files/"compat"/"CadStudio.Window.exe"
     subprocess.run([compat,"--check"],timeout=10,check=True)
     assert subprocess.run([compat,"0","palette"],timeout=10).returncode==2

@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -297,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.6.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.7.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -508,6 +509,49 @@ def pin_window(enabled):
     return {"enabled": enabled}
 
 
+def live_autocad(pid):
+    """Query the image and liveness on one handle, without access to process memory."""
+    import ctypes
+    from ctypes import wintypes
+    import win32api
+    import win32con
+    import win32event
+
+    try:
+        # The independent shutdown watch needs SYNCHRONIZE only, even if this query fails.
+        access = win32con.PROCESS_QUERY_LIMITED_INFORMATION | win32con.SYNCHRONIZE
+        owner = win32api.OpenProcess(access, False, pid)
+        try:
+            query = ctypes.WinDLL("kernel32").QueryFullProcessImageNameW
+            query.argtypes = (wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD))
+            query.restype = wintypes.BOOL
+            path = ctypes.create_unicode_buffer(32768)
+            length = wintypes.DWORD(len(path))
+            return (bool(query(int(owner), 0, path, ctypes.byref(length)))
+                    and Path(path.value).name.casefold() == "acad.exe"
+                    and win32event.WaitForSingleObject(owner, 0) == win32event.WAIT_TIMEOUT)
+        finally:
+            owner.Close()
+    except win32api.error:
+        return False
+
+
+def start_packaged_tray(pid):
+    """Optional tray companion. Never let a failed start delay the editor."""
+    contents = ROOT.parent
+    if (not pid or pid < 0 or ROOT.name.casefold() != "app" or contents.name.casefold() != "contents"
+            or Path(sys.executable) != contents / "runtime" / "pythonw.exe"):
+        return
+    tray = contents / "tray" / "CadStudio.Tray.exe"
+    try:
+        if tray.is_file() and live_autocad(pid):
+            subprocess.Popen([str(tray), "--tray"], cwd=str(tray.parent),
+                             creationflags=subprocess.CREATE_NO_WINDOW,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (ImportError, OSError):
+        pass
+
+
 def watch_owner(server, pid):
     """Stop only this local server when the AutoCAD process that started it exits."""
     import win32api
@@ -554,6 +598,8 @@ def main():
     with server:
         if args.owner_pid is not None:
             watch_owner(server, args.owner_pid)
+            threading.Thread(target=start_packaged_tray, args=(args.owner_pid,),
+                             name="CadStudioTray", daemon=True).start()
         server.serve_forever()
 
 

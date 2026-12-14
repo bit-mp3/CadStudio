@@ -127,6 +127,18 @@ The ribbon contains 73 entries including the palette button. Palette search also
 
 ## Update or uninstall
 
+### Update center
+
+Install the full **CadStudio 1.7.0** package once. Versions 1.6 and earlier cannot check for updates automatically. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
+
+1. CadStudio checks GitHub once a day without sending drawing data. Turn off **Check daily** to disable automatic checks, or click **Check for updates** at any time.
+2. Select **Sheets and title blocks**, **Ventilation**, **Room areas** or **Languages**. Click **Download** to save that installer for offline use. Changes to shared components require the full installer.
+3. Save your drawings and close AutoCAD. Click **Install**, approve the Windows administrator prompt and confirm the installation.
+
+CadStudio verifies the manifest’s RSA signature and each package’s SHA-256 checksum. The EXE files have no Authenticode signature.
+
+### Previous versions, settings and removal
+
 When upgrading from `1.1.2` the installer may ask to move the old folder to a backup. Confirm to proceed. If it finds two copies, move the extra one outside `ApplicationPlugins`.
 
 Settings and drafts are stored in `%LOCALAPPDATA%\SheetStudio`. The editor uses local port 8766. If another instance is using it, save your work there and close that instance.

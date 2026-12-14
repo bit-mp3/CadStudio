@@ -127,6 +127,18 @@ Die Multifunktionsleiste enthält 73 Einträge einschließlich der Palettenschal
 
 ## Aktualisieren oder deinstallieren
 
+### Update-Center
+
+Installieren Sie einmal das vollständige **CadStudio 1.7.0**. Bis einschließlich Version 1.6 gibt es keine automatische Update-Suche. Das Symbol im Windows-Infobereich erscheint beim Start des Editors in AutoCAD und bleibt nach dem Schließen von AutoCAD sichtbar. Sie erreichen das Fenster auch über **Start > CadStudio > CadStudio Update-Center**.
+
+1. CadStudio sucht einmal täglich auf GitHub nach Updates. Zeichnungsdaten werden dabei nicht übertragen. Sie können **Täglich prüfen** deaktivieren und jederzeit auf **Updates suchen** klicken.
+2. Wählen Sie **Blätter und Schriftfelder**, **Lüftung**, **Raumflächen** oder **Sprachen**. Mit **Herunterladen** speichern Sie das gewählte Installationsprogramm für die Offline-Installation. Änderungen an gemeinsamen Komponenten erfordern das Gesamtpaket.
+3. Speichern Sie Ihre Zeichnungen und schließen Sie AutoCAD. Klicken Sie auf **Installieren**, gewähren Sie unter Windows Administratorrechte und bestätigen Sie die Installation.
+
+CadStudio prüft die RSA-Signatur des Manifests und die SHA-256-Prüfsumme jedes Pakets. Die EXE-Dateien haben keine Authenticode-Signatur.
+
+### Ältere Versionen, Einstellungen und Deinstallation
+
 Beim Update von `1.1.2` kann das Setup anbieten, den bisherigen Ordner als Sicherung zu verschieben. Bestätigen Sie den Vorgang, um fortzufahren. Bei zwei Kopien verschieben Sie die überzählige aus `ApplicationPlugins`.
 
 Einstellungen und Entwürfe liegen in `%LOCALAPPDATA%\SheetStudio`. Der Editor nutzt den lokalen Port 8766. Ist er belegt, speichern Sie die Arbeit in der anderen Instanz und schließen Sie diese.

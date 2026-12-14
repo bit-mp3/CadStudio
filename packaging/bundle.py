@@ -8,10 +8,12 @@ import urllib.request
 from zipfile import ZipFile
 
 import legacy_menu
+import json
+import modules
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "sheet-studio"
-VER = "1.6.0"
+VER = "1.7.0"
 RELEASES = {
     "2012":"R18.2", "2013":"R19.0", "2014":"R19.1", "2015":"R20.0",
     "2016":"R20.1", "2017":"R21.0", "2018":"R22.0", "2019":"R23.0",
@@ -75,7 +77,7 @@ def embed(cache, runtime):
 def manifest():
     package = ET.Element("ApplicationPackage",SchemaVersion="1.0",ProductType="Application",
                          Name="CadStudio",AppVersion=VER,Description="CadStudio drafting tools",
-                         Author="CadStudio",ProductCode="{1591035A-5A40-49CE-8CEE-E3070919FA36}",
+                         Author="CadStudio",ProductCode="{8315DB61-929D-45D6-A13B-689E23A20CEC}",
                          UpgradeCode="{FB9D9983-009F-44C7-B8FF-97A66BD6E6BE}")
     ET.SubElement(package,"CompanyDetails",Name="CadStudio",Url="https://github.com/bit-mp3/CadStudio")
     common = dict(LoadOnAutoCADStartup="True",LoadOnAppearance="True")
@@ -101,7 +103,7 @@ def manifest():
     return ET.tostring(package,encoding="utf-8",xml_declaration=True)
 
 
-def build(dest, cache, native, webview):
+def build(dest, cache, native, webview, versions=None):
     if dest.exists():
         raise FileExistsError("Use a new empty staging path.")
     out=dest/"Contents"
@@ -132,6 +134,9 @@ def build(dest, cache, native, webview):
             legacy_menu.adapt_cuix(out/"CadStudio.cuix",target/"CadStudio.cuix",major,minor)
     for name in ("LICENSE.txt","NOTICE.txt"):
         shutil.copyfile(webview/name,out/("WebView2-"+name))
+    (out/"tray").mkdir()
+    shutil.copyfile(native/"tray/CadStudio.Tray.exe",out/"tray/CadStudio.Tray.exe")
+    modules.write_markers(dest, VER, versions)
     embed(cache,out/"runtime")
     (dest/"PackageContents.xml").write_bytes(manifest())
     (dest/"CadStudio.version").write_text(VER,encoding="ascii")
@@ -142,4 +147,5 @@ if __name__=="__main__":
     args=argparse.ArgumentParser()
     for arg in ("dest","cache","native","webview"):
         args.add_argument("--"+arg,type=Path,required=True)
+    args.add_argument("--versions", type=json.loads, help="JSON with module version overrides")
     build(**vars(args.parse_args()))

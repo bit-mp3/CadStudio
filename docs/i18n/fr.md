@@ -127,6 +127,18 @@ Le ruban comporte 73 entrées, dont le bouton de la palette. La recherche dans l
 
 ## Mise à jour et désinstallation
 
+### Centre de mise à jour
+
+Installez une première fois la version complète de **CadStudio 1.7.0**. Les versions 1.6 et antérieures ne recherchent pas automatiquement les mises à jour. L’icône apparaît dans la zone de notification au lancement de l’éditeur dans AutoCAD. Elle reste accessible après la fermeture d’AutoCAD. Vous pouvez aussi passer par **Démarrer > CadStudio > CadStudio Centre de mise à jour**.
+
+1. CadStudio interroge GitHub une fois par jour sans transmettre de données de vos dessins. Vous pouvez désactiver **Vérifier chaque jour** et cliquer à tout moment sur **Vérifier les mises à jour**.
+2. Choisissez **Feuilles et cartouches**, **Ventilation**, **Surfaces des pièces** ou **Langues**. Cliquez sur **Télécharger** pour enregistrer le programme d’installation du composant choisi et l’utiliser hors ligne. Si un composant commun change, utilisez la version complète.
+3. Enregistrez vos dessins, fermez AutoCAD et cliquez sur **Installer**. Accordez les droits d’administrateur demandés par Windows et confirmez l’installation.
+
+CadStudio vérifie la signature RSA du manifeste et la somme de contrôle SHA-256 de chaque paquet. Les fichiers EXE ne portent pas de signature Authenticode.
+
+### Anciennes versions, paramètres et désinstallation
+
 Si vous utilisez `1.1.2`, le programme peut proposer de déplacer l’ancien dossier dans une sauvegarde. Confirmez pour continuer. Si deux copies sont détectées, déplacez la copie superflue hors de `ApplicationPlugins`.
 
 Les paramètres et les brouillons sont dans `%LOCALAPPDATA%\SheetStudio`. L’éditeur utilise le port local 8766. Si une autre instance l’occupe, enregistrez votre travail dans celle-ci et fermez-la.

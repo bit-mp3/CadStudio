@@ -127,6 +127,18 @@ La cinta contiene 73 entradas, incluido el botón de la paleta. El buscador de l
 
 ## Actualizar o desinstalar
 
+### Centro de actualizaciones
+
+Instale una vez la versión completa de **CadStudio 1.7.0**. Las versiones 1.6 y anteriores no buscan actualizaciones automáticamente. El icono aparece en el área de notificación al abrir el editor en AutoCAD y sigue disponible al cerrar AutoCAD. También puede abrir el centro desde **Inicio > CadStudio > CadStudio Centro de actualizaciones**.
+
+1. CadStudio consulta GitHub una vez al día sin enviar datos de los dibujos. Puede desactivar **Buscar a diario** y pulsar **Buscar actualizaciones** en cualquier momento.
+2. Elija **Planos y cajetines**, **Ventilación**, **Áreas de salas** o **Idiomas**. Pulse **Descargar** para guardar el instalador elegido y usarlo sin conexión. Si cambian los componentes compartidos, necesitará el instalador completo.
+3. Guarde los dibujos, cierre AutoCAD y pulse **Instalar**. Conceda los permisos de administrador que solicita Windows y confirme la instalación.
+
+CadStudio verifica la firma RSA del manifiesto y la suma de comprobación SHA-256 de cada paquete. Los archivos EXE no llevan firma Authenticode.
+
+### Versiones anteriores, ajustes y desinstalación
+
 Al actualizar desde `1.1.2`, el instalador puede proponer trasladar la carpeta anterior a una copia de seguridad. Confirme para continuar. Si detecta dos copias, mueva la sobrante fuera de `ApplicationPlugins`.
 
 Los ajustes y borradores se guardan en `%LOCALAPPDATA%\SheetStudio`. El editor usa el puerto local 8766. Si lo ocupa otra instancia, guarde su trabajo y ciérrela.
