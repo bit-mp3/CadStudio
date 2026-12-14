@@ -288,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.2.0", "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.3.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -511,6 +511,7 @@ def main():
                     open_window(entry)
                     return
         raise
+    autocad.OWNER_PID = args.owner_pid
     server.app = Studio(Storage(args.data), url)
     print(url, flush=True)
     if args.open:

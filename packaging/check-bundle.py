@@ -40,15 +40,35 @@ def verify(bundle):
     files=bundle/"Contents"
     root=ET.parse(bundle/"PackageContents.xml")
     groups=root.findall("Components")
-    assert len(groups)==4
-    for release in ("R25.0","R25.1","R26.0"):
-        targets=[]
-        for group in groups:
-            req=group.find("RuntimeRequirements")
-            if req.get("SeriesMin")<=release<=req.get("SeriesMax"):
-                targets.extend(bundle/item.attrib["ModuleName"] for item in group.findall("ComponentEntry"))
-        assert len(targets)==3 and all(f.is_file() for f in targets)
-        assert sorted(f.suffix for f in targets)==[".cuix",".dll",".lsp"]
+    series = "18.2 19.0 19.1 20.0 20.1 21.0 22.0 23.0 23.1 24.0 24.1 24.2 24.3 25.0 25.1 26.0".split()
+    assert len(groups)==len(series)
+    for year, version in enumerate(series, 2012):
+        release = "R" + version
+        matches = [g for g in groups if g.find("RuntimeRequirements").get("SeriesMin") == release]
+        assert len(matches) == 1
+        req = matches[0].find("RuntimeRequirements")
+        assert req.get("SeriesMax")==release and req.get("OS")=="Win64" and req.get("Platform")=="AutoCAD"
+        targets=[bundle/item.attrib["ModuleName"] for item in matches[0].findall("ComponentEntry")]
+        assert all(f.is_file() and f.resolve().is_relative_to(files) for f in targets)
+        assert sorted(f.suffix for f in targets)==([".cuix",".dll",".lsp"] if year>=2015 else [".cuix",".lsp"])
+        folder = files if year==2027 else files/str(year)
+        if year >= 2015:
+            assert folder/"CadStudio.Palette.dll" in targets
+            for dll in ("Microsoft.Web.WebView2.Core.dll","Microsoft.Web.WebView2.Wpf.dll","WebView2Loader.dll"):
+                assert (folder/dll).is_file()
+        assert (files/"legacy" if year < 2021 else files)/"CadStudio.lsp" in targets
+        menu=(files/"legacy" if year<2021 else folder)/"CadStudio.cuix"
+        assert menu in targets
+        with ZipFile(menu) as z:
+            assert not z.testzip()
+            revision=ET.fromstring(z.read("MenuGroup.cui")).find(".//Revision")
+            assert revision.get("MajorVersion")+"."+revision.get("MinorVersion")==("18.0" if year<2021 else version)
+    for name in ("Start.lsp","Bridge.lsp","CadStudio.lsp"):
+        assert (files/"legacy"/name).read_text(encoding="cp1251")
+    compat=files/"compat"/"CadStudio.Window.exe"
+    subprocess.run([compat,"--check"],timeout=10,check=True)
+    assert subprocess.run([compat,"0","palette"],timeout=10).returncode==2
+    print("2012-2027 manifest, all 13 palettes, compatibility window and manual files OK")
     assert not list(files.rglob("ac*mgd.dll"))
     with ZipFile(files/"CadStudio.cuix")as z:
         assert not z.testzip()
@@ -72,7 +92,7 @@ def verify(bundle):
                     if proc.poll() is not None:raise RuntimeError("Server exited on startup")
                     time.sleep(.1)
             else:raise RuntimeError("No health response")
-            assert health["version"]==root.getroot().get("AppVersion")
+            assert health["version"]==root.getroot().get("AppVersion") and health["ownerPid"] == owner.pid
             body=urlopen(url+"/",timeout=3).read().decode()
             key=re.search(r'<meta name="local-token" content="([^"]+)"',body)[1]
             for resource in re.findall(r'(?:src|href)="(/[^"]+)"',body):

@@ -4,7 +4,8 @@
 # -UseUpdatedApi is for checking the .NET 10 updates of AutoCAD 2025 and 2026.
 [CmdletBinding()]
 param(
-    [ValidateSet('2025','2026','2027')][string]$Year = '2027',
+    [ValidateSet('2015','2016','2017','2018','2019','2020','2021','2022','2023','2024','2025','2026','2027')]
+    [string]$Year = '2027',
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$AutoCADDirectory,
     [string]$DotNet = 'dotnet.exe',
@@ -12,6 +13,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($UseUpdatedApi -and $Year -notin '2025','2026') {
+    throw '-UseUpdatedApi applies only to AutoCAD 2025 or 2026.'
+}
 $project = Join-Path $PSScriptRoot '../sheet-studio/native/CadStudio.Palette.csproj'
 $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $artifacts = Join-Path ([System.IO.Path]::GetTempPath()) ('CadStudio-' + [guid]::NewGuid().ToString('N'))

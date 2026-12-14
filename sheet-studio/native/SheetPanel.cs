@@ -2,7 +2,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+#if !NETFRAMEWORK
 using System.Text.Json;
+#endif
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -18,6 +20,9 @@ namespace CadStudio;
 internal sealed class SheetPanel : Grid, IDisposable
 {
     private static readonly Uri Origin = new("http://127.0.0.1:" + ServerLauncher.Port + "/");
+    private static readonly string InstallFolder = Path.GetDirectoryName(typeof(SheetPanel).Assembly.Location)!;
+    private static readonly bool Packaged = ServerLauncher.IsPackaged(InstallFolder);
+    private sealed class EditorMismatchException(string message) : InvalidOperationException(message);
     private static readonly string DataFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SheetStudio");
     private static readonly HttpClient HealthClient = new(new HttpClientHandler
@@ -112,16 +117,19 @@ internal sealed class SheetPanel : Grid, IDisposable
         _connecting = true;
         try
         {
-            if (_web?.CoreWebView2 is not null && _web.Visibility == Visibility.Visible)
+            bool reuse = _web?.CoreWebView2 is not null && _web.Visibility == Visibility.Visible;
+            if (!reuse)
+                ShowNotice("Подключаю редактор к AutoCAD…", false);
+            // Recheck even when opening a tool in a previously hidden, reusable window.
+            if (!reuse || Packaged)
+                await EnsureServer(_lifetime.Token);
+            if (_closed)
+                return;
+            if (reuse)
             {
                 Navigate(false);
                 return;
             }
-
-            ShowNotice("Подключаю редактор к AutoCAD…", false);
-            await EnsureServer(_lifetime.Token);
-            if (_closed)
-                return;
 
             if (_web?.CoreWebView2 is null)
                 await CreateBrowser();
@@ -139,9 +147,12 @@ internal sealed class SheetPanel : Grid, IDisposable
                 return;
             RemoveBrowser();
             LogFailure(error);
-            ShowNotice(error is FileNotFoundException
-                ? "Файлы редактора не найдены. Проверь установку панели."
-                : "Редактор пока недоступен. Попробуй подключиться снова.", true);
+            ShowNotice(error switch
+            {
+                EditorMismatchException => error.Message,
+                FileNotFoundException => "Файлы редактора не найдены. Проверь установку панели.",
+                _ => "Редактор пока недоступен. Попробуй подключиться снова."
+            }, true);
         }
         finally
         {
@@ -223,8 +234,12 @@ internal sealed class SheetPanel : Grid, IDisposable
 
         try
         {
+#if NETFRAMEWORK
+            var message = JsonSerializer.Parse(args.WebMessageAsJson);
+#else
             using var json = JsonDocument.Parse(args.WebMessageAsJson);
             var message = json.RootElement;
+#endif
             if (message.ValueKind != JsonValueKind.Object || !message.TryGetProperty("action", out var action)
                 || action.ValueKind != JsonValueKind.String)
                 return;
@@ -367,8 +382,7 @@ internal sealed class SheetPanel : Grid, IDisposable
         if (await ServerReady(cancellation).ConfigureAwait(false))
             return;
 
-        string installFolder = Path.GetDirectoryName(typeof(SheetPanel).Assembly.Location)!;
-        using var server = Process.Start(ServerLauncher.Prepare(installFolder));
+        using var server = Process.Start(ServerLauncher.Prepare(InstallFolder));
 
         for (int attempt = 0; attempt < 30; attempt++)
         {
@@ -386,15 +400,36 @@ internal sealed class SheetPanel : Grid, IDisposable
             using var response = await HealthClient.GetAsync(new Uri(Origin, "health"), cancellation).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 return false;
+#if NETFRAMEWORK
+            string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            cancellation.ThrowIfCancellationRequested();
+            var root = JsonSerializer.Parse(body);
+#else
             using var body = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
             using var json = await JsonDocument.ParseAsync(body, cancellationToken: cancellation).ConfigureAwait(false);
-            return json.RootElement.ValueKind == JsonValueKind.Object
-                && json.RootElement.TryGetProperty("app", out var name)
-                && name.ValueKind == JsonValueKind.String && name.GetString() == "sheet-studio";
+            var root = json.RootElement;
+#endif
+            return CheckEditor(root, Packaged);
         }
         catch (HttpRequestException) { return false; }
         catch (JsonException) { return false; }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { return false; }
+    }
+
+    private static bool CheckEditor(JsonElement root, bool packaged)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("app", out var name)
+            || name.ValueKind != JsonValueKind.String || name.GetString() != "sheet-studio")
+            return false;
+        if (!packaged)
+            return true;
+        if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.String
+            || version.GetString() != ServerLauncher.Version || !root.TryGetProperty("ownerPid", out var owner)
+            || owner.ValueKind != JsonValueKind.Number || !owner.TryGetInt32(out int pid) || pid <= 0)
+            throw new EditorMismatchException("Запущена другая версия редактора или отдельная копия без связи с AutoCAD. Закрой её и нажми «Повторить».");
+        if (pid != ServerLauncher.OwnerPid)
+            throw new EditorMismatchException("Редактор уже открыт в другом экземпляре AutoCAD. Продолжи работу там или сохрани чертежи, закрой тот экземпляр и нажми «Повторить».");
+        return true;
     }
 
     private void ShowNotice(string message, bool canRetry)

@@ -7,10 +7,17 @@ import xml.etree.ElementTree as ET
 import urllib.request
 from zipfile import ZipFile
 
+import legacy_menu
+
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "sheet-studio"
-VER = "1.2.0"
-RELEASES = {"2025": "R25.0", "2026": "R25.1", "2027": "R26.0"}
+VER = "1.3.0"
+RELEASES = {
+    "2012":"R18.2", "2013":"R19.0", "2014":"R19.1", "2015":"R20.0",
+    "2016":"R20.1", "2017":"R21.0", "2018":"R22.0", "2019":"R23.0",
+    "2020":"R23.1", "2021":"R24.0", "2022":"R24.1", "2023":"R24.2",
+    "2024":"R24.3", "2025":"R25.0", "2026":"R25.1", "2027":"R26.0"
+}
 PYTHON = ("https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip",
           "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38")
 PYWIN = ("https://files.pythonhosted.org/packages/ba/db/36a78e3403099d31d9746d13fdcde5accc43c1155f375a34d15983a479a7/pywin32-312-cp313-cp313-win_amd64.whl",
@@ -68,20 +75,22 @@ def embed(cache, runtime):
 def manifest():
     package = ET.Element("ApplicationPackage",SchemaVersion="1.0",ProductType="Application",
                          Name="CadStudio",AppVersion=VER,Description="CadStudio drafting tools",
-                         Author="CadStudio",ProductCode="{37BED41A-9C3F-43E3-8A6F-B8BBE93A47F9}",
+                         Author="CadStudio",ProductCode="{BB7E351D-5D74-4E54-875F-56E922E7D7F4}",
                          UpgradeCode="{FB9D9983-009F-44C7-B8FF-97A66BD6E6BE}")
     ET.SubElement(package,"CompanyDetails",Name="CadStudio",Url="https://github.com/bit-mp3/CadStudio")
     common = dict(LoadOnAutoCADStartup="True",LoadOnAppearance="True")
-    group = ET.SubElement(package,"Components")
-    ET.SubElement(group,"RuntimeRequirements",OS="Win64",Platform="AutoCAD",SeriesMin="R25.0",SeriesMax="R26.0")
-    ET.SubElement(group,"ComponentEntry",AppName="CadStudio",ModuleName="./Contents/CadStudio.lsp",
-                  AppType="Lisp",PerDocument="True",**common)
-    ET.SubElement(group,"ComponentEntry",AppName="CadStudioRibbon",
-                  ModuleName="./Contents/CadStudio.cuix",**common)
     for year,series in RELEASES.items():
         group = ET.SubElement(package,"Components")
         ET.SubElement(group,"RuntimeRequirements",OS="Win64",Platform="AutoCAD",SeriesMin=series,SeriesMax=series)
         folder = "./Contents/" if year=="2027" else f"./Contents/{year}/"
+        lisp = "./Contents/legacy/" if int(year) <= 2020 else "./Contents/"
+        ribbon = lisp if int(year) <= 2020 else folder
+        ET.SubElement(group,"ComponentEntry",AppName="CadStudio"+year,ModuleName=lisp+"CadStudio.lsp",
+                      AppType="Lisp",PerDocument="True",**common)
+        ET.SubElement(group,"ComponentEntry",AppName="CadStudioRibbon"+year,
+                      ModuleName=ribbon+"CadStudio.cuix",**common)
+        if int(year) < 2015:
+            continue
         entry = ET.SubElement(group,"ComponentEntry",AppName="CadStudioPalette"+year,
                               ModuleName=folder+DLLS[0],AppType=".Net",Version=VER,
                               LoadOnCommandInvocation="True",**common)
@@ -103,12 +112,23 @@ def build(dest, cache, native, webview):
     shutil.copyfile(APP/"AutoCAD/commands.json",app/"AutoCAD/commands.json")
     for name in ("CadStudio.lsp","CadStudio.cuix"):
         shutil.copyfile(APP/"AutoCAD"/name,out/name)
-    for year in RELEASES:
+    legacy_menu.build(APP/"AutoCAD",out/"legacy")
+    shutil.copyfile(ROOT/"packaging/compat/Bridge.lsp",out/"legacy/Bridge.lsp")
+    (out/"compat").mkdir()
+    for name in ("CadStudio.Window.exe", "WebView2Loader.dll", "Microsoft.Web.WebView2.Core.dll",
+                 "Microsoft.Web.WebView2.WinForms.dll"):
+        shutil.copyfile(native/"compat"/name, out/"compat"/name)
+    for year,series in RELEASES.items():
+        if int(year) < 2015:
+            continue
         bin_dir = native / ("out" if year=="2027" else "out"+year)
         target = out if year=="2027" else out/year
         target.mkdir(exist_ok=True)
         for name in DLLS:
             shutil.copyfile(bin_dir/name,target/name)
+        if 2021 <= int(year) < 2027:
+            major,minor = map(int,series[1:].split("."))
+            legacy_menu.adapt_cuix(out/"CadStudio.cuix",target/"CadStudio.cuix",major,minor)
     for name in ("LICENSE.txt","NOTICE.txt"):
         shutil.copyfile(webview/name,out/("WebView2-"+name))
     embed(cache,out/"runtime")

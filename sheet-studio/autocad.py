@@ -74,18 +74,55 @@ def cad_call(operation, *, property_name=None):
     raise CadBusy("AutoCAD занят. Заверши текущую команду или закрой диалог в чертеже и повтори.") from rejected
 
 
+# A side-by-side installation can register a different version under the unqualified ProgID.
+OWNER_PID = None
+_APP_VERSIONS = ("26.0", "25.1", "25.0", "24.3", "24.2", "24.1", "24.0", "23.1",
+                 "23.0", "22.0", "21.0", "20.1", "20.0", "19.1", "19.0", "18.2",
+                 "18.1", "18.0", "17.2", "17.1", "17.0")
+_last_progid = None
+
+
+def _find_application(get_active, pid_for_window, com_error):
+    """Only attach to a running instance. Never start a different AutoCAD version."""
+    global _last_progid
+    prefix = "AutoCAD.Application"
+    candidates = [_last_progid, prefix] + [prefix + "." + ver for ver in _APP_VERSIONS]
+    candidates += [prefix + "." + ver.split(".")[0] for ver in _APP_VERSIONS]
+    wrong_owner = False
+    for progid in dict.fromkeys(candidates):
+        if not progid:
+            continue
+        try:
+            app = cad_read(lambda: get_active(progid))
+            if OWNER_PID and pid_for_window(int(cad_read(lambda: app.HWND))) != OWNER_PID:
+                wrong_owner = True
+                continue
+        except com_error as error:
+            if error.hresult not in (OBJECT_NOT_RUNNING, -2147221005, -2147221164):
+                raise
+            continue
+        _last_progid = progid
+        return app
+    if wrong_owner:
+        raise CadError("Редактор открыт в другом экземпляре AutoCAD. Оставь один экземпляр и открой палитру заново.")
+    raise CadError("Открой AutoCAD, затем открой чертёж.")
+
+
 @contextlib.contextmanager
 def document(*, require_idle=True):
     try:
         import pythoncom
         import pywintypes
         import win32com.client
+        import win32process
     except ImportError as error:
         raise CadError("Для подключения к AutoCAD запусти приложение через Запустить.cmd.") from error
     pythoncom.CoInitialize()
     try:
         try:
-            app = cad_read(lambda: win32com.client.GetActiveObject("AutoCAD.Application"))
+            app = _find_application(win32com.client.GetActiveObject,
+                                    lambda hwnd: win32process.GetWindowThreadProcessId(hwnd)[1],
+                                    pywintypes.com_error)
         except pywintypes.com_error as error:
             if error.hresult == OBJECT_NOT_RUNNING:
                 raise CadError("Открой AutoCAD, затем открой чертёж.") from error
@@ -290,6 +327,15 @@ def refresh_paper_display(doc):
     return True
 
 
+def post_command(doc, value):
+    # Older releases only expose SendCommand. Never retry a call already made.
+    try:
+        send = doc.PostCommand
+    except AttributeError:
+        send = doc.SendCommand
+    send(value)
+
+
 def run_command(command, expected):
     from build_ribbon import BUILTINS, NATIVE_ROUTES, PICKERS
     from ribbon_map import ITEMS
@@ -299,11 +345,22 @@ def run_command(command, expected):
             raise CadError("Обнови текущий чертёж перед запуском команды.")
         if not isinstance(command, str) or command not in ITEMS or command == "CADSTUDIOOPEN":
             raise CadError("Команда не входит в набор приложения.")
+        # A palette can survive switching documents after a manual APPLOAD.
+        version = getattr(getattr(doc, "Application", None), "Version", None)
+        use_legacy = isinstance(version, str) and re.match(r"^(1[789]|2[0-3])\.", version)
+        ensure_loaded = ""
+        if use_legacy:
+            ensure_loaded = ('(if (not *cst-mbcs*) (load (strcat '
+                             '(if (getenv "ProgramW6432") (getenv "ProgramW6432") (getenv "ProgramFiles")) '
+                             '"/Autodesk/ApplicationPlugins/CadStudio.bundle/Contents/legacy/CadStudio.lsp")))\n')
         if command in NATIVE_ROUTES:
-            doc.PostCommand(NATIVE_ROUTES[command] + "\n")
+            post_command(doc, ensure_loaded + NATIVE_ROUTES[command] + "\n")
+            return
+        if command == "CSTSELSIM" and use_legacy:
+            post_command(doc, ensure_loaded + "CSTSELSIM\n")
             return
         if command in BUILTINS:
-            doc.PostCommand("_." + BUILTINS[command] + "\n")
+            post_command(doc, "_." + BUILTINS[command] + "\n")
             return
         if command in PICKERS:
             # Keep the older installed version usable until the system update is confirmed.
@@ -313,12 +370,13 @@ def run_command(command, expected):
                       + ('(cadstudio-open "book")' if command == "CADSTUDIOBOOK" else
                          f'(if (car (atoms-family 1 \'("{fallback}"))) ({fallback}) '
                          '(prompt "\\nНужно обновить модуль «Чертежи» в AutoCAD."))') + ')')
-            doc.PostCommand(action + "\n")
+            post_command(doc, ensure_loaded + action + "\n")
             return
         loader = ('(if (not (member "C:' + command + '" (atoms-family 1))) '
-                  '(load (strcat (getenv "ProgramFiles") "/Autodesk/ApplicationPlugins/'
-                  'CadStudio.bundle/Contents/CadStudio.lsp")))')
-        doc.PostCommand(loader + "\n" + command + "\n")
+                  '(load (strcat (if (getenv "ProgramW6432") (getenv "ProgramW6432") (getenv "ProgramFiles")) '
+                  '"/Autodesk/ApplicationPlugins/CadStudio.bundle/Contents/" '
+                  '(if (< (atof (getvar "ACADVER")) 24.0) "legacy/" "") "CadStudio.lsp")))')
+        post_command(doc, loader + "\n" + command + "\n")
 
 
 def get_item(collection, name):

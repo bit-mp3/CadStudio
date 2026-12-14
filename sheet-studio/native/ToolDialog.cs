@@ -176,8 +176,8 @@ internal sealed class ToolDialog : Window
 
     private static void MoveInsideArea(IntPtr dialog, WindowRect bounds, System.Drawing.Rectangle area, int x, int y)
     {
-        x = Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - bounds.Width));
-        y = Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - bounds.Height));
+        x = Math.Max(area.Left, Math.Min(x, area.Right - bounds.Width));
+        y = Math.Max(area.Top, Math.Min(y, area.Bottom - bounds.Height));
         if (x == bounds.Left && y == bounds.Top)
             return;
         const uint NoSize = 0x0001, NoZOrder = 0x0004, NoActivate = 0x0010;

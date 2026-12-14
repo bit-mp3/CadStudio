@@ -108,7 +108,7 @@ internal static class FramePageSetup
         bool rotate = true;
         foreach (string? media in validator.GetCanonicalMediaNameList(layout))
         {
-            if (media is null || !media.Contains("full_bleed", StringComparison.OrdinalIgnoreCase))
+            if (media is null || media.IndexOf("full_bleed", StringComparison.OrdinalIgnoreCase) < 0)
                 continue;
             var match = MediaSize.Match(media);
             if (!match.Success

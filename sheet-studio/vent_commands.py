@@ -171,7 +171,7 @@ def queue_shape(doc, expected, shape, air="exhaust", *, guides=False):
         _check_plane(doc)
         if ventilation._layer(doc) != layer:
             raise CadError("Слой изменился. Повтори построение.")
-        doc.PostCommand(command)
+        autocad.post_command(doc, command)
     except Exception as exc:
         if reveal is not None:
             try:

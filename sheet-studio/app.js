@@ -1321,6 +1321,11 @@ async function openPaletteRoom() {
   window.openRoomArea();
 }
 
+if (nativeHost && dialogMode) {
+  // A ventilation panel launched from the stamp's appearance tab also belongs to AutoCAD.
+  window.openOwnedRoom = openPaletteRoom;
+}
+
 function openUtility(tool) {
   if (nativeHost && !dialogMode) {
     if (query.get("utilityHost") === "1") return openTool(tool);

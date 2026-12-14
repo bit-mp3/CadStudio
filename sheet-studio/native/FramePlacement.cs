@@ -1,7 +1,9 @@
 using System;
 using System.Globalization;
 using System.IO;
+#if !NETFRAMEWORK
 using System.Text.Json;
+#endif
 using System.Text.RegularExpressions;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
@@ -23,6 +25,18 @@ internal static class FramePlacement
     private sealed class FramePrintSpaceException(string message, double minimumBottom = 0) : InvalidOperationException(message)
     {
         internal double MinimumBottom { get; } = minimumBottom;
+    }
+
+    private static bool LayoutExists(LayoutManager layouts, Database db, string name)
+    {
+#if ACAD_PRE2018
+        // AutoCAD 2015-2017 do not yet expose LayoutManager.LayoutExists.
+        using var transaction = db.TransactionManager.StartOpenCloseTransaction();
+        var names = (DBDictionary)transaction.GetObject(db.LayoutDictionaryId, OpenMode.ForRead);
+        return names.Contains(name);
+#else
+        return layouts.LayoutExists(name);
+#endif
     }
 
     internal static object Place(JsonElement message)
@@ -88,7 +102,7 @@ internal static class FramePlacement
                 {
                     string baseName = "Лист " + caption;
                     string name = baseName;
-                    for (int index = 2; layouts.LayoutExists(name); index++)
+                    for (int index = 2; LayoutExists(layouts, db, name); index++)
                         name = $"{baseName} ({index})";
                     layoutId = layouts.CreateLayout(name);
                     created = name;
@@ -175,7 +189,7 @@ internal static class FramePlacement
         }
         catch
         {
-            if (created is not null && layouts.LayoutExists(created))
+            if (created is not null && LayoutExists(layouts, db, created))
             {
                 try
                 {

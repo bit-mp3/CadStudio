@@ -156,10 +156,9 @@ public sealed class PalettePlugin : IExtensionApplication
             ? Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)
             : screen;
         const int width = 304;
-        int height = Math.Clamp(bounds.Height - 145, 290, 360);
-        int left = Math.Clamp(bounds.Right - width - 18,
-            screen.Left, Math.Max(screen.Left, screen.Right - width));
-        int top = Math.Clamp(bounds.Top + 105, screen.Top, Math.Max(screen.Top, screen.Bottom - height));
+        int height = Math.Max(290, Math.Min(bounds.Height - 145, 360));
+        int left = Math.Max(screen.Left, Math.Min(bounds.Right - width - 18, screen.Right - width));
+        int top = Math.Max(screen.Top, Math.Min(bounds.Top + 105, screen.Bottom - height));
 
         palette.DockEnabled = DockSides.None;
         palette.MinimumSize = new Size(275, 290);
