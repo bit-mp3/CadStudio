@@ -117,7 +117,7 @@ def verify(bundle):
                 assert api("/api/language?known="+code)["unchanged"]
             assert api("/api/language", {"language":"ru"})["messages"] == {}
             state=api("/api/state")
-            assert len(state["forms"]["labels"])==4
+            assert len(state["forms"]["labels"])==6
             draft=dict(state["stamp"],revision=state["revision"])
             draft["fields"]["title"]="QA"
             api("/api/save",draft)

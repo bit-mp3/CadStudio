@@ -24,6 +24,14 @@ Le bouton en forme de globe permet de changer de langue en cours de travail. Le 
 
 Le programme d’installation propose le russe, l’anglais, l’allemand, l’espagnol, le français, le portugais du Brésil et l’arabe. Le ruban AutoCAD (CUIX) et les invites AutoLISP restent en russe. Certains messages peuvent apparaître en anglais ou en russe.
 
+## Norme et langue du plan
+
+Dans **Cadres** ou **Cartouches**, choisissez séparément la **Norme de dessin** et la **Langue du plan**. Vous pouvez par exemple associer un format américain (ANSI A-E) à des libellés en français. Les libellés prédéfinis tels que « Conçu par » et « Vérifié par » s’affichent dans la langue choisie dans l’aperçu et dans le DWG. Les noms et les textes saisis restent inchangés.
+
+Pour un nouveau brouillon vierge, le modèle par défaut dépend de la langue de l’interface. Le russe sélectionne SPDS, le chinois un modèle inspiré de GB/T et les autres langues le modèle international ISO. Le Brésil et les États-Unis ont leurs propres réglages de papier. Plusieurs pays partagent le modèle ISO. Vérifiez que le modèle répond aux exigences du projet. [Normes et sources (en russe)](../drawing-standards.md)
+
+À partir d’AutoCAD 2021, la traduction des en-têtes des tableaux AutoLISP intégrés nécessite le mode Unicode (`LISPSYS` réglé sur `1` ou `2`).
+
 ## Compatibilité
 
 Un même programme d’installation couvre l’édition complète d’AutoCAD sous Windows 10 et 11 x64. Vérifiez d’abord que votre version d’AutoCAD fonctionne sur votre système.
@@ -129,7 +137,7 @@ Le ruban comporte 73 entrées, dont le bouton de la palette. La recherche dans l
 
 ### Centre de mise à jour
 
-Installez une première fois la version complète de **CadStudio 1.7.0**. Les versions 1.6 et antérieures ne recherchent pas automatiquement les mises à jour. L’icône apparaît dans la zone de notification au lancement de l’éditeur dans AutoCAD. Elle reste accessible après la fermeture d’AutoCAD. Vous pouvez aussi passer par **Démarrer > CadStudio > CadStudio Centre de mise à jour**.
+**CadStudio 1.8.0** nécessite le programme d’installation complet. Dans la version 1.7.0, ouvrez le Centre de mise à jour depuis la zone de notification de Windows. Pour les versions antérieures, téléchargez le programme complet via le lien en haut de page. L’icône apparaît dans la zone de notification au lancement de l’éditeur dans AutoCAD. Elle reste accessible après la fermeture d’AutoCAD. Vous pouvez aussi passer par **Démarrer > CadStudio > CadStudio Centre de mise à jour**.
 
 1. CadStudio interroge GitHub une fois par jour sans transmettre de données de vos dessins. Vous pouvez désactiver **Vérifier chaque jour** et cliquer à tout moment sur **Vérifier les mises à jour**.
 2. Choisissez **Feuilles et cartouches**, **Ventilation**, **Surfaces des pièces** ou **Langues**. Cliquez sur **Télécharger** pour enregistrer le programme d’installation du composant choisi et l’utiliser hors ligne. Si un composant commun change, utilisez la version complète.

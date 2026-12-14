@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/language.css">
   <script defer src="/language.js"></script>
   <!--STAMP_ASSETS-->
+  <script defer src="/drawing.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -68,6 +69,8 @@
             <label>Листов<input id="total" maxlength="8" inputmode="numeric" placeholder="6"></label>
             <label hidden>Масса изделия<input id="mass" maxlength="16"></label>
             <label hidden>Масштаб<input id="scale" maxlength="16" placeholder="1:10"></label>
+            <label hidden>Дата выпуска<input id="issued" maxlength="16" placeholder="2026-12-15"></label>
+            <label hidden>Тип документа<input id="document_type" maxlength="30"></label>
             <label class="wide" hidden>Обозначение материала<input id="material" maxlength="65"></label>
           </section>
           <section id="people-fields" aria-label="Подписи" hidden>
@@ -105,6 +108,7 @@
           <div id="standard-tabs" class="standard-tabs" role="tablist" aria-label="Стандарт формата" hidden>
             <button id="format-gost" type="button" role="tab" data-standard="gost" aria-controls="paper-options" aria-selected="true">ГОСТ 2.301-68</button>
             <button id="format-iso" type="button" role="tab" data-standard="iso" aria-controls="paper-options" aria-selected="false" tabindex="-1">ISO 216</button>
+            <button id="format-ansi" type="button" role="tab" data-standard="ansi" aria-controls="paper-options" aria-selected="false" tabindex="-1">ANSI A-E</button>
             <button id="format-manual" type="button" role="tab" data-standard="manual" aria-controls="paper-options" aria-selected="false" tabindex="-1">Ручной размер</button>
           </div>
           <div class="sheet-preview">
@@ -146,7 +150,7 @@
             </div>
             <p id="tabular-a4-note" class="paper-standard paper-note" hidden>Альбомный А4. У новой рамки поле для подшивки сверху.</p>
             <label class="paper-standard check-line"><input id="include_stamp" type="checkbox" checked> Вставить штамп</label>
-            <label class="paper-standard">Основная надпись по ГОСТ Р 21.101-2026
+            <label class="paper-standard">Форма основной надписи
               <select id="form"></select>
             </label>
           </div>

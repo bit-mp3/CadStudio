@@ -24,6 +24,14 @@ Use the globe button to change languages while you work. The setting is saved lo
 
 The installer offers Russian, English, German, Spanish, French, Brazilian Portuguese and Arabic. The AutoCAD ribbon (CUIX) and AutoLISP prompts remain in Russian. Some messages may appear in English or Russian.
 
+## Drawing standard and language
+
+In **Sheet borders** or **Title blocks**, set **Drawing standard** and **Drawing language** separately. For example, choose ANSI A-E for a US sheet with French labels. The preview and DWG use the selected language for built-in labels such as “Designed by” and “Checked by”. Names and project text stay as entered.
+
+For a new blank draft, the default layout follows the interface language. Russian selects SPDS, Chinese selects a layout based on GB/T, and other languages select the international ISO layout. Brazil and the US have separate paper settings. Several countries share the ISO layout. Check the template against your project requirements. [Standards and sources (Russian)](../drawing-standards.md)
+
+In AutoCAD 2021 and later, translated headings in built-in AutoLISP tables require Unicode mode (`LISPSYS` set to `1` or `2`).
+
 ## Compatibility
 
 One installer covers the full edition of AutoCAD on Windows 10 and 11 x64. First check that your AutoCAD release runs on your version of Windows.
@@ -129,7 +137,7 @@ The ribbon contains 73 entries including the palette button. Palette search also
 
 ### Update center
 
-Install the full **CadStudio 1.7.0** package once. Versions 1.6 and earlier cannot check for updates automatically. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
+**CadStudio 1.8.0** requires the full installer. In 1.7.0, open the Update center from the Windows system tray. For earlier versions, download the full installer from the link above. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
 
 1. CadStudio checks GitHub once a day without sending drawing data. Turn off **Check daily** to disable automatic checks, or click **Check for updates** at any time.
 2. Select **Sheets and title blocks**, **Ventilation**, **Room areas** or **Languages**. Click **Download** to save that installer for offline use. Changes to shared components require the full installer.

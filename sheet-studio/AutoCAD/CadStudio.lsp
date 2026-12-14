@@ -957,7 +957,7 @@
   (reverse row)
 )
 
-(defun cadstudio-esp:table (doc point form rows blank factor / layer titles widths table idx r c values item)
+(defun cadstudio-esp:table (doc point form rows blank factor / layer titles widths table idx r c values item labels)
   (if (= form "Short")
     (setq titles '("Поз." "Обозначение" "Наименование" "Кол." "Масса ед., кг" "Примечание")
           widths '(10 35 65 10 15 50))
@@ -975,9 +975,11 @@
   (vla-SetTextStyle table 7 (cadstudio-eps:style doc))
   (vla-SetTextHeight table 7 (* 2.5 factor))
   (vla-SetRowHeight table 1 (* (if (= form "Short") 14.0 32.0) factor))
-  (vla-SetText table 0 0 (if (= form "Short") "Спецификация" "Спецификация оборудования, изделий и материалов"))
+  (setq labels (cons (if (= form "Short") "Спецификация" "Спецификация оборудования, изделий и материалов") titles))
+  (if (car (atoms-family 1 '("CADLANG:HEADERS"))) (setq labels (cadlang:headers labels)))
+  (vla-SetText table 0 0 (car labels))
   (setq idx 0)
-  (foreach values titles
+  (foreach values (cdr labels)
     (vla-SetColumnWidth table idx (* factor (nth idx widths)))
     (vla-SetText table 1 idx values)
     (setq idx (1+ idx)))
@@ -2707,6 +2709,80 @@
 ;;; Templates are editable examples, not certified standard forms.
 (vl-load-com)
 
+;;; Only printed, built-in table headings are localized. Read the small subset
+;;; of UTF-8 JSON written by the editor (one literal field per line). Window
+;;; captions, drawing content and custom text never pass through the dictionary.
+(defun cadlang:unicode ()
+  (and (>= (atof (getvar "ACADVER")) 24.0) (member (getvar "LISPSYS") '(1 2))))
+
+(defun cadlang:file (path limit fn args / size stream result)
+  (if (and (setq size (vl-file-size path)) (> size 0) (<= size limit)
+           (setq stream (vl-catch-all-apply 'open (list path "r" "utf8")))
+           (not (vl-catch-all-error-p stream)))
+    (progn
+      (setq result (vl-catch-all-apply fn (cons stream args)))
+      (close stream)
+      (if (not (vl-catch-all-error-p result)) result))))
+
+(defun cadlang:code (quoted / lang)
+  (if (and (= (strlen quoted) 4)
+           (member (setq lang (substr quoted 2 2))
+                   '("ru" "en" "de" "fr" "es" "pt" "zh" "hi" "ar" "bn" "ur"))
+           (= quoted (strcat "\"" lang "\"")))
+    lang))
+
+(defun cadlang:preference (stream key / line pos lang)
+  (while (and (not lang) (setq line (read-line stream)))
+    (setq line (vl-string-trim " \t\r\n{}," line))
+    (if (and (setq pos (vl-string-search ":" line)) (> pos 0)
+             (= (vl-string-trim " \t" (substr line 1 pos)) (strcat "\"" key "\"")))
+      (setq lang (cadlang:code (vl-string-trim " \t" (substr line (+ pos 2)))))))
+  lang)
+
+(defun cadlang:language (folder)
+  (cond
+    ((cadlang:file (strcat folder "/stamp.json") 262144 'cadlang:preference '("drawing_language")))
+    ((cadlang:file (strcat folder "/language.json") 4096 'cadlang:preference '("language")))
+    ((cadlang:file (strcat folder "/stamp.json") 262144 'cadlang:preference '("drawing_locale")))
+    (T "ru")))
+
+;;; With no locale filter, return all matching tuples so an existing parts
+;;; list can still be extended after the user switches the drawing language.
+(defun cadlang:dictionary (stream lang keys / line code pairs pos key value groups)
+  (while (and (or (not lang) (not groups)) (setq line (read-line stream)))
+    (setq line (vl-string-trim " \t\r\n," line))
+    (cond
+      ((and (= (strlen line) 7) (= (substr line 5) ": {"))
+       (setq code (cadlang:code (substr line 1 4)) pairs nil))
+      ((= line "}")
+       (if (and pairs (vl-every '(lambda (k) (assoc k pairs)) keys))
+         (setq groups (cons (mapcar '(lambda (k) (cdr (assoc k pairs))) keys) groups)))
+       (setq code nil pairs nil))
+      ((and code (or (not lang) (= code lang))
+            (setq pos (vl-string-search "\": \"" line)) (> pos 1)
+            (member (setq key (substr line 2 (1- pos))) keys)
+            (= (substr line 1 1) "\"") (= (substr line (strlen line)) "\"")
+            (> (strlen line) (+ pos 5)) (< (strlen line) 256)
+            (not (vl-string-search "\\" line)) (not (vl-string-search "%<" line)))
+       (setq value (substr line (+ pos 5) (- (strlen line) pos 5)))
+       (if (not (vl-string-search "\"" value))
+         (setq pairs (cons (cons key value) pairs))))))
+  groups)
+
+(defun cadlang:lookup (keys all / root lang)
+  (if (and (cadlang:unicode) (setq root (cond ((getenv "ProgramW6432")) ((getenv "ProgramFiles")))))
+    (progn
+      (if (not all)
+        (setq lang (cadlang:language (strcat (getenv "LOCALAPPDATA") "/SheetStudio"))))
+      (if (/= lang "ru")
+        (cadlang:file
+          (strcat root "/Autodesk/ApplicationPlugins/CadStudio.bundle/Contents/app/drawing-terms.json")
+          524288 'cadlang:dictionary (list lang keys))))))
+
+(defun cadlang:headers (keys / result)
+  (setq result (vl-catch-all-apply 'cadlang:lookup (list keys nil)))
+  (if (or (vl-catch-all-error-p result) (not result)) keys (car result)))
+
 (defun cadoff:space (doc)
   (if (= (getvar "CVPORT") 1)
     (vla-get-Block (vla-get-ActiveLayout doc))
@@ -2790,7 +2866,7 @@
   (vla-Update table)
   table)
 
-(defun c:CSTTABLES (/ kind title headers widths n cols pt scale i)
+(defun c:CSTTABLES (/ kind title headers widths n cols pt scale i labels)
   (if (member cstui:mode '("Sheets" "Spec" "Rooms" "Custom" "Specs" "Refs"))
     (setq kind cstui:mode)
     (progn
@@ -2807,17 +2883,20 @@
            headers '("Номер" "Наименование помещения" "Площадь, м²" "Категория")
            widths '(20 100 35 30)))
     ((= kind "Custom")
-     (if (and (setq title (cadoff:input "Название" "Таблица"))
+     (setq labels (cadlang:headers '("Таблица" "Графа")))
+     (if (and (setq title (cadoff:input "Название" (car labels)))
               (setq cols (cadoff:count "Число столбцов" 4 20)))
        (progn
          (setq i cols)
          (repeat cols
-           (setq headers (cons (strcat "Графа " (itoa i)) headers)
+           (setq headers (cons (strcat (cadr labels) " " (itoa i)) headers)
                  widths (cons 35.0 widths) i (1- i))))))
     (T
      (setq title "Ведомость рабочих чертежей"
            headers '("Лист" "Наименование" "Примечание")
            widths '(15 130 40))))
+  (if (and headers (/= kind "Custom"))
+    (setq labels (cadlang:headers (cons title headers)) title (car labels) headers (cdr labels)))
   (if (and headers (setq n (cadoff:count "Число строк без заголовков" 8 300))
            (setq scale (cadoff:scale))
            (setq pt (getpoint "\nУкажите верхний левый угол таблицы: ")))
@@ -3117,7 +3196,7 @@
       (if (not mode) (setq mode (if (> n 0) "Insert" "Select")))))
   mode)
 
-(defun cadreg:run (kind / refs title headers widths mode ss i batch rows item result pt scale)
+(defun cadreg:run (kind / refs title headers widths mode ss i batch rows item result pt scale labels)
   (setq refs (= kind "Refs")
         title (if refs "Ведомость ссылочных документов" "Ведомость спецификаций")
         headers (list (if refs "Обозначение" "Лист") "Наименование" "Примечание")
@@ -3152,7 +3231,9 @@
         (setq rows (append rows batch)))))
   (if (and (= mode "Insert") rows (setq scale (cadoff:scale))
            (setq pt (getpoint "\nУкажите верхний левый угол ведомости: ")))
-    (cadoff:run 'cadoff:table (list (trans pt 1 0) scale title headers widths (length rows) rows)))
+    (progn
+      (setq labels (cadlang:headers (cons title headers)))
+      (cadoff:run 'cadoff:table (list (trans pt 1 0) scale (car labels) (cdr labels) widths (length rows) rows))))
   (princ))
 
 (princ)
@@ -3876,14 +3957,17 @@
     (progn (vla-Delete table) (prompt (vl-catch-all-error-message result)) nil)
     T))
 
-(defun cadprod:format-table (table groups factor / col width label)
+(defun cadprod:format-table (table groups factor / col width label labels)
   (vla-put-RegenerateTableSuppressed table :vlax-true)
   (vla-put-TitleSuppressed table :vlax-false)
   (vla-put-HeaderSuppressed table :vlax-false)
   (vla-SetTextHeight table 7 (* 2.5 factor))
-  (vla-SetText table 0 0 "Спецификация изделий")
+  (setq labels '("Спецификация изделий" "Поз." "Наименование" "Обозначение" "Код"
+                 "Поставщик" "Ед. изм." "Кол." "Масса ед., кг" "Примечание"))
+  (if (car (atoms-family 1 '("CADLANG:HEADERS"))) (setq labels (cadlang:headers labels)))
+  (vla-SetText table 0 0 (car labels))
   (setq col 0)
-  (foreach label '("Поз." "Наименование" "Обозначение" "Код" "Поставщик" "Ед. изм." "Кол." "Масса ед., кг" "Примечание")
+  (foreach label (cdr labels)
     (setq width (nth col '(16 68 42 23 40 20 15 30 40)))
     (vla-SetColumnWidth table col (* factor width))
     (vla-SetText table 1 col label)
@@ -3902,13 +3986,21 @@
       (prompt "\nНовые строки отменены. Проверьте доступность таблицы.") nil)
     T))
 
+(defun cadprod:matches (pos qty desc / groups)
+  (or (and (= pos "Поз.") (= qty "Кол.") (wcmatch desc "Наименование*"))
+      (and (car (atoms-family 1 '("CADLANG:LOOKUP")))
+           (setq groups (vl-catch-all-apply 'cadlang:lookup
+             (list '("Поз." "Кол." "Наименование" "Наименование и техническая характеристика") T)))
+           (not (vl-catch-all-error-p groups))
+           (vl-some '(lambda (row) (and (= pos (car row)) (= qty (cadr row)) (member desc (cddr row)))) groups))))
+
 (defun cadprod:compatible (table / cols)
   (and (= (vla-get-ObjectName table) "AcDbTable")
        (> (vla-get-Rows table) 2)
        (member (setq cols (vla-get-Columns table)) '(6 9))
-       (= (vla-GetText table 1 0) "Поз.")
-       (= (vla-GetText table 1 (if (= cols 6) 3 6)) "Кол.")
-       (wcmatch (vla-GetText table 1 (if (= cols 6) 2 1)) "Наименование*")))
+       (cadprod:matches (vla-GetText table 1 0)
+                        (vla-GetText table 1 (if (= cols 6) 3 6))
+                        (vla-GetText table 1 (if (= cols 6) 2 1)))))
 
 (defun c:CSTPRTOTABLE (/ ss groups pt mode en table done)
   (vl-load-com)

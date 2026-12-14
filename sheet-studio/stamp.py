@@ -3,6 +3,8 @@
 import re
 import uuid
 
+from drawing import ANSI_PAPER, drawing_settings, term
+
 
 PAPER = {"A0": (841, 1189), "A1": (594, 841), "A2": (420, 594),
          "A3": (297, 420), "A4": (210, 297), "A5": (148, 210)}
@@ -35,6 +37,8 @@ FIELDS = {
     "mass": ("Масса изделия", 16),
     "scale": ("Масштаб", 16),
     "material": ("Обозначение материала", 65),
+    "issued": ("Дата выпуска", 16),
+    "document_type": ("Тип документа", 30),
 }
 ROLES = ("Разработал", "Проверил", "Нач. отд.", "", "Н. контр.", "ГИП")
 REVISION_LABELS = ("Изм.", "Кол. уч.", "Лист", "№ док.", "Подп.", "Дата")
@@ -45,6 +49,7 @@ HEIGHTS = (5,) * 11
 def new_stamp():
     return {
         "id": uuid.uuid4().hex,
+        **drawing_settings({}),
         "format": "A3",
         "orientation": "auto",
         "standard": "gost",
@@ -74,9 +79,11 @@ def validate(raw, stamp_id):
     orientation = raw.get("orientation")
     standard = raw.get("standard", "gost")
     multiple = raw.get("multiple", 1)
-    if standard not in ("gost", "iso", "manual"):
+    settings = drawing_settings(raw)
+    if standard not in ("gost", "iso", "manual", "ansi"):
         raise ValueError("Выбери стандарт формата или ручной размер.")
-    if paper not in (PAPER if standard == "gost" else ISO_PAPER) or orientation not in ("auto", "landscape", "portrait"):
+    allowed = {"gost": PAPER, "ansi": ANSI_PAPER, "iso": ISO_PAPER}.get(standard, {**ISO_PAPER, **ANSI_PAPER})
+    if not isinstance(paper, str) or paper not in allowed or orientation not in ("auto", "landscape", "portrait"):
         raise ValueError("Укажи формат и ориентацию листа.")
     if type(multiple) is not int or (multiple != 1 and
                                     (standard != "gost" or multiple not in GOST_EXTENDED.get(paper, {}))):
@@ -90,7 +97,7 @@ def validate(raw, stamp_id):
     if standard == "gost" and bottom_margin not in (5, 10):
         bottom_margin = 5
     form = raw.get("form", 3)
-    if type(form) is not int or form not in (3, 4, 5, 6):
+    if type(form) is not int or form not in (3, 4, 5, 6, 7, 8):
         raise ValueError("Выбери форму основной надписи.")
     fields = raw.get("fields")
     people = raw.get("people")
@@ -111,6 +118,7 @@ def validate(raw, stamp_id):
         checked_revisions.append([clean(value, 24) for value in row])
     return {
         "id": stamp_id,
+        **settings,
         "format": paper,
         "orientation": orientation,
         "standard": standard,
@@ -132,9 +140,9 @@ def paper_size(stamp, active=None):
     if standard == "manual":
         return stamp["custom_width"], stamp["custom_height"]
     multiple = stamp.get("multiple", 1)
-    small, large = GOST_EXTENDED[paper][multiple] if multiple > 1 else ISO_PAPER[paper]
+    small, large = GOST_EXTENDED[paper][multiple] if multiple > 1 else (ANSI_PAPER if standard == "ansi" else ISO_PAPER)[paper]
     landscape = orientation == "landscape" or (orientation == "auto" and (active == "landscape"
-                                  if active else paper not in ("A4", "A5")))
+                                  if active else paper not in ("A4", "A5", "ANSI A")))
     return (large, small) if landscape else (small, large)
 
 
@@ -151,7 +159,7 @@ def cells(stamp):
         for c, value in enumerate(revision):
             cell(r, c, value)
     for c, label in enumerate(REVISION_LABELS):
-        cell(4, c, label)
+        cell(4, c, term(stamp, label))
     for r, person in enumerate(stamp["people"], 5):
         cell(r, 0, person["role"], right=1)
         cell(r, 2, person["name"], right=3)
@@ -163,7 +171,7 @@ def cells(stamp):
     cell(8, 6, f["title"], 10, 6, "title")
     cell(8, 7, f["organization"], 10, 9, "organization")
     for c, key in enumerate(("stage", "number", "total"), 7):
-        cell(5, c, FIELDS[key][0])
+        cell(5, c, term(stamp, FIELDS[key][0]))
         cell(6, c, f[key], 7, c, key)
     return out
 

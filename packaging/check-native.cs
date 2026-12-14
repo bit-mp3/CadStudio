@@ -35,7 +35,7 @@ internal static class CheckNative
     {
         string folder = year == 2027 ? contents : Path.Combine(contents, year.ToString());
         var dll = Assembly.LoadFrom(Path.Combine(folder, "CadStudio.Palette.dll"));
-        Require(dll.GetName().Version!.ToString(3) == "1.7.0", "Unexpected plugin version");
+        Require(dll.GetName().Version!.ToString(3) == "1.8.0", "Unexpected plugin version");
         string api = new[] { "20.0", "20.1", "21.0", "22.0", "23.0", "23.1", "24.0", "24.1",
                              "24.2", "24.3", "25.0", "25.1", "26.0" }[year - 2015];
         foreach (var name in new[] { "AcMgd", "AcDbMgd", "AcCoreMgd" })
@@ -69,7 +69,66 @@ internal static class CheckNative
         CheckOwner(dll, panel, pid);
         CheckRoutes(dll, panel);
         CheckLanguages(dll);
-        Console.WriteLine($"PASS AutoCAD {year} API {api}, CLR {Environment.Version}, launch, ownership, routes, 11 languages");
+        CheckFrameProfiles(dll);
+        Console.WriteLine($"PASS AutoCAD {year} API {api}, CLR {Environment.Version}, launch, ownership, routes, 11 languages, drawing profiles");
+    }
+
+    private static void CheckFrameProfiles(Assembly dll)
+    {
+        var type = dll.GetType("CadStudio.FrameProfile", true)!;
+        var resolve = type.GetMethod("Resolve", Static)!;
+        var definitionKey = type.GetMethod("DefinitionKey", Instance)!;
+        object Resolve(string profile, string language, bool gost, string size, double w, double h) =>
+            resolve.Invoke(null, new object[] { profile, language, gost, size, w, h })!;
+        T Prop<T>(object instance, string name) => (T)type.GetProperty(name)!.GetValue(instance)!;
+        string Key(object instance, string caption, bool numbered) =>
+            (string)definitionKey.Invoke(instance, new object[] { caption, numbered })!;
+        void Check(object instance, double left, double right, double top, int weight)
+        {
+            Require(Prop<double>(instance,"Left") == left && Prop<double>(instance,"Right") == right
+                && Prop<double>(instance,"Top") == top && Prop<int>(instance,"Weight") == weight,
+                "Unexpected frame dimensions or line weight");
+        }
+        var landscape = Resolve("ru", "ru", true, "A4", 297, 210);
+        Check(landscape, 5, 5, 20, 50);
+        Require(Prop<string>(landscape,"Label") == "Формат А4" && Key(landscape,"A4",true) == "A4_VOLUME",
+            "Legacy block name and caption");
+        Check(Resolve("ru","ru",false,"A3",420,297),20,5,5,35);
+        var iso = Resolve("iso","en",false,"A4",210,297);
+        Check(iso,20,10,10,70);
+        Require(Key(iso,"A4",true) == "A4_PISO_LEN_VOLUME", "English numbered block");
+        Check(Resolve("br","pt",false,"A1",841,594),20,10,10,100);
+        Check(Resolve("br","pt",false,"A2",594,420),20,10,10,70);
+        Check(Resolve("cn","zh",false,"A2",420,594),25,10,10,70);
+        Check(Resolve("cn","zh",false,"A3",420,297),25,5,5,70);
+        var ansi = Resolve("us","en",false,"ANSI A",215.9,279.4);
+        Check(ansi,12.7,12.7,12.7,70);
+        Require(Key(ansi,"ANSI A",false) == "ANSI_A_PUS_LEN", "ANSI block name");
+        foreach (var lang in new[] { "en","de","fr","es","pt","zh","ar","hi","bn","ur" })
+        {
+            var profile = Resolve("ru",lang,true,"A4",210,297);
+            Check(profile,20,5,5,50);
+            Require(Prop<string>(profile,"Label").EndsWith(" A4",StringComparison.Ordinal)
+                && !Prop<string>(profile,"Label").StartsWith("Формат",StringComparison.Ordinal)
+                && Key(profile,"A4",false) == "A4_PRU_L" + lang.ToUpperInvariant(), "GOST caption " + lang);
+        }
+        foreach (var bad in new[] { ("xx","ru","A4"), ("ru","xx","A4"), ("us","en","ANSI F"),
+            ("us","en","ANSI A\n"), ("iso","en","A3_VOLUME"), ("ru","ru","1..2 × 3") })
+        {
+            try { Resolve(bad.Item1,bad.Item2,false,bad.Item3,420,297); }
+            catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException) { continue; }
+            throw new InvalidOperationException("Invalid profile or format accepted");
+        }
+        var media = dll.GetType("CadStudio.FramePageSetup", true)!.GetMethod("MatchMedia", Static)!;
+        bool? Rotation(string name, double w, double h) => (bool?)media.Invoke(null,new object[] { name, w, h });
+        foreach (string unit in new[] { "IN", "Inch", "Inches" })
+        {
+            string paper = "ANSI_full_bleed_A_(8.50_x_11.00_" + unit + ")";
+            Require(Rotation(paper,215.9,279.4) == false && Rotation(paper,279.4,215.9) == true
+                && Rotation(paper,210,297) == null, "ANSI media " + unit);
+        }
+        Require(Rotation("ISO_full_bleed_A4_(210.00_x_297.00_MM)",210,297) == false
+            && Rotation("ISO_A4_(210.00_x_297.00_MM)",210,297) == null, "ISO media");
     }
 
     private static void CheckLanguages(Assembly dll)
@@ -115,11 +174,11 @@ internal static class CheckNative
 #endif
             return (bool)check.Invoke(null, new[] { root, packaged })!;
         }
-        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"1.7.0\",\"ownerPid\":";
+        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"1.8.0\",\"ownerPid\":";
         const string basic = "{\"app\":\"sheet-studio\"}";
         string current = prefix + pid + "}";
         Require(Verify(current) && !Verify("{}") && Verify(basic, false), "Editor compatibility check");
-        foreach (var bad in new[] { basic, current.Replace("1.7.0", "1.6.0"), current.Replace("ownerPid", "other"),
+        foreach (var bad in new[] { basic, current.Replace("1.8.0", "1.7.0"), current.Replace("ownerPid", "other"),
                                     prefix + "1}", prefix + "null}", prefix + "\"" + pid + "\"}" })
         {
             try

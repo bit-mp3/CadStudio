@@ -24,6 +24,14 @@ El botón del globo permite cambiar el idioma mientras trabaja. La preferencia s
 
 El instalador ofrece ruso, inglés, alemán, español, francés, portugués de Brasil y árabe. La cinta de AutoCAD (CUIX) y las indicaciones de AutoLISP siguen en ruso. Algunos mensajes pueden aparecer en inglés o ruso.
 
+## Norma e idioma del plano
+
+En **Marcos** o **Cajetines** puede elegir por separado la **Norma de dibujo** y el **Idioma del plano**. Por ejemplo, combine un formato estadounidense (ANSI A-E) con rótulos en francés. Los rótulos predefinidos, como «Diseñó» y «Revisó», aparecen en el idioma elegido tanto en la vista previa como en el DWG. Los nombres y los textos que escriba se conservan.
+
+En un borrador nuevo y vacío, la plantilla inicial depende del idioma de la interfaz. El ruso selecciona SPDS, el chino una plantilla basada en GB/T y los demás idiomas la plantilla internacional ISO. Brasil y Estados Unidos tienen ajustes de papel propios. Varios países comparten la plantilla ISO. Compruebe que se ajuste a los requisitos del proyecto. [Normas y fuentes (en ruso)](../drawing-standards.md)
+
+A partir de AutoCAD 2021, los encabezados traducidos de las tablas integradas de AutoLISP requieren el modo Unicode (`LISPSYS` en `1` o `2`).
+
 ## Compatibilidad
 
 Un solo instalador para la edición completa de AutoCAD en Windows 10 y 11 x64. Compruebe antes que su versión de AutoCAD funcione en el equipo.
@@ -129,7 +137,7 @@ La cinta contiene 73 entradas, incluido el botón de la paleta. El buscador de l
 
 ### Centro de actualizaciones
 
-Instale una vez la versión completa de **CadStudio 1.7.0**. Las versiones 1.6 y anteriores no buscan actualizaciones automáticamente. El icono aparece en el área de notificación al abrir el editor en AutoCAD y sigue disponible al cerrar AutoCAD. También puede abrir el centro desde **Inicio > CadStudio > CadStudio Centro de actualizaciones**.
+**CadStudio 1.8.0** requiere el instalador completo. En la versión 1.7.0, abra el Centro de actualizaciones desde el área de notificación de Windows. Si usa una versión anterior, descargue el instalador completo desde el enlace de arriba. El icono aparece en el área de notificación al abrir el editor en AutoCAD y sigue disponible al cerrar AutoCAD. También puede abrir el centro desde **Inicio > CadStudio > CadStudio Centro de actualizaciones**.
 
 1. CadStudio consulta GitHub una vez al día sin enviar datos de los dibujos. Puede desactivar **Buscar a diario** y pulsar **Buscar actualizaciones** en cualquier momento.
 2. Elija **Planos y cajetines**, **Ventilación**, **Áreas de salas** o **Idiomas**. Pulse **Descargar** para guardar el instalador elegido y usarlo sin conexión. Si cambian los componentes compartidos, necesitará el instalador completo.

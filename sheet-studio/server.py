@@ -27,12 +27,13 @@ import languages
 import vent_axon
 import room_area
 import air_exchange
+from drawing import TERMS, REGIONS, ANSI_PAPER
 from stamp import FIELDS, GOST_EXTENDED, ISO_PAPER, PAPER, new_stamp, validate
 from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE, FORM_REVISIONS, form_geometry
 
 
 ROOT = Path(__file__).parent
-ASSETS = {"/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
+ASSETS = {"/drawing.js": ("drawing.js", "text/javascript"), "/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
 ASSETS.update({"/language.js":("language.js","text/javascript"),"/language.css":("language.css","text/css"),
                "/vent-window.js":("vent-window.js","text/javascript"),
                "/vent-check.js":("vent-check.js","text/javascript"),"/vent-check.css":("vent-check.css","text/css"),
@@ -132,14 +133,16 @@ class Studio:
             stamp = copy.deepcopy(self.state["stamp"])
             return {
                 **copy.deepcopy(self.state), **form_geometry(stamp), "fields": FIELDS,
-                **({"geometries": {n: form_geometry({**stamp, "form": n}) for n in (3, 4, 5, 6)}}
+                **({"drawing": {"terms": TERMS, "regions": REGIONS, "ui": languages.current(self.language_store)},
+                    "geometries": {n: form_geometry({**stamp, "drawing_locale": "ru", "form": n})
+                                   for n in (3, *FORM_LABELS)}}
                    if all_forms else {}),
                 "placementContents": ["frame", "stamp", "frame_stamp"],
                 "placementPdfSetup": True,
                 "nextSheetFromPrevious": True,
                 "chooseInheritedPeople": True,
                 "cadCancel": True,
-                "papers": {"gost": PAPER, "iso": ISO_PAPER, "extended": GOST_EXTENDED},
+                "papers": {"gost": PAPER, "iso": ISO_PAPER, "ansi": ANSI_PAPER, "extended": GOST_EXTENDED},
                 "forms": {
                     "labels": {3: "Форма 3. Рабочие чертежи", **FORM_LABELS},
                     "fields": {3: list(FIELDS)[:8], **FORM_FIELDS}, "fieldLabels": FORM_FIELD_LABELS,
@@ -186,7 +189,7 @@ class Studio:
             targets = raw["targets"]
             if (not isinstance(targets, dict) or set(targets) != set(handles)
                     or any(not isinstance(row, dict) or set(row) != {"form", "stampHandle"}
-                           or type(row["form"]) is not int or row["form"] not in (3, 4, 5)
+                           or type(row["form"]) is not int or row["form"] not in (3, 4, 5, 7, 8)
                            or not isinstance(row["stampHandle"], str) or not row["stampHandle"].strip()
                            for row in targets.values())):
                 raise ValueError("Обнови список штампов и выбери листы заново.")
@@ -298,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.7.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.8.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -462,7 +465,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json(autocad.renumber(handles, first, raw.get("target"), kind=kind))
             if self.path == "/api/book/insert":
                 with app.cad_lock:
-                    count = autocad.insert_register(raw.get("target"), raw.get("layoutTarget"))
+                    saved = app.state["stamp"]
+                    locale = saved.get("drawing_language", "auto")
+                    if locale == "auto":
+                        locale = languages.current(app.language_store) or saved.get("drawing_locale", "ru")
+                    count = autocad.insert_register(raw.get("target"), raw.get("layoutTarget"),
+                                                   stamp={**saved, "drawing_locale": locale})
                 return self.send_json({"count": count})
             if self.path == "/api/window/pin":
                 return self.send_json(pin_window(raw.get("enabled") is True))

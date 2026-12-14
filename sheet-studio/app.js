@@ -141,7 +141,7 @@ function emptyPerson(role = "") {
 function signatureSets() {
   const count = signatureRows().length;
   const sets = positionSets.map(([title, roles]) => {
-    const visible = roles.slice();
+    const visible = roles.map(s=>drawingTerm(s));
     if (count === 5 && visible.length === 6) visible.splice(visible.includes("") ? visible.indexOf("") : 2, 1);
     return {title, rows: Array.from({length: count}, (_, i) => emptyPerson(visible[i]))};
   });
@@ -275,8 +275,8 @@ function personTools(box, index) {
   const indices = signatureRows();
   const row = draft.people[indices[index]];
   const input = box.querySelector("input");
-  const choices = new Set([...positionSets.flatMap(([, roles]) => roles), "Разработал", "Гл. констр.",
-    "Рецензент", "Руководитель", "Куратор", ...savedSignatures.flatMap(set => set.rows.map(item => item.role)),
+  const choices = new Set([...[...positionSets.flatMap(([, roles]) => roles), "Разработал", "Гл. констр.",
+    "Рецензент", "Руководитель", "Куратор"].map(s=>drawingTerm(s)), ...savedSignatures.flatMap(set => set.rows.map(item => item.role)),
     ...draft.people.map(item => item.role)]);
   const picker = document.createElement("select");
   picker.title = "Выбрать должность";
@@ -463,6 +463,7 @@ function updateCad(info, failure = "") {
 }
 
 function buttons() {
+  if(drawingPanel) drawingPanel.inert=busy||canceling||readingStamp||Boolean(window.hybridSheetsBusy?.());
   const unavailable = dialogContent && !state?.placementContents?.includes(dialogContent);
   const usablePaper = hasPaper(cad);
   outgoing.forEach(id => {
@@ -682,8 +683,8 @@ async function cancelCadCommand(button) {
 function currentFrameCaption(width, height) {
   const small = Math.min(width, height);
   const large = Math.max(width, height);
-  const matches = size => size[0] === small && size[1] === large;
-  for (const [format, size] of Object.entries(state.papers.iso)) {
+  const matches = size => Math.abs(size[0]-small)<.05 && Math.abs(size[1]-large)<.05;
+  for (const [format, size] of Object.entries({...state.papers.iso,...state.papers.ansi})) {
     if (matches(size)) return format;
   }
   for (const [format, multiples] of Object.entries(state.papers.extended)) {
@@ -729,6 +730,7 @@ function placeNativeFrame(mode, intended, pageSetup) {
     try {
       nativeHost.postMessage({action: "place-frame", request, mode, document: intended.document,
         target: intended.target || "", gost: settings.standard === "gost", bottomMargin: settings.bottom_margin,
+        drawingProfile:settings.drawing_profile, drawingLanguage:settings.drawing_locale,
         width, height, caption, autoOrient: settings.standard !== "manual" && settings.orientation === "auto",
         ...(pageSetup ? {pageSetup} : {}), ...numberingSettings});
     } catch (error) {
@@ -785,7 +787,7 @@ function configuredSize(current = cad, settings = draft) {
   if (settings.standard === "manual") return [settings.custom_width, settings.custom_height];
   const [a, b] = settings.multiple > 1 ? state.papers.extended[settings.format][settings.multiple]
     : state.papers[settings.standard][settings.format];
-  const automatic = current?.orientation || (["A4", "A5"].includes(settings.format) ? "portrait" : "landscape");
+  const automatic = current?.orientation || (["A4", "A5","ANSI A"].includes(settings.format) ? "portrait" : "landscape");
   return (settings.orientation === "auto" ? automatic : settings.orientation) === "landscape" ? [b, a] : [a, b];
 }
 
@@ -801,7 +803,7 @@ function updateA4Options() {
 function paperControls() {
   const modes = state.papers[draft.standard] || state.papers.gost;
   const manual = draft.standard === "manual";
-  if (!(draft.format in modes)) draft.format = "A3";
+  if (!manual && !Object.hasOwn(modes,draft.format)) draft.format = draft.standard === "ansi" ? "ANSI B" : "A3";
   const format = byId("format");
   format.replaceChildren(...Object.keys(modes).map(value => new Option(value, value)));
   format.value = draft.format;
@@ -834,14 +836,14 @@ function cellValue(cell) {
     const [section, row, key] = cell.source;
     return draft[section][row][key];
   }
-  if (cell.key) return draft.fields[cell.key] ? (cell.prefix || "") + draft.fields[cell.key] : (cell.prefix || "").trim();
-  if (state.stamp.form !== 3) return cell.text;
+  if (cell.key) return draft.fields[cell.key] ? drawingPrefix(cell) + draft.fields[cell.key] : drawingPrefix(cell).trim();
+  if (draft.form !== 3) return fixedDrawingText(cell);
   if (cell.r < 4 && cell.c < 6) return draft.revisions[cell.r][cell.c];
   if (cell.r >= 5 && cell.c < 6) {
     const row = draft.people[cell.r - 5];
     return row[{0: "role", 2: "name", 4: "signature", 5: "date"}[cell.c]] || "";
   }
-  return cell.text;
+  return fixedDrawingText(cell);
 }
 
 function lineWrap(context, text, max) {
@@ -872,16 +874,16 @@ function lineWrap(context, text, max) {
 
 function stampPreview(context, x, y, scale) {
   const starts = [0];
-  state.widths.forEach(width => starts.push(starts.at(-1) + width));
+  drawingLayout().widths.forEach(width => starts.push(starts.at(-1) + width));
   const tops = [0];
-  state.heights.forEach(height => tops.push(tops.at(-1) + height));
+  drawingLayout().heights.forEach(height => tops.push(tops.at(-1) + height));
   context.strokeStyle = "#2b3544";
   context.lineWidth = Math.max(.45, scale * .22);
   context.textAlign = "center";
   context.textBaseline = "middle";
   const font = Math.max(2.8, 2.45 * scale);
   context.font = `500 ${font}px "Segoe UI", sans-serif`;
-  for (const cell of state.cells) {
+  for (const cell of drawingLayout().cells) {
     const left = x + starts[cell.c] * scale;
     const top = y + tops[cell.r] * scale;
     const width = (starts[cell.c2 + 1] - starts[cell.c]) * scale;
@@ -891,7 +893,7 @@ function stampPreview(context, x, y, scale) {
     context.strokeRect(left, top, width, height);
     if (scale < .85) continue;
     const actualText = cellValue(cell);
-    const placeholder = zoomed && cell.key && !actualText ? state.fields[cell.key][0] : "";
+    const placeholder = zoomed && cell.key && !actualText ? drawingTerm(state.forms.fieldLabels[draft.form]?.[cell.key] || state.fields[cell.key][0]) : "";
     const value = actualText || placeholder;
     if (!value) continue;
     context.fillStyle = placeholder ? "#4d596b" : "#2b3544";
@@ -919,8 +921,8 @@ function drawStampDetail() {
   const canvas = byId("stamp-detail-canvas");
   const w = canvas.clientWidth;
   if (!w) return;
-  const height = state.heights.reduce((sum, mm) => sum + mm, 0);
-  const scale = (w - 4) / 185;
+  const height = drawingLayout().heights.reduce((sum, mm) => sum + mm, 0);
+  const scale = (w - 4) / drawingWidth();
   const h = Math.ceil(height * scale + 4);
   const ratio = window.devicePixelRatio || 1;
   canvas.style.height = h + "px";
@@ -928,7 +930,7 @@ function drawStampDetail() {
   canvas.height = Math.round(h * ratio);
   const ctx = canvas.getContext("2d");
   ctx.scale(ratio, ratio);
-  if (state.stamp.form === draft.form) stampPreview(ctx, 2, 2, scale);
+  stampPreview(ctx, 2, 2, scale);
 }
 
 function draw() {
@@ -955,7 +957,7 @@ function draw() {
     : draft.standard === "manual" ? `${pw} × ${ph}`
     : `${draft.format}${draft.multiple > 1 ? `×${draft.multiple}` : ""}`;
   const gost = draft.standard === "gost";
-  const formatLabel = gost ? `Формат ${mark.replace(/^A/, "А")}` : mark;
+  const formatLabel = gost ? drawingTerm("Формат")+" "+(draft.drawing_locale==="ru"?mark.replace(/^A(?=\d)/,"А"):mark) : mark;
   if (dialogContent === "frame") {
     const title = showingCurrent ? "Текущий лист" : "Выбранный формат";
     if (byId("sheet-preview-title").textContent !== title) byId("sheet-preview-title").textContent = title;
@@ -971,10 +973,10 @@ function draw() {
   const dimensions = `${dialogContent === "frame" && (showingCurrent || draft.standard !== "manual") ? `${formatLabel} · ` : ""}${pw} × ${ph} мм · ${orientation}`;
   if (byId("paper-size").textContent !== dimensions) byId("paper-size").textContent = dimensions;
   const withStamp = dialogContent === "frame" ? frameWithStamp() : draft.include_stamp;
-  const stampHeight = state.heights.reduce((total, height) => total + height, 0);
+  const stampHeight = drawingLayout().heights.reduce((total, height) => total + height, 0);
   if (zoomed) {
-    const scale = Math.min((w - 30) / 185, (h - 30) / stampHeight);
-    stampPreview(ctx, (w - 185 * scale) / 2, (h - stampHeight * scale) / 2, scale);
+    const scale = Math.min((w - 30) / drawingWidth(), (h - 30) / stampHeight);
+    stampPreview(ctx, (w - drawingWidth() * scale) / 2, (h - stampHeight * scale) / 2, scale);
     return;
   }
   const scale = Math.min((w - 40) / pw, (h - 38) / ph);
@@ -987,22 +989,20 @@ function draw() {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(x, y, pw * scale, ph * scale);
   ctx.restore();
-  const tabular = gost && landscapeA4(pw, ph);
-  const leftMargin = tabular ? 5 : 20;
-  const topMargin = tabular ? 20 : 5;
+  const [leftMargin,rightMargin,topMargin,pen] = drawingMargins(pw,ph);
   const bottomMargin = draft.bottom_margin;
-  const frameWidth = pw - leftMargin - 5;
+  const frameWidth = pw - leftMargin - rightMargin;
   const frameHeight = ph - topMargin - bottomMargin;
   if (frameWidth <= 0 || frameHeight <= 0) return;
   ctx.strokeStyle = "#232b38";
-  ctx.lineWidth = Math.max(.65, scale * (gost ? .5 : .35));
+  ctx.lineWidth = Math.max(.65, scale * pen);
   ctx.strokeRect(x + leftMargin * scale, y + topMargin * scale, frameWidth * scale, frameHeight * scale);
-  const stampFits = withStamp && frameWidth >= 184.99 && frameHeight >= stampHeight + 2;
+  const stampFits = withStamp && frameWidth >= drawingWidth() - .01 && frameHeight >= stampHeight + 2;
   if (stampFits) {
-    stampPreview(ctx, x + (pw - 190) * scale, y + (ph - stampHeight - bottomMargin) * scale, scale);
+    stampPreview(ctx, x + (pw - rightMargin - drawingWidth()) * scale, y + (ph - stampHeight - bottomMargin) * scale, scale);
   }
   if (dialogContent === "frame") {
-    const right = x + (pw - 5) * scale;
+    const right = x + (pw - rightMargin) * scale;
     const top = y + topMargin * scale;
     const numbering = canNumberFrame() ? byId("frame-numbering").value : "none";
     const volumeNumber = byId("frame-volume-number").valueAsNumber;
@@ -1256,6 +1256,10 @@ async function readStamp() {
     if (data.revisions) draft.revisions = data.revisions;
     if (data.form) {
       draft.form = data.form;
+      if(data.drawing_locale && drawingLanguages[data.drawing_locale]){
+        draft.drawing_locale=draft.drawing_language=data.drawing_locale;
+      }
+      refreshDrawingControls();
       byId("form").value = String(data.form);
     }
     formControls();
@@ -1727,7 +1731,9 @@ function initializeStampForm(update) {
   form.replaceChildren(...Object.entries(state.forms.labels).map(([key, title]) => new Option(title, key)));
   form.value = String(draft.form);
   form.addEventListener("change", () => {
+    const old=draft.form;
     draft.form = Number(form.value);
+    translateRoles(draft.drawing_locale,draft.drawing_locale,old);
     update();
     changed();
   });
@@ -1809,7 +1815,11 @@ function initializePaperFields() {
         draft[key] = Number(input.value);
         if (window.studioLanguage.original(byId("message")) === sizeError && manualSizeFields.every(id => byId(id).validity.valid)) message("");
       } else draft[key] = input.value;
-      if (key === "format") paperControls();
+      if (key === "format") {
+        if(draft.drawing_profile==="cn" && draft.standard==="iso")
+          draft.bottom_margin=["A4","A3"].includes(draft.format)?5:10;
+        paperControls();
+      }
       if (!frameDialog || key !== "bottom_margin") configuredPreview = true;
       changed();
     });
@@ -1833,9 +1843,11 @@ async function start() {
     state = await api("/api/state");
     cadCancelAvailable = state.cadCancel === true;
     draft = structuredClone(state.stamp);
+    const localized = initDrawing();
     if (dialogContent !== "frame") initializeStampFields();
     else initializeFrameStamp();
     if (dialogContent !== "stamp") initializePaperFields();
+    if (localized) changed();
     if (dialogContent && !state.placementContents?.includes(dialogContent)) {
       message("Для вставки нужна обновлённая служба «Листы и штампы».", true);
     }
@@ -1916,6 +1928,7 @@ async function start() {
     open.addEventListener("click", openStampEditor);
     byId("open-commands").before(open);
   }
+  mountDrawingControls();
   window.addEventListener("beforeunload", event => {
     if (edits !== saved) {
       event.preventDefault();
@@ -1992,6 +2005,16 @@ function wireStandardTabs() {
       if (window.studioLanguage.original(byId("message")) === sizeError) message("");
       sizesByStandard.set(draft.standard, {format: draft.format, multiple: draft.multiple, bottom_margin: draft.bottom_margin});
       draft.standard = tab.dataset.standard;
+      if(draft.standard!=="manual") {
+        const profile = draft.standard==="gost"?"ru":draft.standard==="ansi"?"us":
+          ["iso","br","cn"].includes(draft.drawing_profile)?draft.drawing_profile:"iso";
+        const previous=draft.form;
+        if(profile!==draft.drawing_profile)draft.drawing_region=profile;
+        useFamily(profile);
+        translateRoles(draft.drawing_locale,draft.drawing_locale,previous);
+        refreshDrawingControls();
+        formControls();
+      }
       Object.assign(draft, sizesByStandard.get(draft.standard));
       paperControls();
       configuredPreview = true;

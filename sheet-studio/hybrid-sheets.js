@@ -77,9 +77,9 @@
       const title = clean(row.name);
       return (row.number ? `№ ${row.number}  ` : "") + (title || row.layout);
     };
-    const readable = row => row.editable === true && [3, 4, 5].includes(row.form)
+    const readable = row => row.editable === true && [3, 4, 5, 7, 8].includes(row.form)
       && Array.isArray(row.bulkFields);
-    const sourceOK = () => [3, 4, 5].includes(draft?.form) && signatureSlots(draft.form).length;
+    const sourceOK = () => [3, 4, 5, 7, 8].includes(draft?.form) && signatureSlots(draft.form).length;
     function checkbox(parent, text) {
       const item = node("label"), box = node("input");
       box.type = "checkbox";

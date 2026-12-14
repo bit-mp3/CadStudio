@@ -237,5 +237,5 @@ window.studioLanguage = (() => {
     void refresh();
   }
   document.addEventListener("DOMContentLoaded",mount,{once:true});
-  return {translate,original};
+  return {translate,original,get code(){return language;}};
 })();

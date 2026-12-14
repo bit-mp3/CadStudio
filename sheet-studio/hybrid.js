@@ -120,8 +120,9 @@ window.mountHybridStamp = function mountHybridStamp() {
     return {...cell,area,row,key,section,label,limit,id:String.fromCharCode(65 + cell.c) + (cell.r + 1)};
   }).sort((a,b) => a.r-b.r || a.c-b.c);
   const target = cell => cell.area==="fields" ? draft.fields : draft[cell.area][cell.row];
-  const value = cell => cell?.area ? target(cell)[cell.key] : cell?.text || "";
-  const fullName = c => c.label + (c.row==null ? "" : ", строка " + (c.area==="people" ? indices().indexOf(c.row)+1 : c.row+1));
+  const value = cell => cell?.area ? target(cell)[cell.key] : cell ? fixedDrawingText(cell) : "";
+  const fullName = c => window.studioLanguage.translate(c.label) +
+    (c.row==null ? "" : " · " + (c.area==="people" ? indices().indexOf(c.row)+1 : c.row+1));
   const cellBy = (area,row,key) => cells.find(c => c.area===area && c.row===row && c.key===key);
   const initial = () => cells.find(c => c.area && c.section===page) || cells.find(c => c.area==="fields");
   const rowOf = () => page===1 ? indices().indexOf(selected?.row) : selected?.row;
@@ -185,6 +186,7 @@ window.mountHybridStamp = function mountHybridStamp() {
     finish();
     to.push(structuredClone(draft));
     draft=from.pop();
+    refreshDrawingControls();
     byId("form").value=String(draft.form);
     for(const k of Object.keys(state.fields)) byId(k).value=draft.fields[k];
     formControls();
@@ -217,7 +219,7 @@ window.mountHybridStamp = function mountHybridStamp() {
     refreshSelection();
     if(focus) {bar.focus(); bar.select();}
   }
-  const roles = () => [...new Set([...positionSets.flatMap(s=>s[1]), ...draft.people.map(r=>r.role)].filter(Boolean))];
+  const roles = () => [...new Set([...positionSets.flatMap(s=>s[1]).map(s=>drawingTerm(s)), ...draft.people.map(r=>r.role)].filter(Boolean))];
   function refreshSelection() {
     if(!selected)return;
     const c=selected;
@@ -242,7 +244,7 @@ window.mountHybridStamp = function mountHybridStamp() {
     }
     bar.maxLength=c.limit;
     bar.value=value(c);
-    bar.placeholder=c.label;
+    bar.placeholder=window.studioLanguage.translate(c.label);
     bar.setAttribute("aria-label",fullName(c));
     if(c.key==="role"){
       el("hints").replaceChildren(...roles().map(s=>new Option(s,s)));
@@ -255,7 +257,7 @@ window.mountHybridStamp = function mountHybridStamp() {
     finish();choose(c);
     const input=make(multiline(c)?"textarea":"input","hy-inline");
     input.value=value(c);input.maxLength=c.limit;
-    input.setAttribute("aria-label","Правка. "+fullName(c));
+    input.setAttribute("aria-label",fullName(c));
     if(c.key==="role")input.setAttribute("list","hy-hints");
     const parent=grid.getBoundingClientRect(), box=c.node.getBoundingClientRect();
     const w=Math.min(parent.width, Math.max(box.width, c.area==="fields"?170:110));
@@ -328,9 +330,9 @@ window.mountHybridStamp = function mountHybridStamp() {
   function paintCells(){
     for(const c of cells) {
       const v=value(c), node=c.node;
-      const title=c.area?window.studioLanguage.translate(fullName(c)):"";
+      const title=c.area?fullName(c):"";
       const placeholder=!v && c.area==="fields" && !["stage","number","total"].includes(c.key);
-      const display=(c.prefix||"")+(placeholder?window.studioLanguage.translate(c.label):v);
+      const display=drawingPrefix(c)+(placeholder?drawingTerm(c.label):v);
       txt(node.firstChild,display);
       node.classList.toggle("blank",placeholder);
       node.title=title+(v&&title?" · ":"")+v;
@@ -546,7 +548,7 @@ window.mountHybridStamp = function mountHybridStamp() {
     renderLines();
     paintCells();refreshSelection();
     baseline=value(selected);
-    txt(el("caption"),state.forms.labels[draft.form]+" · 185 × "+data().heights.reduce((s,n)=>s+n,0)+" мм");
+    txt(el("caption"),state.forms.labels[draft.form]+" · "+drawingWidth()+" × "+data().heights.reduce((s,n)=>s+n,0)+" мм");
     refreshHybridTemplates();
     drawing=false;
   }

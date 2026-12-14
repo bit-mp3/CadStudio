@@ -3,11 +3,14 @@
 import contextlib
 from math import cos, remainder, sin, tau
 from ntpath import basename
+from pathlib import Path
+import os
 import re
 import time
 import uuid
 
-from stamp import GOST_EXTENDED, ISO_PAPER, REVISION_LABELS, new_stamp, paper_size, validate
+from drawing import TERMS, frame_spec, term
+from stamp import ANSI_PAPER, GOST_EXTENDED, HEIGHTS, ISO_PAPER, REVISION_LABELS, WIDTHS, new_stamp, paper_size, validate
 from stamp_forms import FORM_FIELDS, FORM_PEOPLE, FORM_REVISIONS, GEOMETRY, form_geometry
 
 
@@ -17,7 +20,8 @@ FRAME_LABEL_MARKER = "_FORMAT_"
 SPDS_FRAME_MARKER = "_SPDS1"
 VIEWPORT_LAYER = "EPSHEET_VIEWPORTS"
 EPS_FRAME = re.compile(r"EPSHEET_3_A[0-4]$", re.I)
-MEDIA = re.compile(r"\(([\d.]+)_x_([\d.]+)_MM\)", re.I)
+MEDIA = re.compile(r"\((\d+(?:\.\d+)?)_x_(\d+(?:\.\d+)?)_(MM|IN|INCH|INCHES)\)", re.I)
+PAPER_FORMATS = {**ISO_PAPER, **ANSI_PAPER}
 REJECTED_CALLS = (-2147418111, -2147417846)
 OBJECT_NOT_RUNNING = -2147221021
 ALIGN_TOP_RIGHT = 8
@@ -194,7 +198,7 @@ def layout_info(doc, layout):
     return {
         **info,
         "width": width, "height": height, "orientation": "landscape" if width > height else "portrait",
-        "format": next((key for key, size in ISO_PAPER.items() if tuple(sorted((width, height))) == size), ""),
+        "format": next((key for key, size in PAPER_FORMATS.items() if tuple(sorted((width, height))) == size), ""),
     }
 
 
@@ -394,12 +398,15 @@ def configure_pdf_layout(layout, width, height):
         match = MEDIA.search(media)
         if not match or "full_bleed" not in media.lower():
             continue
-        size = tuple(map(float, match.groups()))
-        if size == (width, height) or size == (height, width):
-            choices.append((size != (width, height), media))
+        factor = 1.0 if match[3].casefold() == "mm" else 25.4
+        x, y = float(match[1]) * factor, float(match[2]) * factor
+        for rotate, (a, b) in enumerate(((width, height), (height, width))):
+            delta = max(abs(x - a), abs(y - b))
+            if delta <= .01:
+                choices.append((rotate, delta, media))
     if not choices:
         raise CadError("В DWG To PDF нет бумаги такого размера. Можно вставить рамку по настройкам на лист большего размера.")
-    rotate, media = min(choices)
+    rotate, _, media = min(choices)
     layout.CanonicalMediaName = media
     layout.PaperUnits = 1
     layout.PlotRotation = int(rotate)
@@ -415,10 +422,11 @@ def new_layout(doc, stamp, orientation, *, frame_only=False):
     layouts = doc.Layouts
     width, height = paper_size(stamp, orientation)
     title = stamp["fields"]["code" if stamp.get("form") == 6 else "title"]
+    sheet = term(stamp, "Лист")
     if frame_only:
-        title = f"Лист {frame_caption(width, height, stamp)}"
-    base = title.split("\n")[0].strip() or "Лист"
-    base = re.sub(r'[<>/\\":;?*|=]', " ", base)[:45].strip() or "Лист"
+        title = f"{sheet} {frame_caption(width, height, stamp)}"
+    base = title.split("\n")[0].strip() or sheet
+    base = re.sub(r'[<>/\\":;?*|=]', " ", base)[:45].strip() or sheet
     name = base
     index = 2
     while get_item(layouts, name) is not None:
@@ -475,9 +483,53 @@ def title_style(doc):
     return TABLE_STYLE
 
 
+def _drawing_text_style(doc, stamp):
+    """Choose a local Unicode font for new foreign-language objects only."""
+    locale = (stamp or {}).get("drawing_locale", "ru")
+    if locale == "ru" or not os.environ.get("WINDIR"):
+        return None
+    filename, typeface = {
+        "zh": ("simhei.ttf", "SimHei"),
+        "bn": ("Nirmala.ttc", "Nirmala UI"),
+        "hi": ("Nirmala.ttc", "Nirmala UI"),
+    }.get(locale, ("arial.ttf", "Arial"))
+    path = Path(os.environ["WINDIR"]) / "Fonts" / filename
+    if not path.is_file():
+        return None
+    name = "CadStudio_" + typeface.replace(" ", "_")
+    styles = getattr(doc, "TextStyles", None)
+    if styles is None:
+        return None
+    style = get_item(styles, name)
+    if style is not None:
+        # A similarly named customer style must never be redefined.
+        font = basename(str(getattr(style, "FontFile", "")))
+        return name if font.casefold() == filename.casefold() else None
+    style = styles.Add(name)
+    try:
+        style.FontFile = str(path)
+        style.SetFont(typeface, False, False, 1, 0)
+    except Exception:
+        # Some older releases cannot load TrueType collections. Keep the
+        # drawing's current font in that case, without changing TEXTSTYLE.
+        style.Delete()
+        return None
+    return name
+
+
+def _stamp_size(stamp):
+    widths, heights = GEOMETRY.get((stamp or {}).get("form", 3), (WIDTHS, HEIGHTS))
+    return sum(widths), sum(heights)
+
+
 def set_stamp_cells(table, stamp):
     for cell in form_geometry(stamp)["cells"]:
         table.SetText(cell["r"], cell["c"], text_for_cad(cell["text"]))
+
+
+def _revision_header_row(form):
+    # Form 6 splits the second revision into 2 and 3 mm to fit the sheet index.
+    return 3 if form == 6 else FORM_REVISIONS.get(form, 4)
 
 
 def set_stamp_grid_weights(table, geometry, form):
@@ -488,7 +540,7 @@ def set_stamp_grid_weights(table, geometry, form):
     table.SetGridLineWeight(interior_horizontal, all_row_types, thin)
 
     # Appendix E emphasizes the changes header and the fields to its right.
-    change_header = FORM_REVISIONS.get(form, 4)
+    change_header = _revision_header_row(form)
     rows = len(geometry["heights"])
     top_edge, bottom_edge = 1, 4  # AcCellEdgeMask
     for cell in geometry["cells"]:
@@ -507,7 +559,7 @@ def make_table(doc, layout, stamp, right, bottom):
     geometry = form_geometry(stamp)
     widths, heights = geometry["widths"], geometry["heights"]
     style = title_style(doc)
-    table = layout.Block.AddTable(xyz(right - 185, bottom + sum(heights)),
+    table = layout.Block.AddTable(xyz(right - sum(widths), bottom + sum(heights)),
                                   len(heights), len(widths), 5.0, 10.0)
     try:
         table.RegenerateTableSuppressed = True
@@ -518,6 +570,9 @@ def make_table(doc, layout, stamp, right, bottom):
             table.UnmergeCells(0, 0, 0, len(widths) - 1)
         except Exception:
             pass
+        text_style = _drawing_text_style(doc, stamp)
+        if text_style:
+            table.SetTextStyle(7, text_style)
         table.SetTextHeight(7, 2.0)
         table.HorzCellMargin = .33
         table.VertCellMargin = .28
@@ -527,9 +582,12 @@ def make_table(doc, layout, stamp, right, bottom):
             if (cell["r"], cell["c"]) != (cell["r2"], cell["c2"]):
                 table.MergeCells(cell["r"], cell["r2"], cell["c"], cell["c2"])
             table.SetCellAlignment(cell["r"], cell["c"], 5)
-            if cell["c"] < 6 and cell["text"] in REVISION_LABELS:
-                # The narrow quantity column must fit on one line in the default drawing template.
-                label_height = 1.5 if cell["text"] == REVISION_LABELS[1] else 1.7
+            if cell["c"] < 6 and cell["r"] == _revision_header_row(stamp.get("form", 3)):
+                # Size revision headers by position even when the text is translated.
+                label_height = 1.5 if cell["c"] == 1 else 1.7
+                if stamp.get("drawing_locale", "ru") != "ru":
+                    fit = (widths[cell["c"]] - .7) / max(1, len(cell["text"]))
+                    label_height = min(label_height, max(1.3, fit))
                 table.SetCellTextHeight(cell["r"], cell["c"], label_height)
         for i, mm in enumerate(heights):
             table.SetRowHeight(i, mm)
@@ -538,7 +596,7 @@ def make_table(doc, layout, stamp, right, bottom):
         table.RegenerateTableSuppressed = False
         table.Update()
         table.InsertionPoint = xyz(right - table.Width, bottom + table.Height)
-        if table.Width > 185.05 or table.Height > sum(heights) + .05:
+        if table.Width > sum(widths) + .05 or table.Height > sum(heights) + .05:
             raise CadError("Текст не помещается в ячейках штампа. Сократи длинные значения или исправь переносы.")
         return table
     except BaseException:
@@ -593,8 +651,8 @@ def fill_existing_stamp(table, stamp):
 
 def fill_at_corner(table, stamp, right, bottom):
     low, high = table.GetBoundingBox()
-    height = sum(form_geometry(stamp)["heights"])
-    if abs(high[0]-low[0]-185) > .05 or abs(high[1]-low[1]-height) > .05:
+    width, height = _stamp_size(stamp)
+    if abs(high[0]-low[0]-width) > .05 or abs(high[1]-low[1]-height) > .05:
         raise CadError("Размеры штампа изменены. Чтобы сохранить его положение, выдели его и нажми «Заполнить выделенный».")
     old_corner = xyz(high[0], low[1])
     new_corner = xyz(right, bottom)
@@ -622,7 +680,7 @@ def stamp_matches(table, stamp, right, bottom):
     height = sum(geometry["heights"])
     low, high = table.GetBoundingBox()
     if any(abs(actual - expected) > .05 for actual, expected in
-           zip((*low[:2], *high[:2]), (right - 185, bottom, right, bottom + height))):
+           zip((*low[:2], *high[:2]), (right - sum(geometry["widths"]), bottom, right, bottom + height))):
         return False
     return all(table.GetText(cell["r"], cell["c"]) == text_for_cad(cell["text"])
                for cell in geometry["cells"])
@@ -644,8 +702,16 @@ def table_form(table):
     return 3
 
 
-def table_fields(form):
-    geometry = form_geometry({**new_stamp(), "form": form})
+def _table_locale(table, form):
+    # Column 2 in the revision header is always the fixed "Sheet" caption.
+    # Leave unrelated text (names, custom roles and project IDs) untouched.
+    header = _revision_header_row(form)
+    sheet = str(table.GetText(header, 2)).strip().casefold()
+    return next((code for code, labels in TERMS.items() if labels["Лист"].casefold() == sheet), None)
+
+
+def table_fields(form, locale="ru"):
+    geometry = form_geometry({**new_stamp(), "form": form, "drawing_locale": locale})
     return {cell["key"]: cell for cell in geometry["cells"] if cell["key"]}
 
 
@@ -693,10 +759,22 @@ def stamp_object(layout):
     return stamp, kind
 
 
+def _known_stamp_shape(table, form):
+    widths, heights = GEOMETRY.get(form, (WIDTHS, HEIGHTS))
+    if (table.Rows, table.Columns) != (len(heights), len(widths)):
+        return False
+    if form in (7, 8):
+        # A legacy table with extra columns must not be mistaken for a new
+        # international template solely because its dimensions now match.
+        locale = _table_locale(table, form)
+        key = "Наименование листа" if form == 7 else "Организация"
+        return bool(locale and table.GetText(0, 6) == TERMS[locale][key])
+    return True
+
+
 def _check_stamp_shape(table):
-    shape = form_geometry({**new_stamp(), "form": table_form(table)})
-    if (table.Rows, table.Columns) != (len(shape["heights"]), len(shape["widths"])):
-        raise CadError("Сетка штампа изменена. Проверь число строк и столбцов.")
+    if not _known_stamp_shape(table, table_form(table)):
+        raise CadError("Сетка штампа изменена. Проверь число строк, столбцов и заголовки.")
 
 
 def _check_layer(doc, entity):
@@ -705,8 +783,21 @@ def _check_layer(doc, entity):
         raise CadError(f"Слой «{layer}» заблокирован. Разблокируй его перед изменением.")
 
 
-def field_value(value, cell):
+def _field_prefix(cell, value):
+    # In form 4 the prefix and number share one cell. Respect the *existing*
+    # prefix when different languages occur in a single drawing or table.
     prefix = cell.get("prefix", "")
+    if prefix and isinstance(value, str):
+        key = "Лист" if cell["key"] == "number" else "Листов"
+        for labels in TERMS.values():
+            label = labels[key]
+            if value == label or value.startswith(label + " "):
+                return label + " "
+    return prefix
+
+
+def field_value(value, cell):
+    prefix = _field_prefix(cell, value)
     return "" if value.strip() == prefix.strip() else value.removeprefix(prefix).strip()
 
 
@@ -718,9 +809,11 @@ def read_stamp_contents(item, kind, *, include_revisions=True):
 
     if kind == "table":
         form = table_form(item)
+        locale = _table_locale(item, form)
+        settings = {"drawing_locale": locale} if locale else {}
         if form != 3:
-            geometry = form_geometry({**new_stamp(), "form": form})
-            read = {"form": form, "fields": {}, "people": [{} for _ in range(6)],
+            geometry = form_geometry({**new_stamp(), **settings, "form": form})
+            read = {**settings, "form": form, "fields": {}, "people": [{} for _ in range(6)],
                     "revisions": [[""] * 6 for _ in range(4)]}
             sections = ("people", "revisions") if include_revisions else ("people",)
             for cell in geometry["cells"]:
@@ -741,7 +834,7 @@ def read_stamp_contents(item, kind, *, include_revisions=True):
             for row in range(5, 11)
         ]
         revisions = [[plain(item.GetText(r, c)) for c in range(6)] for r in range(4)] if include_revisions else []
-        return {"form": form, "fields": fields, "people": people, "revisions": revisions}
+        return {**settings, "form": form, "fields": fields, "people": people, "revisions": revisions}
     values = {attr.TagString.upper(): plain(attr.TextString) if attr.MTextAttribute else attr.TextString
               for attr in item.GetAttributes()}
     return {
@@ -788,6 +881,19 @@ def preceding_stamp(doc, layout):
     return None
 
 
+_BUILTIN_ROLES = ("Разработал", "Разраб.", "Проверил", "Нач. отд.", "Н. контр.", "ГИП", "Исполнил",
+                  "Вед. инж.", "Выполнил", "Студент", "Руковод.", "Консульт.", "Зав. каф.", "Архитектор",
+                  "ГАП", "Составил", "Согласовал", "Утвердил", "Гл. констр.", "Рецензент", "Руководитель", "Куратор")
+
+
+def _role_for_sheet(value, origin, destination):
+    if not value or not destination or origin == destination:
+        return value
+    source = TERMS.get(origin or "ru", {})
+    target = TERMS[destination]
+    return next((target[key] for key in _BUILTIN_ROLES if source.get(key) == value), value)
+
+
 def stamp_for_next_sheet(draft, source, *, inherit_people=True):
     fields = draft["fields"].copy()
     people = [row.copy() for row in draft["people"]]
@@ -807,7 +913,11 @@ def stamp_for_next_sheet(draft, source, *, inherit_people=True):
                 fields[key] = previous[key]
         if inherit_people:
             for index in FORM_PEOPLE.get(form, range(6)):
-                people[index].update(source["people"][index])
+                inherited = source["people"][index]
+                people[index].update(inherited)
+                if "role" in inherited:
+                    people[index]["role"] = _role_for_sheet(inherited["role"], source.get("drawing_locale"),
+                                                           draft.get("drawing_locale", "ru"))
     elif not re.fullmatch(r"[0-9]{1,8}", number) or int(number) < 1:
         raise CadError("Для первого листа укажи числовой номер или оставь поле «Лист» пустым.")
     fields["number"] = number
@@ -824,8 +934,7 @@ def _bulk_info(doc, item, kind, count):
         form, reason = 3, "В блоке eplisp нет отдельных ячеек для всех подписей."
     else:
         form = table_form(item)
-        grid = form_geometry({**new_stamp(), "form": form})
-        if (item.Rows, item.Columns) != (len(grid["heights"]), len(grid["widths"])):
+        if not _known_stamp_shape(item, form):
             form, reason = None, "Структура таблицы не соответствует известной форме штампа."
         elif form == 6:
             reason = "В форме 6 нет строк для подписей."
@@ -853,6 +962,8 @@ def register_rows(doc, *, include_volume=False):
         layout_name = layout.Name
         name, number, total = layout_name, "", ""
         if kind == "table" and (not include_volume or info["form"] is not None):
+            if not include_volume:
+                _check_stamp_shape(item)
             layout_fields = table_fields(table_form(item))
             data = {key: field_value(item.GetText(c["r"], c["c"]), c)
                     for key, c in layout_fields.items() if key in ("title", "number", "total")}
@@ -895,11 +1006,15 @@ def _bulk_changes(table, form, stamp, fields):
             changes.append((row, col, old, new))
 
     visible = FORM_PEOPLE.get(stamp["form"], range(6))
-    start = FORM_REVISIONS.get(form, 4) + 1
+    start = _revision_header_row(form) + 1
+    destination = _table_locale(table, form)
     for row, index in enumerate(FORM_PEOPLE.get(form, range(6)), start):
         if index in visible:
             for col, key in ((0, "role"), (2, "name"), (4, "signature"), (5, "date")):
-                add(row, col, stamp["people"][index][key])
+                value = stamp["people"][index][key]
+                if key == "role":
+                    value = _role_for_sheet(value, stamp.get("drawing_locale"), destination)
+                add(row, col, value)
     cells = table_fields(form)
     for key in fields:
         add(cells[key]["r"], cells[key]["c"], stamp["fields"][key])
@@ -1080,12 +1195,15 @@ def stamp_number_changes(layouts, handles, first):
     for offset, handle in enumerate(handles):
         item, kind = stamps[handle]
         if kind == "table":
-            fields = table_fields(table_form(item))
+            form = table_form(item)
+            locale = _table_locale(item, form) if form == 4 else None
+            fields = table_fields(form, locale or "ru")
             for key, value in (("number", str(first + offset)), ("total", str(total))):
                 if key in fields:
                     cell = fields[key]
                     coords = (cell["r"], cell["c"])
-                    changes.append((item.SetText, coords, item.GetText(*coords), cell.get("prefix", "") + value))
+                    old = item.GetText(*coords)
+                    changes.append((item.SetText, coords, old, _field_prefix(cell, old) + value))
         elif kind == "block":
             attrs = {a.TagString.upper(): a for a in item.GetAttributes()}
             for key, value in (("NUMBER", str(first + offset)), ("TOTAL", str(total))):
@@ -1098,7 +1216,7 @@ def stamp_number_changes(layouts, handles, first):
     return changes
 
 
-def insert_register(expected, layout_target=None):
+def insert_register(expected, layout_target=None, *, stamp=None):
     with document() as doc:
         layout = doc.ActiveLayout
         if doc.ReadOnly or layout.ModelType or expected != str(doc.HWND):
@@ -1108,17 +1226,26 @@ def insert_register(expected, layout_target=None):
         rows = [row for row in register_rows(doc) if row["stamp"]]
         if not rows:
             raise CadError("На листах чертежа нет поддерживаемых штампов.")
+        stamp = stamp or new_stamp()
+        current, kind = stamp_object(layout)
+        if kind == "table":
+            stamp = {**stamp, "form": table_form(current)}
+        elif kind == "block":
+            stamp = {**stamp, "form": 3}
+        stamp_width, stamp_height = _stamp_size(stamp)
         framed = next((item for item in entities(layout.Block) if block_name(item).startswith(FRAME_PREFIX)), None)
         if framed is not None:
             low, high = frame_border_bounds(doc, framed)
             left, bottom, right, top = low[0], low[1], high[0], high[1]
         else:
             width, height = dimensions(layout)
-            left, bottom, right_margin, top_margin = frame_bounds(layout, width, height)
+            left, bottom, right_margin, top_margin = frame_bounds(
+                layout, width, height, stamp.get("bottom_margin", 5), True, stamp_height,
+                gost=stamp.get("standard") == "gost", stamp=stamp)
             right, top = width - right_margin, height - top_margin
         table_height = len(rows) * 7 + 16
-        available = min(185.0, right - left)
-        if available < 184.99 or table_height > top - bottom - 55:
+        available = min(stamp_width, right - left)
+        if available < stamp_width - .01 or table_height > top - bottom - stamp_height:
             raise CadError("Ведомость не помещается на этом листе. Выбери больший формат.")
         if table_at_stamp_area(layout.Block, left, top, available, table_height):
             raise CadError("Вверху слева уже есть таблица. Выбери свободный лист.")
@@ -1129,12 +1256,15 @@ def insert_register(expected, layout_target=None):
             table.RegenerateTableSuppressed = True
             table.TitleSuppressed = False
             table.HeaderSuppressed = False
+            text_style = _drawing_text_style(doc, stamp)
+            if text_style:
+                table.SetTextStyle(7, text_style)
             table.SetTextHeight(7, 2.5)
             for col, size in enumerate((16, available - 54, 38)):
                 table.SetColumnWidth(col, size)
-            table.SetText(0, 0, "Ведомость чертежей")
+            table.SetText(0, 0, term(stamp, "Ведомость чертежей"))
             for i, title in enumerate(("Лист", "Наименование", "Примечание")):
-                table.SetText(1, i, title)
+                table.SetText(1, i, term(stamp, title))
             for i, row in enumerate(rows, 2):
                 table.SetText(i, 0, row["number"])
                 table.SetText(i, 1, row["name"])
@@ -1142,7 +1272,8 @@ def insert_register(expected, layout_target=None):
             table.Update()
             # Wrapped text can expand rows beyond the initial estimate.
             low, high = table.GetBoundingBox()
-            if low[0] < left - .05 or high[0] > right + .05 or high[1] > top + .05 or low[1] < bottom + 55 - .05:
+            if (low[0] < left - .05 or high[0] > right + .05 or high[1] > top + .05
+                    or low[1] < bottom + stamp_height - .05):
                 raise CadError("После переноса строк ведомость не помещается над штампом. Сократи названия или выбери больший лист.")
             if table_at_stamp_area(layout.Block, low[0], high[1], high[0] - low[0], high[1] - low[1],
                                    exclude_id=table.ObjectID):
@@ -1202,20 +1333,29 @@ def paper_margins(layout):
             (right, top, left, bottom), (top, left, bottom, right))[layout.PlotRotation]
 
 
-def frame_bounds(layout, width, height, bottom_margin=5, include_stamp=True, stamp_height=55, *, gost=False):
-    desired = (5, bottom_margin, 5, 20) if gost and landscape_a4(width, height) else (20, bottom_margin, 5, 5)
+def frame_bounds(layout, width, height, bottom_margin=5, include_stamp=True, stamp_height=None, *,
+                 gost=False, stamp=None):
+    stamp_width, form_height = _stamp_size(stamp)
+    if stamp_height is None:
+        stamp_height = form_height
+    settings = stamp if stamp is not None else {
+        "standard": "gost" if gost else "iso", "bottom_margin": bottom_margin,
+    }
+    gost = gost or settings.get("standard") == "gost"
+    desired = frame_spec(settings, width, height)[:4]
+    rotated_origin = gost or settings.get("drawing_profile", "ru") != "ru"
     try:
-        if gost:
+        if rotated_origin:
             margins = paper_margins(layout)
         else:
-            # Keep the existing printable-area placement for ISO and manual formats.
+            # Keep the legacy printable-area placement for older saved drafts.
             low, high = layout.GetPaperMargins()
             if layout.PlotRotation in (1, 3):
                 low, high = low[::-1], high[::-1]
             factor = 25.4 if layout.PaperUnits == 0 else 1.0
             margins = tuple(value * factor for value in (*low, *high))
     except Exception as error:
-        if gost:
+        if rotated_origin:
             raise CadError("Не удалось определить поля печати листа. Проверь устройство печати в параметрах листа.") from error
         margins = (0, 0, 0, 0)
     if gost and any(required + .01 < paper_margin for required, paper_margin in zip(desired, margins)):
@@ -1228,8 +1368,8 @@ def frame_bounds(layout, width, height, bottom_margin=5, include_stamp=True, sta
     available_width, available_height = width - right - left, height - top - bottom
     if available_width <= 0 or available_height <= 0:
         raise CadError("Рамка с такими полями не помещается на бумаге.")
-    if include_stamp and (available_width < 184.99 or available_height < stamp_height + 2.0):
-        raise CadError("Штамп 185 мм не помещается в рамку. Выбери больший размер или отключи штамп.")
+    if include_stamp and (available_width < stamp_width - .01 or available_height < stamp_height + 2.0):
+        raise CadError(f"Штамп {stamp_width:g} мм не помещается в рамку. Выбери больший размер или отключи штамп.")
     return left, bottom, right, top
 
 
@@ -1240,7 +1380,7 @@ def frame_caption(width, height, settings=None):
             return f"{name}×{multiple}" if multiple > 1 else name
     else:
         size = tuple(sorted((width, height)))
-        for name, dimensions_ in ISO_PAPER.items():
+        for name, dimensions_ in PAPER_FORMATS.items():
             if size == dimensions_:
                 return name
         for name, multiples in GOST_EXTENDED.items():
@@ -1250,13 +1390,19 @@ def frame_caption(width, height, settings=None):
     return f"{width:g} × {height:g}"
 
 
-def frame_block_name(width, height, bounds, caption=None, *, gost=False):
+def _frame_suffix(stamp):
+    profile = (stamp or {}).get("drawing_profile", "ru")
+    locale = (stamp or {}).get("drawing_locale", "ru")
+    return "" if profile == locale == "ru" else f"_P{profile.upper()}_L{locale.upper()}"
+
+
+def frame_block_name(width, height, bounds, caption=None, *, gost=False, stamp=None):
     name = FRAME_PREFIX + "_".join(str(round(x * 100)) for x in (width, height, *bounds))
     if gost:
         name += SPDS_FRAME_MARKER
     if caption:
         name += FRAME_LABEL_MARKER + re.sub(r"[^A-Z0-9]+", "_", caption)
-    return name
+    return name + _frame_suffix(stamp)
 
 
 def frame_is_aligned(frame):
@@ -1279,9 +1425,9 @@ def copy_frame_attributes(original, replacement):
             attr.TextString = values[tag]
 
 
-def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, numbered=False):
+def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, numbered=False, stamp=None):
     left, bottom, right, top = bounds
-    frame_name = frame_block_name(width, height, bounds, caption, gost=gost)
+    frame_name = frame_block_name(width, height, bounds, caption, gost=gost, stamp=stamp)
     if numbered:
         frame_name += "_VOLUME"
     definition = get_item(doc.Blocks, frame_name)
@@ -1299,18 +1445,21 @@ def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, n
                     raise CadError("Номер в томе не помещается на этом формате.")
                 lines.extend([((x - 14, y), (x - 14, y - 6)), ((x - 14, y - 6), (x, y - 6))])
                 pt = xyz(x - 7, y - 3)
-                field = definition.AddAttribute(2.5, 0, "Номер листа в томе", pt, "VOLUME_NUMBER", "")
+                field = definition.AddAttribute(2.5, 0, term(stamp, "Номер в томе"), pt, "VOLUME_NUMBER", "")
                 field.Alignment = 10  # acAlignmentMiddleCenter
                 field.TextAlignmentPoint = pt
+            weight = frame_spec(stamp, width, height)[4] if stamp is not None else (50 if gost else 35)
             for start, end in lines:
                 line = definition.AddLine(xyz(*start), xyz(*end))
-                line.Lineweight = 50 if gost else 35
-                if gost:
+                line.Lineweight = weight
+                if gost or weight in (70, 100):
                     line.Linetype = "Continuous"
             if caption:
                 available_width, available_height = width - right - left, height - top - bottom
                 if gost:
-                    caption = "Формат " + caption.replace("A", "А")
+                    if (stamp or {}).get("drawing_locale", "ru") == "ru" and re.match(r"A\d", caption):
+                        caption = "А" + caption[1:]
+                    caption = term(stamp, "Формат") + " " + caption
                     text_height = GOST_LABEL_HEIGHT
                     base = bottom - text_height - GOST_LABEL_CLEARANCE
                     if base < 0:
@@ -1326,6 +1475,10 @@ def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, n
                     point = xyz(width - right - x_inset, height - top - y_inset - (6 if numbered else 0))
                     alignment = ALIGN_TOP_RIGHT
                 label = definition.AddText(caption, point, text_height)
+                if gost:
+                    text_style = _drawing_text_style(doc, stamp)
+                    if text_style:
+                        label.StyleName = text_style
                 label.Alignment = alignment
                 label.TextAlignmentPoint = point
                 if gost:
@@ -1353,15 +1506,16 @@ def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, n
 
 
 def prepare_frame(doc, layout, width, height, bounds, framed, previous_name,
-                  *, caption_settings, gost, separate):
+                  *, caption_settings, gost, separate, stamp=None):
     caption = None
-    expected_frame = frame_block_name(width, height, bounds, gost=gost)
-    if separate or gost or FRAME_LABEL_MARKER in previous_name:
-        if not separate and previous_name.startswith(expected_frame + FRAME_LABEL_MARKER):
+    expected_frame = frame_block_name(width, height, bounds, gost=gost, stamp=stamp)
+    if separate or gost or FRAME_LABEL_MARKER in previous_name or _frame_suffix(stamp):
+        if (not separate and previous_name.startswith(expected_frame + FRAME_LABEL_MARKER)
+                and not re.search(r"_P[A-Z]+_L[A-Z]{2}(?:_VOLUME)?$", previous_name)):
             expected_frame = previous_name
         else:
             caption = frame_caption(width, height, caption_settings)
-            expected_frame = frame_block_name(width, height, bounds, caption, gost=gost)
+            expected_frame = frame_block_name(width, height, bounds, caption, gost=gost, stamp=stamp)
     same_definition = previous_name in (expected_frame, expected_frame + "_VOLUME")
     replace_frame = framed is not None and (not same_definition or not frame_is_aligned(framed))
     if replace_frame:
@@ -1371,7 +1525,7 @@ def prepare_frame(doc, layout, width, height, bounds, framed, previous_name,
         frame = layout.Block.InsertBlock(xyz(0, 0), framed.Name, 1, 1, 1, 0)
     elif framed is None or replace_frame:
         frame, definition = add_frame(doc, layout, width, height, bounds, caption, gost=gost,
-                                      numbered=previous_name.endswith("_VOLUME"))
+                                      numbered=previous_name.endswith("_VOLUME"), stamp=stamp)
     if replace_frame:
         try:
             copy_frame_attributes(framed, frame)
@@ -1431,7 +1585,7 @@ def frame_border_bounds(doc, framed):
 
 
 def stamp_anchor(doc, layout, stamp, info, framed):
-    stamp_height = sum(form_geometry(stamp)["heights"])
+    stamp_width, stamp_height = _stamp_size(stamp)
     width, height = info["width"], info["height"]
     gost = stamp.get("standard", "gost") == "gost"
     margin = stamp.get("bottom_margin", 5)
@@ -1443,18 +1597,18 @@ def stamp_anchor(doc, layout, stamp, info, framed):
         if (low[0] + origin_x < -.05 or low[1] + origin_y < -.05
                 or high[0] + origin_x > width + .05 or high[1] + origin_y > height + .05):
             raise CadError("Рамка выходит за лист. В «Форматках» выбери «Рамка по размеру листа».")
-        if high[0] - low[0] < 184.99 or high[1] - low[1] < stamp_height + 2.0:
+        if high[0] - low[0] < stamp_width - .01 or high[1] - low[1] < stamp_height + 2.0:
             raise CadError("Штамп не помещается внутри текущей рамки.")
         return high[0], low[1]
     try:
-        _, bottom, right, _ = frame_bounds(layout, width, height, margin, True, stamp_height, gost=gost)
+        _, bottom, right, _ = frame_bounds(layout, width, height, margin, True, stamp_height, gost=gost, stamp=stamp)
     except FramePrintAreaError:
         # A standalone stamp can be inset into the printer's available area
         # without touching the user's device, sheet size or plot settings.
         left_mm, bottom_mm, right_mm, top_mm = paper_margins(layout)
         bottom = max(margin - bottom_mm, 0)
         right = left_mm + max(right_mm, 5)
-        if width - right < 184.99 or height - bottom_mm - top_mm - bottom < stamp_height - .01:
+        if width - right < stamp_width - .01 or height - bottom_mm - top_mm - bottom < stamp_height - .01:
             raise CadError("Для штампа не хватает печатной области. Настрой лист через «Форматки».")
     return width - right, bottom
 
@@ -1468,6 +1622,7 @@ def selected_stamp(doc, stamp, layout):
         raise CadError("Выделенный объект должен быть таблицей на текущем листе.")
     if table.StyleName != TABLE_STYLE and not looks_like_stamp(table):
         raise CadError("Выбранная таблица не совпадает с формой из 11 строк и 10 столбцов.")
+    _check_stamp_shape(table)
     _check_layer(doc, table)
     # Keep the revision grid and role cells as defined by this form.
     fill_existing_stamp(table, stamp)
@@ -1581,13 +1736,14 @@ def apply(stamp, mode, target, document_id=None, *, content=None, page_setup=Non
                         width, height = requested
                     bottom_margin = stamp.get("bottom_margin", 5)
                     caption_settings = None if mode == "current" else stamp
-                    stamp_height = sum(form_geometry(stamp)["heights"]) if include_stamp else 0
+                    stamp_width, stamp_height = _stamp_size(stamp)
                     if content in FRAME_CONTENTS:
                         def prepare_requested_frame():
                             bounds = frame_bounds(layout, width, height, bottom_margin, include_stamp,
-                                                  stamp_height, gost=gost)
+                                                  stamp_height, gost=gost, stamp=stamp)
                             return (bounds, *prepare_frame(doc, layout, width, height, bounds, framed, previous_name,
-                                                           caption_settings=caption_settings, gost=gost, separate=True))
+                                                           caption_settings=caption_settings, gost=gost,
+                                                           separate=True, stamp=stamp))
 
                         try:
                             bounds, frame, definition, caption, replace_frame = prepare_requested_frame()
@@ -1601,12 +1757,12 @@ def apply(stamp, mode, target, document_id=None, *, content=None, page_setup=Non
                     else:
                         if content != "stamp":
                             _, bottom, right, _ = bounds = frame_bounds(
-                                layout, width, height, bottom_margin, include_stamp, stamp_height, gost=gost)
+                                layout, width, height, bottom_margin, include_stamp, stamp_height, gost=gost, stamp=stamp)
                             anchor_right = width - right
                         else:
                             anchor_right, bottom = stamp_anchor(doc, layout, stamp, info, framed)
                     if include_stamp:
-                        if any(table_at_stamp(e, anchor_right - 185, bottom, anchor_right, stamp_height)
+                        if any(table_at_stamp(e, anchor_right - stamp_width, bottom, anchor_right, stamp_height)
                                for e in other_tables):
                             raise CadError("В углу листа уже есть таблица. Выдели её в AutoCAD и выбери «Заполнить выделенный штамп».")
                         if content == "stamp" and current is not None and table_form(current) == stamp.get("form", 3):
@@ -1619,7 +1775,7 @@ def apply(stamp, mode, target, document_id=None, *, content=None, page_setup=Non
                         if content not in FRAME_CONTENTS:
                             frame, definition, caption, replace_frame = prepare_frame(
                                 doc, layout, width, height, bounds, framed, previous_name,
-                                caption_settings=caption_settings, gost=gost, separate=False)
+                                caption_settings=caption_settings, gost=gost, separate=False, stamp=stamp)
                         if replace_frame:
                             if table is not None and current is not None:
                                 restore_reference = _frame_restore(layout, framed)

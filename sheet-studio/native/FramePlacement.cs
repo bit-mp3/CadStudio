@@ -11,6 +11,61 @@ using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace CadStudio;
 
+// Only these built-in words may reach the DWG as a localized format label.
+// The sheet language and the selected drawing convention are independent.
+internal sealed record FrameProfile(string Suffix, string Sheet, string Label,
+    double Left, double Right, double Top, int Weight)
+{
+    private static readonly Regex CaptionPattern = new(
+        @"\A(?:[AB][0-9]{1,2}(?:×[2-9])?|ANSI [A-E]|[0-9]+(?:\.[0-9]+)? × [0-9]+(?:\.[0-9]+)?)\z",
+        RegexOptions.CultureInvariant);
+
+    internal static FrameProfile Resolve(string profile, string language, bool gost, string caption,
+        double width, double height)
+    {
+        if (profile is not ("ru" or "iso" or "br" or "cn" or "us")
+            || caption.Length > 40 || !CaptionPattern.IsMatch(caption))
+            throw new InvalidOperationException("Проверь формат и поля рамки.");
+        var (format, sheet) = language switch
+        {
+            "ru" => ("Формат", "Лист"),
+            "en" => ("Format", "Sheet"),
+            "de" => ("Format", "Blatt"),
+            "es" => ("Formato", "Hoja"),
+            "fr" => ("Format", "Feuille"),
+            "pt" => ("Formato", "Folha"),
+            "zh" => ("幅面", "页码"),
+            "hi" => ("आकार", "शीट"),
+            "ar" => ("المقاس", "الورقة"),
+            "bn" => ("মাপ", "শিট"),
+            "ur" => ("سائز", "شیٹ"),
+            _ => throw new InvalidOperationException("Проверь язык чертежа.")
+        };
+        string suffix = profile == "ru" && language == "ru"
+            ? "" : "_P" + profile.ToUpperInvariant() + "_L" + language.ToUpperInvariant();
+        if (gost)
+        {
+            bool tabular = Math.Abs(width - 297) <= .05 && Math.Abs(height - 210) <= .05;
+            string label = format + " " + (language == "ru" && caption.StartsWith("A", StringComparison.Ordinal)
+                && !caption.StartsWith("ANSI ", StringComparison.Ordinal) ? "А" + caption.Substring(1) : caption);
+            return new FrameProfile(suffix, sheet, label, tabular ? 5 : 20, 5, tabular ? 20 : 5, 50);
+        }
+        double shorter = Math.Min(width, height);
+        var (left, edge, weight) = profile switch
+        {
+            "iso" => (20d, 10d, 70),
+            "br" => (20d, 10d, shorter >= 594 - .05 ? 100 : 70),
+            "cn" => (25d, shorter >= 420 - .05 ? 10d : 5d, 70),
+            "us" => (12.7d, 12.7d, 70),
+            _ => (20d, 5d, 35)
+        };
+        return new FrameProfile(suffix, sheet, caption, left, edge, edge, weight);
+    }
+
+    internal string DefinitionKey(string caption, bool numbered) =>
+        Regex.Replace(caption, "[^A-Z0-9]+", "_") + Suffix + (numbered ? "_VOLUME" : "");
+}
+
 internal static class FramePlacement
 {
     internal sealed class CadBusyException()
@@ -20,7 +75,6 @@ internal static class FramePlacement
     private const string VolumeTag = "VOLUME_NUMBER";
     private const string ViewportLayer = "EPSHEET_VIEWPORTS";
     private static readonly Regex CombinedFrame = new(@"\AEPSHEET_3_A[0-4]\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex CaptionPattern = new(@"\A(?:[AB][0-9]{1,2}(?:×[2-9])?|[0-9.]+ × [0-9.]+)\z");
 
     private sealed class FramePrintSpaceException(string message, double minimumBottom = 0) : InvalidOperationException(message)
     {
@@ -45,16 +99,19 @@ internal static class FramePlacement
         string document = message.GetProperty("document").GetString() ?? "";
         string target = message.GetProperty("target").GetString() ?? "";
         string caption = message.GetProperty("caption").GetString() ?? "";
+        string profile = message.TryGetProperty("drawingProfile", out var region) ? region.GetString() ?? "" : "ru";
+        string language = message.TryGetProperty("drawingLanguage", out var locale) ? locale.GetString() ?? "" : "ru";
         bool gost = message.GetProperty("gost").GetBoolean();
         bool autoOrient = message.TryGetProperty("autoOrient", out var orientationOption) && orientationOption.GetBoolean();
         bool setupPdf = message.TryGetProperty("pageSetup", out var pageSetup);
         int bottomMargin = message.GetProperty("bottomMargin").GetInt32();
         double width = message.GetProperty("width").GetDouble();
         double height = message.GetProperty("height").GetDouble();
-        string numbering = message.TryGetProperty("numbering", out var numberingOption) ? numberingOption.GetString() ?? "" : "none";
+        bool keepVolume = !message.TryGetProperty("numbering", out var numberingOption);
+        string numbering = keepVolume ? "none" : numberingOption.GetString() ?? "";
         int manualNumber = numbering == "manual" && message.TryGetProperty("volumeNumber", out var numberValue)
             && numberValue.TryGetInt32(out int number) ? number : 0;
-        if (mode is not ("new" or "current" or "configured") || caption.Length > 40 || !CaptionPattern.IsMatch(caption)
+        if (mode is not ("new" or "current" or "configured")
             || !ValidSize(width) || !ValidSize(height) || bottomMargin is not (5 or 10 or 15 or 20)
             || (gost && bottomMargin > 10))
             throw new InvalidOperationException("Проверь формат и поля рамки.");
@@ -98,9 +155,10 @@ internal static class FramePlacement
                         (width, height) = (height, width);
                 }
 
+                var style = FrameProfile.Resolve(profile, language, gost, caption, width, height);
                 if (create)
                 {
-                    string baseName = "Лист " + caption;
+                    string baseName = style.Sheet + " " + caption;
                     string name = baseName;
                     for (int index = 2; LayoutExists(layouts, db, name); index++)
                         name = $"{baseName} ({index})";
@@ -135,7 +193,7 @@ internal static class FramePlacement
                     try
                     {
                         using var trial = db.TransactionManager.StartTransaction();
-                        AddFrame(db, trial, layout, width, height, bottomMargin, caption, gost, volume);
+                        volume = AddFrame(db, trial, layout, width, height, bottomMargin, caption, gost, volume, keepVolume, style);
                         trial.Commit();
                     }
                     catch (FramePrintSpaceException error) when (error.MinimumBottom <= bottomMargin)
@@ -153,7 +211,7 @@ internal static class FramePlacement
                     FramePageSetup.Configure(layout, repairSize.Width, repairSize.Height);
                 }
                 if (create || repaired || !gost)
-                    AddFrame(db, transaction, layout, width, height, bottomMargin, caption, gost, volume);
+                    volume = AddFrame(db, transaction, layout, width, height, bottomMargin, caption, gost, volume, keepVolume, style);
                 (paperWidth, paperHeight) = FramePageSetup.PaperSize(layout);
                 transaction.Commit();
             }
@@ -248,30 +306,20 @@ internal static class FramePlacement
 
     private static bool ValidSize(double size) => size >= 25.99 && size <= 5000;
 
-    private static void AddFrame(Database db, Transaction transaction, Layout layout,
-        double width, double height, int bottomMargin, string caption, bool gost, string volume)
+    private static string AddFrame(Database db, Transaction transaction, Layout layout,
+        double width, double height, int bottomMargin, string caption, bool gost, string volume,
+        bool keepVolume, FrameProfile style)
     {
-        var paper = FramePageSetup.Margins(layout, gost);
-        bool tabularA4 = gost && Math.Abs(width - 297) <= .05 && Math.Abs(height - 210) <= .05;
-        int leftMargin = tabularA4 ? 5 : 20;
-        int topMargin = tabularA4 ? 20 : 5;
-        if (gost && (paper.Left > leftMargin + .01 || paper.Bottom > bottomMargin + .01
-            || paper.Right > 5.01 || paper.Top > topMargin + .01))
+        var paper = FramePageSetup.Margins(layout, gost || style.Weight is 70 or 100);
+        if (gost && (paper.Left > style.Left + .01 || paper.Bottom > bottomMargin + .01
+            || paper.Right > style.Right + .01 || paper.Top > style.Top + .01))
             throw new FramePrintSpaceException("Поля устройства печати больше полей рамки по ГОСТ. Выбери бумагу без полей или другое устройство печати.");
-        double left = Math.Max(0, leftMargin - paper.Left);
+        double left = Math.Max(0, style.Left - paper.Left);
         double bottom = Math.Max(0, bottomMargin - paper.Bottom);
-        double right = paper.Left + Math.Max(5, paper.Right);
-        double top = paper.Bottom + Math.Max(topMargin, paper.Top);
+        double right = paper.Left + Math.Max(style.Right, paper.Right);
+        double top = paper.Bottom + Math.Max(style.Top, paper.Top);
         if (left + right >= width || bottom + top >= height)
             throw new InvalidOperationException("Рамка с такими полями не помещается на бумаге.");
-        bool numbered = volume.Length != 0;
-        if (numbered && (width - right - left < 14 || height - top - bottom < (gost ? 6 : 12)))
-            throw new InvalidOperationException("Поле номера не помещается в рамке. Выбери больший формат или отключи номер.");
-
-        string dimensions = string.Join("_", Array.ConvertAll(new[] { width, height, left, bottom, right, top },
-            value => Math.Round(value * 100).ToString(CultureInfo.InvariantCulture)));
-        string name = FramePrefix + dimensions + (gost ? "_SPDS1" : "") + "_FORMAT_"
-            + Regex.Replace(caption, "[^A-Z0-9]+", "_") + (numbered ? "_VOLUME" : "");
         var space = (BlockTableRecord)transaction.GetObject(layout.BlockTableRecordId, OpenMode.ForRead);
         BlockReference? previous = null;
         foreach (ObjectId id in space)
@@ -284,6 +332,25 @@ internal static class FramePlacement
             if (previous is null && reference.Name.StartsWith(FramePrefix, StringComparison.OrdinalIgnoreCase))
                 previous = reference;
         }
+        bool preserved = keepVolume && previous is not null && previous.Name.EndsWith("_VOLUME", StringComparison.OrdinalIgnoreCase);
+        if (preserved)
+        {
+            foreach (ObjectId id in previous!.AttributeCollection)
+            {
+                var attr = (AttributeReference)transaction.GetObject(id, OpenMode.ForRead);
+                if (!attr.Tag.Equals(VolumeTag, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                volume = attr.TextString;
+                break;
+            }
+        }
+        bool numbered = preserved || volume.Length != 0;
+        if (numbered && (width - right - left < 14 || height - top - bottom < (gost ? 6 : 12)))
+            throw new InvalidOperationException("Поле номера не помещается в рамке. Выбери больший формат или отключи номер.");
+        string dimensions = string.Join("_", Array.ConvertAll(new[] { width, height, left, bottom, right, top },
+            value => Math.Round(value * 100).ToString(CultureInfo.InvariantCulture)));
+        string name = FramePrefix + dimensions + (gost ? "_SPDS1" : "") + "_FORMAT_"
+            + style.DefinitionKey(caption, numbered);
         if (previous is not null && previous.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
         {
             var transform = previous.BlockTransform;
@@ -294,12 +361,12 @@ internal static class FramePlacement
             }
             if (numbered)
                 WriteVolume(db, transaction, previous, volume);
-            return;
+            return volume;
         }
 
         var blocks = (BlockTable)transaction.GetObject(db.BlockTableId, OpenMode.ForRead);
         ObjectId definition = blocks.Has(name) ? blocks[name]
-            : CreateDefinition(db, transaction, blocks, name, left, bottom, width - right, height - top, caption, gost, numbered);
+            : CreateDefinition(db, transaction, blocks, name, left, bottom, width - right, height - top, style, gost, numbered);
         space.UpgradeOpen();
         var frame = new BlockReference(Point3d.Origin, definition);
         frame.SetDatabaseDefaults(db);
@@ -312,10 +379,11 @@ internal static class FramePlacement
             previous.UpgradeOpen();
             previous.Erase();
         }
+        return volume;
     }
 
     private static ObjectId CreateDefinition(Database db, Transaction transaction, BlockTable blocks, string name,
-        double left, double bottom, double right, double top, string caption, bool gost, bool numbered)
+        double left, double bottom, double right, double top, FrameProfile style, bool gost, bool numbered)
     {
         blocks.UpgradeOpen();
         var definition = new BlockTableRecord { Name = name };
@@ -323,31 +391,31 @@ internal static class FramePlacement
         transaction.AddNewlyCreatedDBObject(definition, true);
         Point3d[] corners = [new(left, bottom, 0), new(right, bottom, 0), new(right, top, 0), new(left, top, 0)];
         for (int i = 0; i < corners.Length; i++)
-            AppendLine(db, transaction, definition, corners[i], corners[(i + 1) % corners.Length], gost);
+            AppendLine(db, transaction, definition, corners[i], corners[(i + 1) % corners.Length], style.Weight);
         if (numbered)
-            AddVolumeDefinition(db, transaction, definition, right, top, gost);
-        AddCaption(db, transaction, definition, left, bottom, right, top, caption, gost, numbered);
+            AddVolumeDefinition(db, transaction, definition, right, top, style.Weight);
+        AddCaption(db, transaction, definition, left, bottom, right, top, style.Label, gost, numbered);
         return id;
     }
 
     private static void AppendLine(Database db, Transaction transaction, BlockTableRecord definition,
-        Point3d first, Point3d last, bool gost)
+        Point3d first, Point3d last, int weight)
     {
         var line = new Line(first, last);
         line.SetDatabaseDefaults(db);
-        line.LineWeight = gost ? LineWeight.LineWeight050 : LineWeight.LineWeight035;
-        if (gost)
+        line.LineWeight = (LineWeight)weight;
+        if (weight != 35)
             line.Linetype = "Continuous";
         definition.AppendEntity(line);
         transaction.AddNewlyCreatedDBObject(line, true);
     }
 
     private static void AddVolumeDefinition(Database db, Transaction transaction, BlockTableRecord definition,
-        double right, double top, bool gost)
+        double right, double top, int weight)
     {
         var corner = new Point3d(right - 14, top - 6, 0);
-        AppendLine(db, transaction, definition, new Point3d(corner.X, top, 0), corner, gost);
-        AppendLine(db, transaction, definition, corner, new Point3d(right, corner.Y, 0), gost);
+        AppendLine(db, transaction, definition, new Point3d(corner.X, top, 0), corner, weight);
+        AppendLine(db, transaction, definition, corner, new Point3d(right, corner.Y, 0), weight);
         var point = new Point3d(right - 7, top - 3, 0);
         var field = new AttributeDefinition();
         field.SetDatabaseDefaults(db);
@@ -415,7 +483,7 @@ internal static class FramePlacement
         var point = new Point3d(right - xInset, y, 0);
         var label = new DBText();
         label.SetDatabaseDefaults(db);
-        label.TextString = gost ? "Формат " + caption.Replace('A', 'А') : caption;
+        label.TextString = caption;
         label.Height = textHeight;
         label.Position = point;
         label.HorizontalMode = TextHorizontalMode.TextRight;

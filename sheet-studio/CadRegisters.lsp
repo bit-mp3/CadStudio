@@ -181,7 +181,7 @@
       (if (not mode) (setq mode (if (> n 0) "Insert" "Select")))))
   mode)
 
-(defun cadreg:run (kind / refs title headers widths mode ss i batch rows item result pt scale)
+(defun cadreg:run (kind / refs title headers widths mode ss i batch rows item result pt scale labels)
   (setq refs (= kind "Refs")
         title (if refs "Ведомость ссылочных документов" "Ведомость спецификаций")
         headers (list (if refs "Обозначение" "Лист") "Наименование" "Примечание")
@@ -216,7 +216,9 @@
         (setq rows (append rows batch)))))
   (if (and (= mode "Insert") rows (setq scale (cadoff:scale))
            (setq pt (getpoint "\nУкажите верхний левый угол ведомости: ")))
-    (cadoff:run 'cadoff:table (list (trans pt 1 0) scale title headers widths (length rows) rows)))
+    (progn
+      (setq labels (cadlang:headers (cons title headers)))
+      (cadoff:run 'cadoff:table (list (trans pt 1 0) scale (car labels) (cdr labels) widths (length rows) rows))))
   (princ))
 
 (princ)

@@ -36,8 +36,9 @@ def _load():
 @lru_cache(maxsize=len(COLUMNS))
 def messages(code):
     index = COLUMNS.index(code)
-    return {key: (row[index] if index < len(row) and row[index] else row[0])
-            for key, row in _load().items()}
+    from drawing import TERMS
+    return {**TERMS[code], **{key: (row[index] if index < len(row) and row[index] else row[0])
+            for key, row in _load().items()}}
 
 
 def preference(store, change=None, known=None):

@@ -24,6 +24,14 @@ Mit der Globus-Schaltfläche wechseln Sie die Sprache während der Arbeit. Die E
 
 Das Installationsprogramm gibt es auf Russisch, Englisch, Deutsch, Spanisch, Französisch, brasilianischem Portugiesisch und Arabisch. Die AutoCAD-Multifunktionsleiste (CUIX) und AutoLISP-Eingabeaufforderungen bleiben russisch. Einzelne Meldungen können auf Englisch oder Russisch erscheinen.
 
+## Zeichnungsnorm und Sprache
+
+In **Zeichnungsrahmen** oder **Schriftfelder** lassen sich **Zeichnungsnorm** und **Zeichnungssprache** getrennt wählen. So können Sie etwa US-Formate (ANSI A-E) mit französischer Beschriftung kombinieren. Die Vorschau und die DWG zeigen vorgegebene Bezeichnungen wie „Entworfen“ und „Geprüft“ in der gewählten Sprache. Namen und eigene Projekttexte bleiben unverändert.
+
+Bei einem neuen, leeren Entwurf bestimmt die Sprache der Oberfläche die Standardvorlage. Russisch wählt SPDS, Chinesisch eine Vorlage auf Grundlage von GB/T und alle anderen Sprachen die internationale ISO-Vorlage. Für Brasilien und die USA gibt es eigene Papiereinstellungen. Mehrere Länder verwenden dieselbe ISO-Vorlage. Prüfen Sie die Vorlage anhand der Projektvorgaben. [Normen und Quellen (Russisch)](../drawing-standards.md)
+
+Ab AutoCAD 2021 benötigen übersetzte Überschriften in den integrierten AutoLISP-Tabellen den Unicode-Modus (`LISPSYS` auf `1` oder `2`).
+
 ## Kompatibilität
 
 Ein Installationsprogramm für die Vollversion von AutoCAD unter Windows 10 oder 11 x64. Prüfen Sie vorab, ob Ihre AutoCAD-Version unter Ihrem Windows läuft.
@@ -129,7 +137,7 @@ Die Multifunktionsleiste enthält 73 Einträge einschließlich der Palettenschal
 
 ### Update-Center
 
-Installieren Sie einmal das vollständige **CadStudio 1.7.0**. Bis einschließlich Version 1.6 gibt es keine automatische Update-Suche. Das Symbol im Windows-Infobereich erscheint beim Start des Editors in AutoCAD und bleibt nach dem Schließen von AutoCAD sichtbar. Sie erreichen das Fenster auch über **Start > CadStudio > CadStudio Update-Center**.
+Für **CadStudio 1.8.0** ist das vollständige Installationspaket erforderlich. Öffnen Sie in Version 1.7.0 das Update-Center über das Symbol im Windows-Infobereich. Laden Sie bei früheren Versionen das vollständige Paket über den Link oben herunter. Das Symbol im Windows-Infobereich erscheint beim Start des Editors in AutoCAD und bleibt nach dem Schließen von AutoCAD sichtbar. Sie erreichen das Fenster auch über **Start > CadStudio > CadStudio Update-Center**.
 
 1. CadStudio sucht einmal täglich auf GitHub nach Updates. Zeichnungsdaten werden dabei nicht übertragen. Sie können **Täglich prüfen** deaktivieren und jederzeit auf **Updates suchen** klicken.
 2. Wählen Sie **Blätter und Schriftfelder**, **Lüftung**, **Raumflächen** oder **Sprachen**. Mit **Herunterladen** speichern Sie das gewählte Installationsprogramm für die Offline-Installation. Änderungen an gemeinsamen Komponenten erfordern das Gesamtpaket.

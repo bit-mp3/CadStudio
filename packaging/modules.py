@@ -12,7 +12,7 @@ import tempfile
 # These lists are the entire writable surface of the module installers.
 # Shared interfaces (server, COM, launcher, native DLLs) require a core release.
 FILES = {
-    "sheets": """stamp.py stamp_forms.py hybrid.js hybrid.css hybrid-sheets.js
+    "sheets": """drawing.py drawing.js drawing-terms.json stamp.py stamp_forms.py hybrid.js hybrid.css hybrid-sheets.js
                  hybrid-sheets.css hybrid-templates.js hybrid-templates.css""",
     "ventilation": """air_exchange.py air-exchange.css air-exchange.js
                       axon_selection.py duct_path.py tgv_axis.lin tgv_axon.py

@@ -9,7 +9,30 @@ namespace CadStudio;
 internal static class FramePageSetup
 {
     private static readonly Regex MediaSize = new(
-        @"\(([\d.]+)_x_([\d.]+)_MM\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        @"\(([\d.]+)_x_([\d.]+)_(MM|IN|INCH|INCHES)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    // Canonical DWG To PDF sizes can use millimetres or inches, irrespective of the drawing units.
+    internal static bool? MatchMedia(string media, double width, double height)
+    {
+        if (media.IndexOf("full_bleed", StringComparison.OrdinalIgnoreCase) < 0)
+            return null;
+        var match = MediaSize.Match(media);
+        if (!match.Success
+            || !double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double first)
+            || !double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double second))
+            return null;
+        if (!match.Groups[3].Value.Equals("MM", StringComparison.OrdinalIgnoreCase))
+        {
+            first *= 25.4;
+            second *= 25.4;
+        }
+        bool Fits(double a, double b) => Math.Abs(a - width) <= .0100001 && Math.Abs(b - height) <= .0100001;
+        if (Fits(first, second))
+            return false;
+        if (Fits(second, first))
+            return true;
+        return null;
+    }
 
     internal static (double Width, double Height) PaperSize(Layout layout)
     {
@@ -68,16 +91,16 @@ internal static class FramePageSetup
         || name.Equals("нет", StringComparison.OrdinalIgnoreCase)
         || name.Equals("none_device", StringComparison.OrdinalIgnoreCase);
 
-    internal static (double Left, double Bottom, double Right, double Top) Margins(Layout layout, bool gost)
+    internal static (double Left, double Bottom, double Right, double Top) Margins(Layout layout, bool rotateMargins)
     {
         try
         {
             var margins = layout.PlotPaperMargins;
             var (left, bottom, right, top) = (
                 margins.MinPoint.X, margins.MinPoint.Y, margins.MaxPoint.X, margins.MaxPoint.Y);
-            if (!gost)
+            if (!rotateMargins)
             {
-                // Preserve printable-area placement for ISO and manual formats.
+                // Preserve the legacy printable-area placement in old manual and ISO drafts.
                 return layout.PlotRotation is PlotRotation.Degrees090 or PlotRotation.Degrees270
                     ? (bottom, left, top, right)
                     : (left, bottom, right, top);
@@ -92,7 +115,7 @@ internal static class FramePageSetup
         }
         catch (Autodesk.AutoCAD.Runtime.Exception error)
         {
-            if (!gost)
+            if (!rotateMargins)
                 return (0, 0, 0, 0);
             throw new InvalidOperationException(
                 "Не удалось определить поля печати листа. Проверь устройство печати в параметрах листа.", error);
@@ -108,15 +131,7 @@ internal static class FramePageSetup
         bool rotate = true;
         foreach (string? media in validator.GetCanonicalMediaNameList(layout))
         {
-            if (media is null || media.IndexOf("full_bleed", StringComparison.OrdinalIgnoreCase) < 0)
-                continue;
-            var match = MediaSize.Match(media);
-            if (!match.Success
-                || !double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double first)
-                || !double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double second))
-                continue;
-            bool needsRotation = (first, second) != (width, height);
-            if (needsRotation && (first, second) != (height, width))
+            if (media is null || MatchMedia(media, width, height) is not bool needsRotation)
                 continue;
             if (selected is not null && ((needsRotation && !rotate)
                 || (needsRotation == rotate && string.CompareOrdinal(media, selected) >= 0)))

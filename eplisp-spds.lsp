@@ -371,7 +371,7 @@
   (reverse row)
 )
 
-(defun esp:table (doc point form rows blank factor / layer titles widths table idx r c values item)
+(defun esp:table (doc point form rows blank factor / layer titles widths table idx r c values item labels)
   (if (= form "Short")
     (setq titles '("Поз." "Обозначение" "Наименование" "Кол." "Масса ед., кг" "Примечание")
           widths '(10 35 65 10 15 50))
@@ -389,9 +389,11 @@
   (vla-SetTextStyle table 7 (eps:style doc))
   (vla-SetTextHeight table 7 (* 2.5 factor))
   (vla-SetRowHeight table 1 (* (if (= form "Short") 14.0 32.0) factor))
-  (vla-SetText table 0 0 (if (= form "Short") "Спецификация" "Спецификация оборудования, изделий и материалов"))
+  (setq labels (cons (if (= form "Short") "Спецификация" "Спецификация оборудования, изделий и материалов") titles))
+  (if (car (atoms-family 1 '("CADLANG:HEADERS"))) (setq labels (cadlang:headers labels)))
+  (vla-SetText table 0 0 (car labels))
   (setq idx 0)
-  (foreach values titles
+  (foreach values (cdr labels)
     (vla-SetColumnWidth table idx (* factor (nth idx widths)))
     (vla-SetText table 1 idx values)
     (setq idx (1+ idx)))

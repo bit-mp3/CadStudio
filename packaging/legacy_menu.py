@@ -148,6 +148,11 @@ def _lisp(source):
     if source.count(_CATALOG_OPEN) != 1 or source.count("products-v1.tsv") != 1:
         raise ValueError("Review legacy catalog encoding")
     source = source.replace(_CATALOG_OPEN, "(open path mode)")
+    # This edition only reads ANSI catalogs. Keep the table headings in
+    # their original encoding and omit the Unicode-only editor reader.
+    start = source.index("(defun cadlang:unicode ()")
+    end = source.index("(defun cadlang:headers ", start)
+    source = source[:start] + "(defun cadlang:lookup (keys all) nil)\n\n" + source[end:]
     # Never append ANSI rows to the same file used by the Unicode edition.
     source = source.replace("products-v1.tsv", "products-v1-1251.tsv")
     current_select = '(defun c:CSTSELSIM () (command "_.SELECTSIMILAR") (princ))'
