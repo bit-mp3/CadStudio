@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using CadStudio;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -14,7 +15,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.5.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.6.0.0")]
 [assembly: System.Reflection.AssemblyProduct("CadStudio")]
 [assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD")]
 
@@ -67,7 +68,7 @@ internal sealed class CadWindow : Form
             using (var response = await responseTask)
             using (var reader = new StreamReader(response.GetResponseStream())) {
                 var data = Json.Deserialize<Dictionary<string, object>>(await reader.ReadToEndAsync());
-                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.5.0"
+                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.6.0"
                     && Convert.ToInt32(data["ownerPid"]) == processId;
             }
         } catch (WebException) { return false; }
@@ -92,7 +93,7 @@ internal sealed class CadWindow : Form
                 if (await IsReady()) return;
             }
         }
-        throw new InvalidOperationException("Не удалось подключиться к редактору. Проверьте, открыт ли только один экземпляр AutoCAD и свободен ли порт 8766.");
+        throw new InvalidOperationException(NativeLanguage.Current().Text("Не удалось подключиться к редактору. Проверьте, открыт ли только один экземпляр AutoCAD и свободен ли порт 8766."));
     }
 
     readonly WebView2 web = new WebView2();
@@ -113,12 +114,20 @@ internal sealed class CadWindow : Form
             case "book": Text = "Ведомость листов"; size = new Size(670, 520); break;
             case "room": Text = "Площадь комнаты"; size = new Size(540, 730); break;
             case "check": Text = "Проверка трасс"; size = new Size(560, 760); break;
+            case "CSTMULTIROTATE": Text = "Мультиповорот"; break;
+            case "CSTMULTISCALE": Text = "Мультимасштаб"; break;
+            case "CSTMULTIMIRROR": Text = "Мультизеркало"; break;
+            case "CSTMULTIOFFSET": Text = "Мультисмещение"; break;
+            case "CSTSETZ": Text = "Задать высоту"; break;
+            case "CADSTUDIOLENGTH": Text = "Сумма длин"; break;
+            case "CSTTOTALAREA": Text = "Сумма площадей"; break;
             default:
                 if (address.StartsWith(Origin + "/utility")) {
                     Text = "Вентиляция"; size = new Size(520, 800);
                 }
                 break;
         }
+        Text = NativeLanguage.Current().Text(Text);
         ShowInTaskbar = false;
         FormBorderStyle = FormBorderStyle.SizableToolWindow;
         StartPosition = FormStartPosition.Manual;
@@ -241,6 +250,8 @@ internal sealed class CadWindow : Form
             string url = Route(tool);
             if (url == null || new Uri(url).GetLeftPart(UriPartial.Authority) != Origin) return false;
         }
+        if (NativeLanguage.Parse("{\"language\":\"de\"}").Text("Штампы") != "Schriftfelder" ||
+            NativeLanguage.Parse("{bad").Text("Чертежи") != "Чертежи") return false;
         var launch = ServerStart(123);
         return Route("check") == Origin + "/utility?host=1&tool=check" &&
             Route("unknown") == null && File.Exists(launch.FileName) &&

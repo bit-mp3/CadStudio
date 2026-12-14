@@ -22,6 +22,7 @@ import vent_commands
 import vent_blocks
 import vent_import
 import vent_review
+import languages
 import vent_axon
 import room_area
 import air_exchange
@@ -31,7 +32,8 @@ from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE
 
 ROOT = Path(__file__).parent
 ASSETS = {"/style.css": ("style.css", "text/css"), "/app.js": ("app.js", "text/javascript")}
-ASSETS.update({"/vent-window.js":("vent-window.js","text/javascript"),
+ASSETS.update({"/language.js":("language.js","text/javascript"),"/language.css":("language.css","text/css"),
+               "/vent-window.js":("vent-window.js","text/javascript"),
                "/vent-check.js":("vent-check.js","text/javascript"),"/vent-check.css":("vent-check.css","text/css"),
                "/room-area.js":("room-area.js","text/javascript"),"/room-area.css":("room-area.css","text/css")})
 # Keep plan guides and their block checks available while the diagram UI is paused.
@@ -61,8 +63,8 @@ def utility_page(key, tool):
     else:
         css, js = reversed(VENT_SCRIPTS), VENT_SCRIPTS
         content = '<button id="open-vent">Открыть вентиляцию</button>'
-    assets = "".join(f'<link rel="stylesheet" href="/{item}.css">' for item in ["style",*css])
-    assets += "".join(f'<script defer src="/{item}.js"></script>' for item in [*js,"vent-window"])
+    assets = "".join(f'<link rel="stylesheet" href="/{item}.css">' for item in ["style",*css,"language"])
+    assets += "".join(f'<script defer src="/{item}.js"></script>' for item in ["language",*js,"vent-window"])
     return (f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>{title}</title>'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="local-token" content="{key}">{assets}</head>'
@@ -114,6 +116,7 @@ class Storage:
 class Studio:
     def __init__(self, storage, origin):
         self.storage = storage
+        self.language_store = storage
         self.origin = origin
         self.host = urlsplit(origin).netloc
         self.key = secrets.token_urlsafe(32)
@@ -294,7 +297,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.5.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.6.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -304,6 +307,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(204, b"", "image/x-icon")
         if not self.authorized():
             return self.send_json({"error": "Открой редактор заново."}, 403)
+        if url.path == "/api/language":
+            from urllib.parse import parse_qs
+            known = parse_qs(url.query, keep_blank_values=True).get("known", [None])[0]
+            return self.send_json(languages.preference(app.language_store, known=known))
         if url.path == "/api/pulse":
             if hasattr(app,"last_seen"):
                 app.last_seen = time.monotonic()
@@ -351,6 +358,11 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(raw, dict):
                 raise ValueError("Формат данных не распознан.")
             app = self.server.app
+            if self.path == "/api/language":
+                try:
+                    return self.send_json(languages.preference(app.language_store, raw))
+                except OSError:
+                    return self.send_json({"error": "Не удалось сохранить язык. Повторите попытку."}, 503)
             if self.path == "/api/window/utility":
                 return self.send_json(utility_request(app,raw))
             if self.path == "/api/window/source":

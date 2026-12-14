@@ -365,7 +365,7 @@ window.openRoomArea = function openRoomArea() {
     status("Снимаю команду AutoCAD…");
     try {
       await window.cancelCadCommand(el("cancel"));
-      if (el("status").textContent==="Снимаю команду AutoCAD…")
+      if (window.studioLanguage.original(el("status"))==="Снимаю команду AutoCAD…")
         status("Выдели границу и нажми «Считать контур».");
     } catch (e) { status(e.message,true); }
     finally { busy = false; sync(); }

@@ -127,7 +127,7 @@ internal sealed class ToolDialog : Window
     private void SetPresentation(ToolPresentation tool, bool useOwnerBounds = false)
     {
         _tool = tool;
-        Title = tool.Title;
+        Title = NativeLanguage.Current().Text(tool.Title);
         var dialog = new WindowInteropHelper(this).Handle;
         var handle = useOwnerBounds || dialog == IntPtr.Zero ? _owner : dialog;
         var area = Screen.FromHandle(handle).WorkingArea;

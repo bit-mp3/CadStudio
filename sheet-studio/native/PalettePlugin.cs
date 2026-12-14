@@ -119,7 +119,8 @@ public sealed class PalettePlugin : IExtensionApplication
 
     private static void CreatePalette()
     {
-        var palette = new PaletteSet("Листы и штампы", new Guid("6DD8FAFC-78E7-4F60-99B9-CB711EB3EBA7"))
+        var language = NativeLanguage.Current();
+        var palette = new PaletteSet(language.Text("Листы и штампы"), new Guid("6DD8FAFC-78E7-4F60-99B9-CB711EB3EBA7"))
         {
             Style = PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowPropertiesMenu,
             KeepFocus = false,
@@ -128,7 +129,7 @@ public sealed class PalettePlugin : IExtensionApplication
         var panel = new SheetPanel(openTool: name => TryShow(name));
         try
         {
-            palette.AddVisual("Чертежи", panel, true);
+            palette.AddVisual(language.Text("Чертежи"), panel, true);
         }
         catch
         {

@@ -35,7 +35,7 @@ internal static class CheckNative
     {
         string folder = year == 2027 ? contents : Path.Combine(contents, year.ToString());
         var dll = Assembly.LoadFrom(Path.Combine(folder, "CadStudio.Palette.dll"));
-        Require(dll.GetName().Version!.ToString(3) == "1.5.0", "Unexpected plugin version");
+        Require(dll.GetName().Version!.ToString(3) == "1.6.0", "Unexpected plugin version");
         string api = new[] { "20.0", "20.1", "21.0", "22.0", "23.0", "23.1", "24.0", "24.1",
                              "24.2", "24.3", "25.0", "25.1", "26.0" }[year - 2015];
         foreach (var name in new[] { "AcMgd", "AcDbMgd", "AcCoreMgd" })
@@ -68,7 +68,37 @@ internal static class CheckNative
         var panel = dll.GetType("CadStudio.SheetPanel", true)!;
         CheckOwner(dll, panel, pid);
         CheckRoutes(dll, panel);
-        Console.WriteLine($"PASS AutoCAD {year} API {api}, CLR {Environment.Version}, launch, ownership, routes");
+        CheckLanguages(dll);
+        Console.WriteLine($"PASS AutoCAD {year} API {api}, CLR {Environment.Version}, launch, ownership, routes, 11 languages");
+    }
+
+    private static void CheckLanguages(Assembly dll)
+    {
+        var type = dll.GetType("CadStudio.NativeLanguage", true)!;
+        var parse = type.GetMethod("Parse", Static)!;
+        var lookup = type.GetMethod("Text", Instance)!;
+        string Text(string json, string source) =>
+            (string)lookup.Invoke(parse.Invoke(null, new object[] { json }), new object[] { source })!;
+        foreach (var bad in new[] { "", "{", "[]", "null", "{\"language\":true}", "{\"language\":[]}",
+            "{\"language\":\"unknown\"}", "{\"language\":\"en\"}" + new string(' ', 1024) })
+            Require(Text(bad, "Чертежи") == "Чертежи", "Language fallback");
+        var languages = new[] { "ru", "en", "de", "es", "fr", "pt", "zh", "hi", "ar", "bn", "ur" };
+        var labels = new[] { "Чертежи", "Drawings", "Zeichnungen", "Dibujos", "Dessins", "Desenhos",
+            "图纸", "ड्रॉइंग", "الرسومات", "ড্রয়িং", "ڈرائنگز" };
+        for (int i = 0; i < languages.Length; i++)
+        {
+            string json = "{\"language\":\"" + languages[i] + "\"}";
+            var rtl = type.GetProperty("RightToLeft", Instance)!;
+            Require((bool)rtl.GetValue(parse.Invoke(null, new object[] { json }))! == (languages[i] is "ar" or "ur"),
+                "Text direction " + languages[i]);
+            Require(Text(json, "Чертежи") == labels[i], "Invalid language column " + languages[i]);
+            Require(Text(json, "CADSTUDIOFRAMES") == "CADSTUDIOFRAMES", "Command name changed");
+            foreach (var source in new[] { "Штампы", "Проверка трасс", "Листы и штампы", "Повторить", "Вентиляция" })
+            {
+                string value = Text(json, source);
+                Require(value.Length > 0 && (i == 0) == (value == source), "Invalid translation " + languages[i]);
+            }
+        }
     }
 
     private static void CheckOwner(Assembly dll, Type panel, string pid)
@@ -85,11 +115,11 @@ internal static class CheckNative
 #endif
             return (bool)check.Invoke(null, new[] { root, packaged })!;
         }
-        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"1.5.0\",\"ownerPid\":";
+        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"1.6.0\",\"ownerPid\":";
         const string basic = "{\"app\":\"sheet-studio\"}";
         string current = prefix + pid + "}";
         Require(Verify(current) && !Verify("{}") && Verify(basic, false), "Editor compatibility check");
-        foreach (var bad in new[] { basic, current.Replace("1.5.0", "1.4.0"), current.Replace("ownerPid", "other"),
+        foreach (var bad in new[] { basic, current.Replace("1.6.0", "1.5.0"), current.Replace("ownerPid", "other"),
                                     prefix + "1}", prefix + "null}", prefix + "\"" + pid + "\"}" })
         {
             try

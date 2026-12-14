@@ -129,12 +129,13 @@ const hybridTemplates = (() => {
       quickKey = identity;
       rail.replaceChildren(...[...quick].map(set => {
         const node = button(set.title, "hyt-chip", () => apply(set));
+        if (sets.indexOf(set) >= positionSets.length) node.dataset.personal = "";
         node.title = set.title + "\n" + (set.rows.map(row => row.role).filter(Boolean).join(" · ") || "Пустые строки");
         return node;
       }));
     }
     Array.from(rail.children).forEach(node => {
-      const selected = node.textContent === active?.title;
+      const selected = window.studioLanguage.original(node) === active?.title;
       const reveal = selected && node.getAttribute("aria-pressed") !== "true";
       node.setAttribute("aria-pressed", String(selected));
       if (reveal && rail.clientWidth) {
@@ -252,6 +253,7 @@ const hybridTemplates = (() => {
     const chooser = element("select");
     chooser.setAttribute("aria-label", "Набор подписей");
     sets.forEach((set, i) => chooser.add(new Option((i < positionSets.length ? "" : "Мои · ") + set.title, String(i))));
+    for (const opt of Array.from(chooser.options).slice(positionSets.length)) opt.dataset.personal = "";
     chooser.selectedIndex = Math.max(0, sets.indexOf(active));
     const preview = element("div", "hyt-preview");
     const hint = element("p", "hyt-hint");

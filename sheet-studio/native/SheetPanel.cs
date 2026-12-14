@@ -59,14 +59,15 @@ internal sealed class SheetPanel : Grid, IDisposable
         _destination = PageFor("");
         Background = new SolidColorBrush(Color.FromRgb(241, 245, 249));
         _detail = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 9, 0, 14) };
-        _retry = new Button { Content = "Повторить", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 4, 12, 4) };
+        var language = NativeLanguage.Current();
+        _retry = new Button { Content = language.Text("Повторить"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 4, 12, 4) };
         _notice = new StackPanel
         {
             Margin = new Thickness(24),
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                new TextBlock { Text = "Листы и штампы", FontSize = 21, FontWeight = FontWeights.SemiBold },
+                new TextBlock { Text = language.Text("Листы и штампы"), TextWrapping = TextWrapping.Wrap, FontSize = 21, FontWeight = FontWeights.SemiBold },
                 _detail,
                 _retry
             }
@@ -221,7 +222,7 @@ internal sealed class SheetPanel : Grid, IDisposable
                 UserDataFolder = Path.Combine(DataFolder, _dialog ? "WebView2-Dialog" : "WebView2")
             }
         };
-        AutomationProperties.SetName(browser, "Редактор листов и штампов");
+        AutomationProperties.SetName(browser, NativeLanguage.Current().Text("Редактор листов и штампов"));
         Children.Insert(0, browser);
         _web = browser;
         return browser.EnsureCoreWebView2Async();
@@ -434,7 +435,10 @@ internal sealed class SheetPanel : Grid, IDisposable
 
     private void ShowNotice(string message, bool canRetry)
     {
-        _detail.Text = message;
+        var language = NativeLanguage.Current();
+        _notice.FlowDirection = language.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _detail.Text = language.Text(message);
+        _retry.Content = language.Text("Повторить");
         _retry.Visibility = canRetry ? Visibility.Visible : Visibility.Collapsed;
         _notice.Visibility = Visibility.Visible;
     }

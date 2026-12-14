@@ -27,7 +27,8 @@ $arguments = @(
     '/nologo', '/target:winexe', '/platform:x64', '/codepage:65001', '/optimize+',
     '/r:System.Web.Extensions.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
     "/r:$out/Microsoft.Web.WebView2.Core.dll", "/r:$out/Microsoft.Web.WebView2.WinForms.dll",
-    "/out:$out/CadStudio.Window.exe", (Join-Path $PSScriptRoot 'compat/CadWindow.cs')
+    "/out:$out/CadStudio.Window.exe", (Join-Path $PSScriptRoot 'compat/CadWindow.cs'),
+    (Join-Path $PSScriptRoot '../sheet-studio/native/NativeLanguage.cs')
 )
 & $csc @arguments
 if ($LASTEXITCODE -ne 0) { throw "Window build failed, exit code $LASTEXITCODE" }

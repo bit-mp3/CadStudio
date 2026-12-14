@@ -1,3 +1,5 @@
+**Русский** · [English](i18n/commands-en.md) · [Deutsch](i18n/commands-de.md) · [Español](i18n/commands-es.md) · [Français](i18n/commands-fr.md) · [Português](i18n/commands-pt.md) · [简体中文](i18n/commands-zh.md) · [हिन्दी](i18n/commands-hi.md) · [العربية](i18n/commands-ar.md) · [বাংলা](i18n/commands-bn.md) · [اردو](i18n/commands-ur.md)
+
 # Команды CadStudio
 
 [На главную](../README.md) · [Лист с рамкой](#лист-с-рамкой) · [Редактор штампа](#редактор-штампа) · [Вентиляция и площади](#вентиляция-и-площади) · [Все команды](#все-команды)

@@ -175,6 +175,7 @@ function refreshSignatureSets(preferred = "") {
   const sets = signatureSets();
   select.replaceChildren(...sets.map(({title}, i) =>
     new Option((i >= positionSets.length ? "Мои · " : "") + title, title)));
+  for (const opt of Array.from(select.options).slice(positionSets.length)) opt.dataset.personal = "";
   const match = sets.find(item => item.rows.every((row, i) => row.role === draft.people[signatureRows()[i]].role));
   select.value = preferred || match?.title || sets[0].title;
   showSignatureSet();
@@ -381,7 +382,7 @@ function changed() {
     buttons();
   }
   const status = byId("save-state");
-  if (status.textContent !== "Сохраняем изменения…") status.textContent = "Сохраняем изменения…";
+  if (window.studioLanguage.original(status) !== "Сохраняем изменения…") status.textContent = "Сохраняем изменения…";
   scheduleDraw();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => flush().catch(error => message(error.message, true)), 350);
@@ -1268,6 +1269,17 @@ async function readStamp() {
   }
 }
 
+function searchableCommand(item) {
+  const localize = window.studioLanguage.translate;
+  return [item.label, item.command, item.group, item.keywords, localize(item.label), localize(item.group)]
+    .filter(Boolean).join(" ").toLowerCase();
+}
+
+document.addEventListener("studio-language", () => {
+  if (byId("compact-search").value) displayCompactCommands();
+  if (byId("commands-dialog").open) displayCommands();
+});
+
 function displayCommands() {
   const search = byId("command-search").value.trim().toLocaleLowerCase("ru");
   const list = byId("command-results");
@@ -1275,7 +1287,7 @@ function displayCommands() {
   let group = "";
   let count = 0;
   for (const item of commandCatalog || []) {
-    if (!`${item.label} ${item.command || ""} ${item.group}`.toLocaleLowerCase("ru").includes(search)) continue;
+    if (!searchableCommand(item).includes(search)) continue;
     if (item.group !== group) {
       group = item.group;
       const title = document.createElement("h3");
@@ -1539,7 +1551,7 @@ function displayCompactCommands() {
   list.hidden = !search;
   const words = search.split(/\s+/);
   const results = search ? compactCommandItems().filter(item => {
-    const text = `${item.label} ${item.command || ""} ${item.group} ${item.keywords || ""}`.toLocaleLowerCase("ru");
+    const text = searchableCommand(item);
     return words.every(word => text.includes(word));
   }) : [];
   list.replaceChildren(...results.map(item => compactCommandButton(item, true)));
@@ -1795,7 +1807,7 @@ function initializePaperFields() {
           return;
         }
         draft[key] = Number(input.value);
-        if (byId("message").textContent === sizeError && manualSizeFields.every(id => byId(id).validity.valid)) message("");
+        if (window.studioLanguage.original(byId("message")) === sizeError && manualSizeFields.every(id => byId(id).validity.valid)) message("");
       } else draft[key] = input.value;
       if (key === "format") paperControls();
       if (!frameDialog || key !== "bottom_margin") configuredPreview = true;
@@ -1977,7 +1989,7 @@ function wireStandardTabs() {
   for (const tab of tabs) {
     tab.addEventListener("click", () => {
       if (draft.standard === tab.dataset.standard) return;
-      if (byId("message").textContent === sizeError) message("");
+      if (window.studioLanguage.original(byId("message")) === sizeError) message("");
       sizesByStandard.set(draft.standard, {format: draft.format, multiple: draft.multiple, bottom_margin: draft.bottom_margin});
       draft.standard = tab.dataset.standard;
       Object.assign(draft, sizesByStandard.get(draft.standard));

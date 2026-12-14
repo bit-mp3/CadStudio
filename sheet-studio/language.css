@@ -1,0 +1,79 @@
+/* A short language code leaves room for search in a docked palette. */
+.compact-search-box { display:flex; gap:5px; }
+.compact-search-box #compact-search { flex:1; min-width:0; }
+#cs-language {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px; flex:none;
+  min-height:30px; border:1px solid var(--control-line); border-radius:4px;
+  padding:3px 7px; color:var(--ink); background:var(--surface);
+  font:600 12px/1.3 "Segoe UI",sans-serif;
+}
+#cs-language:hover { color:var(--accent-dark); border-color:var(--accent); background:var(--hover); }
+#cs-language:focus-visible { outline-offset:1px; }
+.top-tools #cs-language { color:white; background:var(--chrome); }
+.top-tools #cs-language:focus-visible { outline-color:white; }
+#cs-languages {
+  width:min(386px,calc(100vw - 16px)); max-width:none; min-width:0;
+  max-height:calc(100dvh - 16px); min-height:0; margin:auto; padding:0;
+  border:1px solid var(--control-line); border-radius:7px; color:var(--ink);
+  background:var(--surface); box-shadow:0 12px 40px #19213135;
+  font:14px/1.4 "Segoe UI",sans-serif; overflow:hidden;
+}
+#cs-languages[open] { display:flex; flex-direction:column; }
+#cs-languages::backdrop { background:#1925366b; }
+#cs-languages header {
+  display:flex; align-items:center; justify-content:space-between; gap:6px; flex:none;
+  background:var(--chrome); color:#fff; padding:10px 12px;
+}
+#cs-languages h2 { font:600 16px/1.32 "Segoe UI",sans-serif; color:inherit; margin:0; }
+#cs-languages .cs-lang-hint { color:#c8d6ea; font-size:12px; margin-bottom:2px; }
+#cs-languages .cs-lang-close {
+  padding:0; margin:0; background:transparent; color:white; width:30px; height:30px;
+  font-size:22px; border:0; border-radius:4px; flex:none;
+}
+#cs-languages .cs-lang-close:hover { background:#a82c23; }
+#cs-languages .cs-lang-close:focus-visible { outline:2px solid white; outline-offset:0; }
+.cs-lang-options {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px;
+  padding:10px; min-height:0; overflow:auto; scrollbar-width:thin;
+}
+#cs-languages .cs-lang-options button {
+  display:flex; align-items:center; min-width:0; gap:7px; min-height:39px;
+  padding:5px 7px; border-radius:4px; text-align:start;
+  font-weight:500; color:var(--ink); background:white; border:1px solid var(--line);
+}
+.cs-lang-options bdi { overflow-wrap:anywhere; }
+.cs-lang-options span {
+  width:24px; flex:none; padding:2px 0; border-radius:3px; text-align:center;
+  font-size:11px; font-weight:600; color:var(--accent-dark); background:var(--hover);
+}
+#cs-languages .cs-lang-options button:hover { border-color:var(--accent); background:var(--hover); }
+#cs-languages .cs-lang-options button[aria-pressed=true] {
+  border-color:var(--accent); color:var(--accent-dark); background:var(--selected);
+}
+#cs-languages [aria-pressed=true] span { background:var(--accent); color:white; }
+#cs-languages .cs-lang-options button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.cs-lang-alert:not(:empty) { color:var(--alert); font-size:13px; padding:0 10px 10px; }
+#cs-languages[aria-busy=true] button { cursor:progress; }
+@media(max-width:325px) {
+  #cs-languages .cs-lang-options { padding:7px; gap:5px; }
+  #cs-languages .cs-lang-options button { gap:3px; padding:4px; font-size:13px; }
+  #cs-languages h2 { font-size:14px; }
+}
+@media(max-width:276px) {
+  .cs-lang-options { grid-template-columns: minmax(0,1fr); }
+  #cs-language svg { display:none; }
+}
+@media(max-height:460px) {
+  #cs-languages .cs-lang-options button { min-height:32px; }
+  #cs-languages header { padding-block:6px; }
+}
+html[dir=rtl] :is(#hy-grid, .hy-board, svg, canvas, input[type=number], .rv-coords, #hy-address) { direction:ltr; }
+html[dir=rtl] :is(#hy-drawing,#room-drawing,#review-document,#hs-drawing,#book-drawing) { unicode-bidi:plaintext; }
+html[dir=rtl] .compact-search-box::before { left:auto; right:9px; }
+html[dir=rtl] .compact-search-box::after { left:auto; right:18px; }
+html[dir=rtl] .compact-search-box #compact-search { padding:4px 27px 4px 8px; }
+html[dir=rtl] :is(.compact-commands button,.compact-groups summary,#review-list button) { text-align:start; }
+html:not([lang=ru]) #vent-panel #vent-nav { gap:3px; padding-inline:5px; }
+html:not([lang=ru]) #vent-panel #vent-nav button { min-width:0; font-size:12px; overflow-wrap:anywhere; }
+html:not([lang=ru]) .compact-commands button { overflow-wrap:anywhere; }
+html:lang(ur) :is(button,input,select,summary),html:lang(bn) :is(button,input,select,summary) { line-height:1.55; }

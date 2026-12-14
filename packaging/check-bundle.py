@@ -108,6 +108,12 @@ def verify(bundle):
                             data=None if obj is None else json.dumps(obj).encode())
                 return json.load(urlopen(req,timeout=5))
             assert len(api("/api/commands"))==72
+            assert api("/api/language")["language"] == ""
+            for code in ("en","de","es","fr","pt","zh","hi","ar","bn","ur"):
+                pack = api("/api/language", {"language":code})
+                assert pack["language"] == code and pack["messages"]["Проверка трасс"]
+                assert api("/api/language?known="+code)["unchanged"]
+            assert api("/api/language", {"language":"ru"})["messages"] == {}
             state=api("/api/state")
             assert len(state["forms"]["labels"])==4
             draft=dict(state["stamp"],revision=state["revision"])

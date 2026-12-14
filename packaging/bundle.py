@@ -11,7 +11,7 @@ import legacy_menu
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "sheet-studio"
-VER = "1.5.0"
+VER = "1.6.0"
 RELEASES = {
     "2012":"R18.2", "2013":"R19.0", "2014":"R19.1", "2015":"R20.0",
     "2016":"R20.1", "2017":"R21.0", "2018":"R22.0", "2019":"R23.0",
@@ -28,7 +28,7 @@ APP_FILES = """air_exchange.py autocad.py build_ribbon.py ribbon_map.py axon_sel
 room_area.py room_geometry.py server.py stamp.py stamp_forms.py tgv_axis.lin tgv_axon.py
 tgv_layers.py tgv_path.py tgv_reference.py tgv_shade.py tgv_style.py vent_axon.py
 vent_rules.py vent_scan.py vent_review.py vent_commands.py vent_blocks.py vent_import.py vent_import.lsp vent_symbols.py vent_window.py ventilation.py index.html app.js style.css
-vent-window.js""".split()
+vent-window.js languages.py language.js language.css lang-air.json lang-systems.json lang-sheets.json lang-commands.json lang-ui.json""".split()
 for page in ("hybrid","hybrid-sheets","hybrid-templates","ventilation","vent-blocks","vent-check","room-area","air-exchange","vent-axon"):
     APP_FILES.extend([page+".js",page+".css"])
 
@@ -75,7 +75,7 @@ def embed(cache, runtime):
 def manifest():
     package = ET.Element("ApplicationPackage",SchemaVersion="1.0",ProductType="Application",
                          Name="CadStudio",AppVersion=VER,Description="CadStudio drafting tools",
-                         Author="CadStudio",ProductCode="{EB2A949D-3D0C-4CAD-B385-17E0C600A8E3}",
+                         Author="CadStudio",ProductCode="{1591035A-5A40-49CE-8CEE-E3070919FA36}",
                          UpgradeCode="{FB9D9983-009F-44C7-B8FF-97A66BD6E6BE}")
     ET.SubElement(package,"CompanyDetails",Name="CadStudio",Url="https://github.com/bit-mp3/CadStudio")
     common = dict(LoadOnAutoCADStartup="True",LoadOnAppearance="True")

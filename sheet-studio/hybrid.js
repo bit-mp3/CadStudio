@@ -75,7 +75,7 @@ window.mountHybridStamp = function mountHybridStamp() {
   const indices = () => signatureRows();
   const data = () => layouts[draft.form];
   const locked = () => busy || readingStamp || canceling || batch;
-  const txt = (node, text) => {if (node.textContent !== text) node.textContent = text;};
+  const txt = (node, text) => {if (window.studioLanguage.original(node) !== text) node.textContent = text;};
   const make = (name,cls,value) => {
     const node = document.createElement(name);
     if (cls) node.className = cls;
@@ -324,12 +324,13 @@ window.mountHybridStamp = function mountHybridStamp() {
     }
     currentForm=draft.form;
   }
+  document.addEventListener("studio-language",paintCells);
   function paintCells(){
     for(const c of cells) {
       const v=value(c), node=c.node;
-      const title=c.area?fullName(c):"";
+      const title=c.area?window.studioLanguage.translate(fullName(c)):"";
       const placeholder=!v && c.area==="fields" && !["stage","number","total"].includes(c.key);
-      const display=(c.prefix||"")+(placeholder?c.label:v);
+      const display=(c.prefix||"")+(placeholder?window.studioLanguage.translate(c.label):v);
       txt(node.firstChild,display);
       node.classList.toggle("blank",placeholder);
       node.title=title+(v&&title?" · ":"")+v;

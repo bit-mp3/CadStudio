@@ -1,0 +1,13 @@
+{
+  "Аннотации": ["Annotations","Beschriftung","Anotaciones","Annotations","Anotações","注释","टिप्पणियाँ","التعليقات","টীকা","تشریحات"],
+  "Редактирование": ["Editing","Bearbeiten","Edición","Modification","Edição","编辑","संपादन","تحرير","সম্পাদনা","ترمیم"],
+  "Утилиты": ["Utilities","Werkzeuge","Utilidades","Utilitaires","Utilitários","实用工具","उपयोगिताएँ","أدوات","সরঞ্জাম","اوزار"],
+  "Сведения и Расчеты": ["Measurements and calculations","Messen und Berechnen","Mediciones y cálculos","Mesures et calculs","Medições e cálculos","测量与计算","माप और गणना","القياسات والحسابات","পরিমাপ ও গণনা","پیمائش اور حساب"],
+  "Изделия": ["Products","Bauteile","Productos","Produits","Produtos","构件","उत्पाद","المنتجات","পণ্য","مصنوعات"],
+  "Язык интерфейса": ["Interface language","Sprache der Oberfläche","Idioma de la interfaz","Langue de l’interface","Idioma da interface","界面语言","इंटरफ़ेस की भाषा","لغة الواجهة","ইন্টারফেসের ভাষা","انٹرفیس کی زبان"],
+  "Выберите язык": ["Choose a language","Sprache wählen","Elige un idioma","Choisir la langue","Escolha o idioma","选择语言","भाषा चुनें","اختر اللغة","ভাষা বেছে নিন","زبان منتخب کریں"],
+  "Можно изменить в палитре.": ["Change it anytime in the palette.","In der Palette änderbar.","Se cambia en la paleta.","Modifiable dans la palette.","Altere na paleta.","可随时在面板中更改。","पैलेट में कभी भी बदलें।","يمكن تغييره من اللوحة.","প্যালেট থেকে বদলাতে পারবেন।","پیلیٹ میں تبدیل کریں۔"],
+  "Не удалось сохранить язык. Повторите попытку.": ["Could not save your language. Try again.","Speichern fehlgeschlagen. Erneut versuchen.","No se guardó el idioma. Reinténtalo.","Échec de l’enregistrement. Réessayez.","Falha ao salvar. Tente novamente.","无法保存语言。请重试。","भाषा सहेजी नहीं गई। फिर कोशिश करें।","تعذّر حفظ اللغة. حاول مجددًا.","ভাষা সংরক্ষণ হয়নি। আবার চেষ্টা করুন।","زبان محفوظ نہیں ہوئی۔ دوبارہ کوشش کریں۔"],
+  "Загрузка…": ["Loading…","Wird geladen…","Cargando…","Chargement…","Carregando…","正在加载…","लोड हो रहा है…","جارٍ التحميل…","লোড হচ্ছে…","لوڈ ہو رہا ہے…"],
+  "Обнови подключение к чертежу AutoCAD.": ["Reconnect to the AutoCAD drawing.","Verbindung zur AutoCAD-Zeichnung aktualisieren.","Reconecta con el dibujo de AutoCAD.","Reconnectez-vous au dessin AutoCAD.","Reconecte ao desenho do AutoCAD.","请重新连接 AutoCAD 图形。","AutoCAD ड्रॉइंग से दोबारा जुड़ें।","أعد الاتصال برسم AutoCAD.","AutoCAD ড্রয়িংয়ে আবার সংযোগ করুন।","AutoCAD ڈرائنگ سے دوبارہ جڑیں۔"]
+}

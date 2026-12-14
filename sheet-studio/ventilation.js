@@ -626,7 +626,7 @@ window.ductTools = (() => {
       svg.onclick=button.onclick=()=>{
         if(pending||button.hidden||!svg.childElementCount)return;
         enlarge(svg);
-        const caption=name==="node"?id("kind").selectedOptions[0].textContent:"Трасса";
+        const caption=name==="node"?window.studioLanguage.original(id("kind").selectedOptions[0]):"Трасса";
         id("detail-title").textContent=name==="node"?caption+" · "+library.title():"Трасса · Выходы и участки";
         zoom.showModal();
       };
