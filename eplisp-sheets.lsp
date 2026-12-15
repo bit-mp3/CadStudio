@@ -40,15 +40,141 @@
   (if (not (vl-catch-all-error-p value)) value)
 )
 
-(defun eps:style (doc / styles style)
-  (setq styles (vla-get-TextStyles doc)
-        style (eps:item styles "EPSHEET_TEXT"))
-  (if (not style)
+;;; Module-only text styles. Never change TEXTSTYLE, DIMSTYLE or an existing
+;;; user's STYLE. These fonts are preferences, not certificates of compliance.
+(defun csfont:spec (kind)
+  (cond
+    ((= kind "iso") '("CS_ISO_ISOCPEUR" "isocpeur.ttf" "ISOCPEUR" 34))
+    ((= kind "us")  '("CS_US_ROMANS" "romans__.ttf" "RomanS" 34))
+    ((= kind "cn")  '("CS_CN_FANGSONG" "simfang.ttf" "FangSong" 34338))
+    ((= kind "simhei") '("CS_CN_SIMHEI" "simhei.ttf" "SimHei" 34338))
+    ((= kind "in") '("CS_NIRMALA_UI" "Nirmala.ttc" "Nirmala UI" 290))
+    ((= kind "in-ttf") '("CS_NIRMALA_UI" "Nirmala.ttf" "Nirmala UI" 290))
+    ((= kind "arial") '("CS_ARIAL" "arial.ttf" "Arial" 34))
+    (T '("CS_GOST_2304_A" "GOST2304A.ttf" "GOST 2.304 type A" 52258))))
+
+(defun csfont:path (file)
+  (strcase (vl-string-translate "\\" "/" file)))
+
+(defun csfont:compatible (id path spec / data file ext flags face)
+  (setq data (entget id '("ACAD")) file (cdr (assoc 3 data))
+        ext (cdr (cadr (assoc -3 data))) flags (cdr (assoc 1071 ext))
+        face (cdr (assoc 1000 ext)))
+  ;; After SAVEAS group 3 can be empty, with the family retained in ACAD.
+  (and (or (not file) (= file "") (= (strcase file) (strcase (cadr spec)))
+           (= (csfont:path file) (csfont:path path)))
+       (if (and face (/= face "")) (= (strcase face) (strcase (caddr spec)))
+         (and file (/= file "")))
+       (or (not (assoc 4 data)) (= (cdr (assoc 4 data)) ""))
+       (or (not flags) (zerop (logand flags 50331648)))
+       (zerop (logand (cdr (assoc 70 data)) 21))
+       (zerop (cdr (assoc 71 data)))
+       (equal (cdr (assoc 40 data)) 0.0 1e-8)
+       (equal (cdr (assoc 41 data)) 1.0 1e-8)
+       (equal (cdr (assoc 50 data)) 0.0 1e-8)))
+
+(defun csfont:registered (hive spec system user / key family file value)
+  ;; Registry names of TTC collections may list several families.
+  (setq key (strcat hive "\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts")
+        family (caddr spec) file (cadr spec)
+        value (vl-registry-read key (strcat family " (TrueType)")))
+  (if (and (not value) (= family "Nirmala UI"))
+    (setq value (vl-some '(lambda (label)
+      (if (vl-string-search "NIRMALA UI" (strcase label)) (vl-registry-read key label)))
+      (vl-registry-descendents key T))))
+  (if (= (type value) 'STR)
+    (cond
+      ((and system (or (= (strcase value) (strcase file))
+                       (= (csfont:path value) (csfont:path system)))) system)
+      ((and user (= (csfont:path value) (csfont:path user))) user))))
+
+(defun csfont:installed (spec / root system user path)
+  ;; AutoCAD can substitute simplex.shx for a file copied without registration.
+  (if (setq root (getenv "windir"))
+    (setq system (findfile (strcat root "/Fonts/" (cadr spec)))))
+  (if (setq root (getenv "LOCALAPPDATA"))
+    (setq user (findfile (strcat root "/Microsoft/Windows/Fonts/" (cadr spec)))))
+  (if (or system user)
+    (vl-some '(lambda (hive)
+      (setq path (vl-catch-all-apply 'csfont:registered (list hive spec system user)))
+      (if (not (vl-catch-all-error-p path)) path))
+      '("HKEY_CURRENT_USER" "HKEY_LOCAL_MACHINE"))))
+
+(defun csfont:ensure (kind / spec path base name id n)
+  (setq spec (csfont:spec kind))
+  (if (setq path (csfont:installed spec))
     (progn
-      (setq style (vla-Add styles "EPSHEET_TEXT"))
-      (vla-SetFont style "Arial" :vlax-false :vlax-false 204 34)))
-  (vla-get-Name style)
-)
+      (setq base (car spec) name base n 0)
+      (while (and (setq id (tblobjname "STYLE" name)) (not (csfont:compatible id path spec)))
+        (setq n (1+ n) name (strcat base "_" (itoa n))))
+      (if (or id
+              (entmake (list '(0 . "STYLE") '(100 . "AcDbSymbolTableRecord")
+                         '(100 . "AcDbTextStyleTableRecord") (cons 2 name) '(70 . 0)
+                         '(40 . 0.0) '(41 . 1.0) '(50 . 0.0) '(71 . 0) '(42 . 2.5)
+                         (cons 3 (cadr spec)) '(4 . "")
+                         (list -3 (list "ACAD" (cons 1000 (caddr spec)) (cons 1071 (cadddr spec)))))))
+        name (getvar "TEXTSTYLE")))
+    (cond
+      ((= kind "cn") (csfont:ensure "simhei"))
+      ((= kind "in") (csfont:ensure "in-ttf"))
+      ((member kind '("ru" "iso" "us")) (csfont:ensure "arial"))
+      (T (getvar "TEXTSTYLE")))))
+
+;;; Standalone EPLISP and the older ANSI engine have no UTF-8 preferences.
+(defun csfont:settings (/ prefs)
+  (if (and (car (atoms-family 1 '("CADLANG:FONT-SETTINGS")))
+           (setq prefs (vl-catch-all-apply 'cadlang:font-settings nil))
+           (not (vl-catch-all-error-p prefs)))
+    prefs '("ru" "ru")))
+
+(defun csfont:script (code)
+  (cond
+    ((<= 1024 code 1327) "ru")
+    ((or (<= 13312 code 40959) (<= 63744 code 64255)) "cn")
+    ((<= 2304 code 2559) "in")
+    ((or (<= 1536 code 1791) (<= 1872 code 1919) (<= 2208 code 2303)
+         (<= 64336 code 65023) (<= 65136 code 65279)) "arial")))
+
+(defun csfont:choice (s prefs / points script profile lang)
+  (setq profile (car prefs) lang (cadr prefs)
+        points (if s (vl-string->list s)) script (vl-some 'csfont:script points))
+  (cond
+    (script)
+    ((= lang "zh") "cn")
+    ((member lang '("hi" "bn")) "in")
+    ((member lang '("ar" "ur")) "arial")
+    ((= profile "cn") "cn")
+    ((member profile '("iso" "br")) "iso")
+    ((= profile "us")
+      (if (vl-every '(lambda (c) (< c 128)) points) "us" "arial"))
+    (T "ru")))
+
+(defun csfont:style () (csfont:ensure (csfont:choice "" (csfont:settings))))
+
+(defun csfont:for-text (s style / prefs kind)
+  (setq prefs (csfont:settings) kind (csfont:choice s prefs))
+  (if (and style (= kind (csfont:choice "" prefs))) style (csfont:ensure kind)))
+
+(defun csfont:text (space value pt size / obj)
+  (setq obj (vla-AddText space value pt size))
+  (vla-put-StyleName obj (csfont:for-text value nil))
+  obj)
+
+;;; Read preferences once per table. Paint all new row types, including
+;;; blank cells. For existing tables only the newly appended cells change.
+(defun csfont:table (table / prefs kind style)
+  (setq prefs (csfont:settings) kind (csfont:choice "" prefs) style (csfont:ensure kind))
+  (if table (vla-SetTextStyle table 7 style))
+  (list prefs kind style (not table)))
+
+(defun csfont:cell (table row col value state / kind)
+  (vla-SetText table row col value)
+  (setq kind (csfont:choice value (car state)))
+  (cond
+    ((/= kind (cadr state)) (vla-SetCellTextStyle table row col (csfont:ensure kind)))
+    ((cadddr state) (vla-SetCellTextStyle table row col (caddr state)))))
+
+(defun eps:style (doc) (csfont:style))
 
 (defun eps:label (block style title x y width height rotation / obj)
   (setq obj (vla-AddMText block (eps:xyz x y) width title))
@@ -130,22 +256,40 @@
   (eps:label block style (strcat "Формат " format) (- width 22) 2.5 30 2.0 0.0)
 )
 
-(defun eps:definition (doc format / blocks definition size)
-  (setq blocks (vla-get-Blocks doc)
-        definition (eps:item blocks (eps:block-name format)))
+;;; Existing references may still use the old Arial definition. Do not edit
+;;; that shared definition when inserting another sheet in the same DWG.
+(defun eps:matching-block (block style / entity ok count)
+  (setq ok T count 0)
+  (vlax-for entity block
+    (if (member (vla-get-ObjectName entity) '("AcDbMText" "AcDbText" "AcDbAttributeDefinition"))
+      (setq count (1+ count)
+            ok (and ok (= (strcase (vla-get-StyleName entity)) (strcase style))))))
+  (and ok (= count 39)))
+
+(defun eps:definition (doc format / blocks definition size style base name n)
+  (setq blocks (vla-get-Blocks doc) style (csfont:ensure "ru")
+        base (eps:block-name format) name base n 0)
+  (while (and (setq definition (eps:item blocks name))
+              (not (eps:matching-block definition style)))
+    (setq n (1+ n) name (strcat base "_CSG_" (itoa n))))
   (if (not definition)
     (progn
       (setq size (eps:size format)
-            definition (vla-Add blocks (eps:xyz 0 0) (eps:block-name format)))
-      (eps:draw-frame definition (eps:style doc) format (cadr size) (caddr size))))
+            definition (vla-Add blocks (eps:xyz 0 0) name))
+      (eps:draw-frame definition style format (cadr size) (caddr size))))
   definition
 )
+
+(defun eps:frame-name (name)
+  (or (wcmatch name "EPSHEET_3_A[0-4]")
+      (and (wcmatch name "EPSHEET_3_A[0-4]_CSG_#*")
+           (not (wcmatch (substr name 18) "*[~0-9]*")))))
 
 (defun eps:reference (layout / entity name found)
   (vlax-for entity (vla-get-Block layout)
     (if (and (= (vla-get-ObjectName entity) "AcDbBlockReference")
              (setq name (vla-get-Name entity))
-             (wcmatch name "EPSHEET_3_A[0-4]"))
+             (eps:frame-name name))
       (setq found entity)))
   found
 )
@@ -161,11 +305,16 @@
           (eps:attributes reference))
 )
 
-(defun eps:set-values (reference values / pair attr pairs-list)
+(defun eps:set-values (reference values) (eps:write-values reference values nil))
+
+(defun eps:write-values (reference values fresh / pair attr pairs-list prefs)
+  (if fresh (setq prefs (csfont:settings)))
   (setq pairs-list (eps:attributes reference))
   (foreach pair values
     (if (setq attr (cdr (assoc (car pair) pairs-list)))
       (progn
+        (if fresh
+          (vla-put-StyleName attr (csfont:ensure (csfont:choice (cdr pair) prefs))))
         (vla-put-TextString attr (cdr pair))
         (if (= (vla-get-MTextAttribute attr) :vlax-true)
           (vla-UpdateMTextAttribute attr)))))
@@ -176,7 +325,7 @@
   (setq definition (eps:definition doc format)
         reference (vla-InsertBlock (vla-get-Block layout) (eps:xyz 0 0)
                                    (vla-get-Name definition) 1.0 1.0 1.0 0.0))
-  (if values (eps:set-values reference values))
+  (if values (eps:write-values reference values T))
   reference
 )
 
@@ -325,7 +474,7 @@
 )
 
 (defun eps:replace (doc layout reference format / previous inserted result)
-  (setq previous (substr (vla-get-Name reference) 11))
+  (setq previous (substr (vla-get-Name reference) 11 2))
   (if (eps:viewport-fits layout (eps:size format))
     (progn
       (setq inserted (eps:insert doc layout format (eps:get-values reference))
@@ -341,7 +490,7 @@
   (if (setq layout (eps:layout doc))
     (if (setq reference (eps:reference layout))
       (progn
-        (setq previous (substr (vla-get-Name reference) 11) format (eps:format previous))
+        (setq previous (substr (vla-get-Name reference) 11 2) format (eps:format previous))
         (if (and (/= format previous)
                  (eps:run doc 'eps:replace (list doc layout reference format)))
           (prompt (strcat "\nФормат изменён на " format ". Данные штампа перенесены."))))
@@ -466,7 +615,7 @@
 (defun eps:view-zone (doc layout / ref size right border entity frames)
   (if (setq ref (eps:reference layout))
     (progn
-      (setq size (eps:size (substr (vla-get-Name ref) 11))
+      (setq size (eps:size (substr (vla-get-Name ref) 11 2))
             right (- (cadr size) 5.0))
       (list (list 20.0 5.0 right (- (caddr size) 5.0))
             (list (- right 185.0) 5.0 right 60.0)))

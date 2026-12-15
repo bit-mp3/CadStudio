@@ -40,15 +40,141 @@
   (if (not (vl-catch-all-error-p value)) value)
 )
 
-(defun cadstudio-eps:style (doc / styles style)
-  (setq styles (vla-get-TextStyles doc)
-        style (cadstudio-eps:item styles "EPSHEET_TEXT"))
-  (if (not style)
+;;; Module-only text styles. Never change TEXTSTYLE, DIMSTYLE or an existing
+;;; user's STYLE. These fonts are preferences, not certificates of compliance.
+(defun csfont:spec (kind)
+  (cond
+    ((= kind "iso") '("CS_ISO_ISOCPEUR" "isocpeur.ttf" "ISOCPEUR" 34))
+    ((= kind "us")  '("CS_US_ROMANS" "romans__.ttf" "RomanS" 34))
+    ((= kind "cn")  '("CS_CN_FANGSONG" "simfang.ttf" "FangSong" 34338))
+    ((= kind "simhei") '("CS_CN_SIMHEI" "simhei.ttf" "SimHei" 34338))
+    ((= kind "in") '("CS_NIRMALA_UI" "Nirmala.ttc" "Nirmala UI" 290))
+    ((= kind "in-ttf") '("CS_NIRMALA_UI" "Nirmala.ttf" "Nirmala UI" 290))
+    ((= kind "arial") '("CS_ARIAL" "arial.ttf" "Arial" 34))
+    (T '("CS_GOST_2304_A" "GOST2304A.ttf" "GOST 2.304 type A" 52258))))
+
+(defun csfont:path (file)
+  (strcase (vl-string-translate "\\" "/" file)))
+
+(defun csfont:compatible (id path spec / data file ext flags face)
+  (setq data (entget id '("ACAD")) file (cdr (assoc 3 data))
+        ext (cdr (cadr (assoc -3 data))) flags (cdr (assoc 1071 ext))
+        face (cdr (assoc 1000 ext)))
+  ;; After SAVEAS group 3 can be empty, with the family retained in ACAD.
+  (and (or (not file) (= file "") (= (strcase file) (strcase (cadr spec)))
+           (= (csfont:path file) (csfont:path path)))
+       (if (and face (/= face "")) (= (strcase face) (strcase (caddr spec)))
+         (and file (/= file "")))
+       (or (not (assoc 4 data)) (= (cdr (assoc 4 data)) ""))
+       (or (not flags) (zerop (logand flags 50331648)))
+       (zerop (logand (cdr (assoc 70 data)) 21))
+       (zerop (cdr (assoc 71 data)))
+       (equal (cdr (assoc 40 data)) 0.0 1e-8)
+       (equal (cdr (assoc 41 data)) 1.0 1e-8)
+       (equal (cdr (assoc 50 data)) 0.0 1e-8)))
+
+(defun csfont:registered (hive spec system user / key family file value)
+  ;; Registry names of TTC collections may list several families.
+  (setq key (strcat hive "\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Fonts")
+        family (caddr spec) file (cadr spec)
+        value (vl-registry-read key (strcat family " (TrueType)")))
+  (if (and (not value) (= family "Nirmala UI"))
+    (setq value (vl-some '(lambda (label)
+      (if (vl-string-search "NIRMALA UI" (strcase label)) (vl-registry-read key label)))
+      (vl-registry-descendents key T))))
+  (if (= (type value) 'STR)
+    (cond
+      ((and system (or (= (strcase value) (strcase file))
+                       (= (csfont:path value) (csfont:path system)))) system)
+      ((and user (= (csfont:path value) (csfont:path user))) user))))
+
+(defun csfont:installed (spec / root system user path)
+  ;; AutoCAD can substitute simplex.shx for a file copied without registration.
+  (if (setq root (getenv "windir"))
+    (setq system (findfile (strcat root "/Fonts/" (cadr spec)))))
+  (if (setq root (getenv "LOCALAPPDATA"))
+    (setq user (findfile (strcat root "/Microsoft/Windows/Fonts/" (cadr spec)))))
+  (if (or system user)
+    (vl-some '(lambda (hive)
+      (setq path (vl-catch-all-apply 'csfont:registered (list hive spec system user)))
+      (if (not (vl-catch-all-error-p path)) path))
+      '("HKEY_CURRENT_USER" "HKEY_LOCAL_MACHINE"))))
+
+(defun csfont:ensure (kind / spec path base name id n)
+  (setq spec (csfont:spec kind))
+  (if (setq path (csfont:installed spec))
     (progn
-      (setq style (vla-Add styles "EPSHEET_TEXT"))
-      (vla-SetFont style "Arial" :vlax-false :vlax-false 204 34)))
-  (vla-get-Name style)
-)
+      (setq base (car spec) name base n 0)
+      (while (and (setq id (tblobjname "STYLE" name)) (not (csfont:compatible id path spec)))
+        (setq n (1+ n) name (strcat base "_" (itoa n))))
+      (if (or id
+              (entmake (list '(0 . "STYLE") '(100 . "AcDbSymbolTableRecord")
+                         '(100 . "AcDbTextStyleTableRecord") (cons 2 name) '(70 . 0)
+                         '(40 . 0.0) '(41 . 1.0) '(50 . 0.0) '(71 . 0) '(42 . 2.5)
+                         (cons 3 (cadr spec)) '(4 . "")
+                         (list -3 (list "ACAD" (cons 1000 (caddr spec)) (cons 1071 (cadddr spec)))))))
+        name (getvar "TEXTSTYLE")))
+    (cond
+      ((= kind "cn") (csfont:ensure "simhei"))
+      ((= kind "in") (csfont:ensure "in-ttf"))
+      ((member kind '("ru" "iso" "us")) (csfont:ensure "arial"))
+      (T (getvar "TEXTSTYLE")))))
+
+;;; Standalone EPLISP and the older ANSI engine have no UTF-8 preferences.
+(defun csfont:settings (/ prefs)
+  (if (and (car (atoms-family 1 '("CADLANG:FONT-SETTINGS")))
+           (setq prefs (vl-catch-all-apply 'cadlang:font-settings nil))
+           (not (vl-catch-all-error-p prefs)))
+    prefs '("ru" "ru")))
+
+(defun csfont:script (code)
+  (cond
+    ((<= 1024 code 1327) "ru")
+    ((or (<= 13312 code 40959) (<= 63744 code 64255)) "cn")
+    ((<= 2304 code 2559) "in")
+    ((or (<= 1536 code 1791) (<= 1872 code 1919) (<= 2208 code 2303)
+         (<= 64336 code 65023) (<= 65136 code 65279)) "arial")))
+
+(defun csfont:choice (s prefs / points script profile lang)
+  (setq profile (car prefs) lang (cadr prefs)
+        points (if s (vl-string->list s)) script (vl-some 'csfont:script points))
+  (cond
+    (script)
+    ((= lang "zh") "cn")
+    ((member lang '("hi" "bn")) "in")
+    ((member lang '("ar" "ur")) "arial")
+    ((= profile "cn") "cn")
+    ((member profile '("iso" "br")) "iso")
+    ((= profile "us")
+      (if (vl-every '(lambda (c) (< c 128)) points) "us" "arial"))
+    (T "ru")))
+
+(defun csfont:style () (csfont:ensure (csfont:choice "" (csfont:settings))))
+
+(defun csfont:for-text (s style / prefs kind)
+  (setq prefs (csfont:settings) kind (csfont:choice s prefs))
+  (if (and style (= kind (csfont:choice "" prefs))) style (csfont:ensure kind)))
+
+(defun csfont:text (space value pt size / obj)
+  (setq obj (vla-AddText space value pt size))
+  (vla-put-StyleName obj (csfont:for-text value nil))
+  obj)
+
+;;; Read preferences once per table. Paint all new row types, including
+;;; blank cells. For existing tables only the newly appended cells change.
+(defun csfont:table (table / prefs kind style)
+  (setq prefs (csfont:settings) kind (csfont:choice "" prefs) style (csfont:ensure kind))
+  (if table (vla-SetTextStyle table 7 style))
+  (list prefs kind style (not table)))
+
+(defun csfont:cell (table row col value state / kind)
+  (vla-SetText table row col value)
+  (setq kind (csfont:choice value (car state)))
+  (cond
+    ((/= kind (cadr state)) (vla-SetCellTextStyle table row col (csfont:ensure kind)))
+    ((cadddr state) (vla-SetCellTextStyle table row col (caddr state)))))
+
+(defun cadstudio-eps:style (doc) (csfont:style))
 
 (defun cadstudio-eps:label (block style title x y width height rotation / obj)
   (setq obj (vla-AddMText block (cadstudio-eps:xyz x y) width title))
@@ -130,22 +256,40 @@
   (cadstudio-eps:label block style (strcat "Формат " format) (- width 22) 2.5 30 2.0 0.0)
 )
 
-(defun cadstudio-eps:definition (doc format / blocks definition size)
-  (setq blocks (vla-get-Blocks doc)
-        definition (cadstudio-eps:item blocks (cadstudio-eps:block-name format)))
+;;; Existing references may still use the old Arial definition. Do not edit
+;;; that shared definition when inserting another sheet in the same DWG.
+(defun cadstudio-eps:matching-block (block style / entity ok count)
+  (setq ok T count 0)
+  (vlax-for entity block
+    (if (member (vla-get-ObjectName entity) '("AcDbMText" "AcDbText" "AcDbAttributeDefinition"))
+      (setq count (1+ count)
+            ok (and ok (= (strcase (vla-get-StyleName entity)) (strcase style))))))
+  (and ok (= count 39)))
+
+(defun cadstudio-eps:definition (doc format / blocks definition size style base name n)
+  (setq blocks (vla-get-Blocks doc) style (csfont:ensure "ru")
+        base (cadstudio-eps:block-name format) name base n 0)
+  (while (and (setq definition (cadstudio-eps:item blocks name))
+              (not (cadstudio-eps:matching-block definition style)))
+    (setq n (1+ n) name (strcat base "_CSG_" (itoa n))))
   (if (not definition)
     (progn
       (setq size (cadstudio-eps:size format)
-            definition (vla-Add blocks (cadstudio-eps:xyz 0 0) (cadstudio-eps:block-name format)))
-      (cadstudio-eps:draw-frame definition (cadstudio-eps:style doc) format (cadr size) (caddr size))))
+            definition (vla-Add blocks (cadstudio-eps:xyz 0 0) name))
+      (cadstudio-eps:draw-frame definition style format (cadr size) (caddr size))))
   definition
 )
+
+(defun cadstudio-eps:frame-name (name)
+  (or (wcmatch name "EPSHEET_3_A[0-4]")
+      (and (wcmatch name "EPSHEET_3_A[0-4]_CSG_#*")
+           (not (wcmatch (substr name 18) "*[~0-9]*")))))
 
 (defun cadstudio-eps:reference (layout / entity name found)
   (vlax-for entity (vla-get-Block layout)
     (if (and (= (vla-get-ObjectName entity) "AcDbBlockReference")
              (setq name (vla-get-Name entity))
-             (wcmatch name "EPSHEET_3_A[0-4]"))
+             (cadstudio-eps:frame-name name))
       (setq found entity)))
   found
 )
@@ -161,11 +305,16 @@
           (cadstudio-eps:attributes reference))
 )
 
-(defun cadstudio-eps:set-values (reference values / pair attr pairs-list)
+(defun cadstudio-eps:set-values (reference values) (cadstudio-eps:write-values reference values nil))
+
+(defun cadstudio-eps:write-values (reference values fresh / pair attr pairs-list prefs)
+  (if fresh (setq prefs (csfont:settings)))
   (setq pairs-list (cadstudio-eps:attributes reference))
   (foreach pair values
     (if (setq attr (cdr (assoc (car pair) pairs-list)))
       (progn
+        (if fresh
+          (vla-put-StyleName attr (csfont:ensure (csfont:choice (cdr pair) prefs))))
         (vla-put-TextString attr (cdr pair))
         (if (= (vla-get-MTextAttribute attr) :vlax-true)
           (vla-UpdateMTextAttribute attr)))))
@@ -176,7 +325,7 @@
   (setq definition (cadstudio-eps:definition doc format)
         reference (vla-InsertBlock (vla-get-Block layout) (cadstudio-eps:xyz 0 0)
                                    (vla-get-Name definition) 1.0 1.0 1.0 0.0))
-  (if values (cadstudio-eps:set-values reference values))
+  (if values (cadstudio-eps:write-values reference values T))
   reference
 )
 
@@ -325,7 +474,7 @@
 )
 
 (defun cadstudio-eps:replace (doc layout reference format / previous inserted result)
-  (setq previous (substr (vla-get-Name reference) 11))
+  (setq previous (substr (vla-get-Name reference) 11 2))
   (if (cadstudio-eps:viewport-fits layout (cadstudio-eps:size format))
     (progn
       (setq inserted (cadstudio-eps:insert doc layout format (cadstudio-eps:get-values reference))
@@ -341,7 +490,7 @@
   (if (setq layout (cadstudio-eps:layout doc))
     (if (setq reference (cadstudio-eps:reference layout))
       (progn
-        (setq previous (substr (vla-get-Name reference) 11) format (cadstudio-eps:format previous))
+        (setq previous (substr (vla-get-Name reference) 11 2) format (cadstudio-eps:format previous))
         (if (and (/= format previous)
                  (cadstudio-eps:run doc 'cadstudio-eps:replace (list doc layout reference format)))
           (prompt (strcat "\nФормат изменён на " format ". Данные штампа перенесены."))))
@@ -466,7 +615,7 @@
 (defun cadstudio-eps:view-zone (doc layout / ref size right border entity frames)
   (if (setq ref (cadstudio-eps:reference layout))
     (progn
-      (setq size (cadstudio-eps:size (substr (vla-get-Name ref) 11))
+      (setq size (cadstudio-eps:size (substr (vla-get-Name ref) 11 2))
             right (- (cadr size) 5.0))
       (list (list 20.0 5.0 right (- (caddr size) 5.0))
             (list (- right 185.0) 5.0 right 60.0)))
@@ -692,7 +841,7 @@
 (defun cadstudio-esp:text (space layer style label point width height / text)
   (setq text (cadstudio-esp:track (vla-AddMText space (vlax-3d-point point) width label)))
   (vla-put-Layer text layer)
-  (vla-put-StyleName text style)
+  (vla-put-StyleName text (csfont:for-text label style))
   (vla-put-AttachmentPoint text 5)
   (vla-put-Height text height)
   (vla-put-InsertionPoint text (vlax-3d-point point))
@@ -831,6 +980,7 @@
           (cadstudio-esp:array vlax-vbDouble (append a b)) index)))
   (vla-put-Layer object layer)
   (vla-put-ContentType object 2)
+  (vla-put-TextStyleName object (csfont:for-text label nil))
   (vla-put-TextString object label)
   (vla-put-ArrowheadType object arrow)
   (vla-put-TextHeight object (* 2.5 factor))
@@ -957,7 +1107,7 @@
   (reverse row)
 )
 
-(defun cadstudio-esp:table (doc point form rows blank factor / layer titles widths table idx r c values item labels)
+(defun cadstudio-esp:table (doc point form rows blank factor / layer titles widths table idx r c values item labels fonts)
   (if (= form "Short")
     (setq titles '("Поз." "Обозначение" "Наименование" "Кол." "Масса ед., кг" "Примечание")
           widths '(10 35 65 10 15 50))
@@ -972,22 +1122,22 @@
   (vla-put-RegenerateTableSuppressed table :vlax-true)
   (vla-put-TitleSuppressed table :vlax-false)
   (vla-put-HeaderSuppressed table :vlax-false)
-  (vla-SetTextStyle table 7 (cadstudio-eps:style doc))
+  (setq fonts (csfont:table table))
   (vla-SetTextHeight table 7 (* 2.5 factor))
   (vla-SetRowHeight table 1 (* (if (= form "Short") 14.0 32.0) factor))
   (setq labels (cons (if (= form "Short") "Спецификация" "Спецификация оборудования, изделий и материалов") titles))
   (if (car (atoms-family 1 '("CADLANG:HEADERS"))) (setq labels (cadlang:headers labels)))
-  (vla-SetText table 0 0 (car labels))
+  (csfont:cell table 0 0 (car labels) fonts)
   (setq idx 0)
   (foreach values (cdr labels)
     (vla-SetColumnWidth table idx (* factor (nth idx widths)))
-    (vla-SetText table 1 idx values)
+    (csfont:cell table 1 idx values fonts)
     (setq idx (1+ idx)))
   (setq r 2)
   (foreach values rows
     (setq c 0)
     (foreach item values
-      (if (/= item "") (vla-SetText table r c item))
+      (if (/= item "") (csfont:cell table r c item fonts))
       (setq c (1+ c)))
     (setq r (1+ r)))
   (vla-put-RegenerateTableSuppressed table :vlax-false)
@@ -1443,7 +1593,7 @@
 )
 
 (defun cadstudio-ept:new-center-text (doc point text / object)
-  (setq object (vla-AddText (cadstudio-esp:space doc) text (vlax-3d-point point) (getvar "TEXTSIZE")))
+  (setq object (csfont:text (cadstudio-esp:space doc) text (vlax-3d-point point) (getvar "TEXTSIZE")))
   (cadstudio-ept:move-center object point)
   object
 )
@@ -1628,7 +1778,7 @@
   (reverse data)
 )
 
-(defun cadstudio-eta:table (doc point theta xs ys rectangles contents / rows cols table i item)
+(defun cadstudio-eta:table (doc point theta xs ys rectangles contents / rows cols table i item fonts)
   (setq rows (1- (length ys)) cols (1- (length xs))
         table (cadstudio-esp:track (vla-AddTable (cadstudio-esp:space doc) (vlax-3d-point point) rows cols
           (- (car ys) (cadr ys)) (- (cadr xs) (car xs)))))
@@ -1637,6 +1787,7 @@
   (vla-put-HeaderSuppressed table :vlax-true)
   (vla-put-Rows table rows)
   (vla-put-Columns table cols)
+  (setq fonts (csfont:table table))
   (if (> cols 1)
     (vl-catch-all-apply 'vla-UnmergeCells (list table 0 0 0 (1- cols))))
   (setq i 0)
@@ -1650,7 +1801,7 @@
   (foreach item rectangles
     (if (or (/= (car item) (caddr item)) (/= (cadr item) (cadddr item)))
       (vla-MergeCells table (car item) (caddr item) (cadr item) (cadddr item))))
-  (foreach item contents (vla-SetText table (caar item) (cadar item) (cdr item)))
+  (foreach item contents (csfont:cell table (caar item) (cadar item) (cdr item) fonts))
   (vla-put-RegenerateTableSuppressed table :vlax-false)
   (if (not (equal theta 0.0 1e-9)) (vla-Rotate table (vlax-3d-point point) theta))
   (vla-Update table)
@@ -1901,6 +2052,7 @@
   (setq object (cadstudio-esp:track (vla-AddMLeader (cadstudio-esp:space doc) (cadstudio-esp:array vlax-vbDouble values) index)))
   (vla-put-Layer object layer)
   (vla-put-ContentType object 2)
+  (vla-put-TextStyleName object (csfont:for-text (vla-get-TextString text) nil))
   (vla-put-TextString object (vla-get-TextString text))
   (vla-put-TextHeight object (vla-get-Height text))
   (vla-put-ArrowheadType object arrow)
@@ -2341,7 +2493,7 @@
                  (setq point (getpoint "\nТочка вставки надписи: ")))
           (entmake
             (list '(0 . "TEXT") (cons 10 (trans point 1 0)) (cons 40 (getvar "TEXTSIZE"))
-                  (cons 7 (getvar "TEXTSTYLE")) (cons 1 label)))))
+                  (cons 7 (csfont:for-text label nil)) (cons 1 label)))))
       (prompt "\nСреди выбранных объектов нет измеряемых кривых.")))
   (princ)
 )
@@ -2493,7 +2645,10 @@
 ;;; cadann:created is dynamically bound for a single operation. On failure,
 ;;; discard only objects created in this invocation, never an older selection.
 (defun cadann:track (obj)
-  (setq cadann:created (cons obj cadann:created)) obj)
+  (setq cadann:created (cons obj cadann:created))
+  ;; Aligned and arc dimensions, including both halves of a split.
+  (vla-put-TextStyle obj (csfont:for-text (vla-get-TextOverride obj) nil))
+  obj)
 
 (defun cadann:run (fn args / doc cadann:created result item)
   (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)))
@@ -2731,12 +2886,16 @@
            (= quoted (strcat "\"" lang "\"")))
     lang))
 
-(defun cadlang:preference (stream key / line pos lang)
+(defun cadlang:preference (stream key / line pos lang quoted)
   (while (and (not lang) (setq line (read-line stream)))
     (setq line (vl-string-trim " \t\r\n{}," line))
     (if (and (setq pos (vl-string-search ":" line)) (> pos 0)
              (= (vl-string-trim " \t" (substr line 1 pos)) (strcat "\"" key "\"")))
-      (setq lang (cadlang:code (vl-string-trim " \t" (substr line (+ pos 2)))))))
+      (setq quoted (vl-string-trim " \t" (substr line (+ pos 2)))
+            lang (if (= key "drawing_profile")
+                   (if (member quoted '("\"ru\"" "\"iso\"" "\"br\"" "\"us\"" "\"cn\""))
+                     (substr quoted 2 (- (strlen quoted) 2)))
+                   (cadlang:code quoted)))))
   lang)
 
 (defun cadlang:language (folder)
@@ -2745,6 +2904,15 @@
     ((cadlang:file (strcat folder "/language.json") 4096 'cadlang:preference '("language")))
     ((cadlang:file (strcat folder "/stamp.json") 262144 'cadlang:preference '("drawing_locale")))
     (T "ru")))
+
+(defun cadlang:font-settings (/ folder lang profile)
+  (if (and (cadlang:unicode) (setq folder (getenv "LOCALAPPDATA")))
+    (progn
+      (setq folder (strcat folder "/SheetStudio")
+            lang (cadlang:language folder)
+            profile (cadlang:file (strcat folder "/stamp.json") 262144
+                                 'cadlang:preference '("drawing_profile")))
+      (list (cond (profile) ((= lang "ru") "ru") (T "iso")) lang))))
 
 ;;; With no locale filter, return all matching tuples so an existing parts
 ;;; list can still be extended after the user switches the drawing language.
@@ -2836,18 +3004,19 @@
     ((= value "") default)
     (T value)))
 
-(defun cadoff:row (table r values / col cell)
+(defun cadoff:row (table r values fonts / col cell)
   (setq col 0)
   (foreach cell values
-    (if (/= cell "") (vla-SetText table r col (cadoff:literal cell)))
+    (if (/= cell "") (csfont:cell table r col (cadoff:literal cell) fonts))
     (setq col (1+ col))))
 
-(defun cadoff:table (doc pt scale title headers widths n values / table col width r row)
+(defun cadoff:table (doc pt scale title headers widths n values / table col width r row fonts)
   (setq table (cadoff:track (vla-AddTable (cadoff:space doc)
               (vlax-3d-point pt) (+ 2 n) (length widths) (* scale 8.0) (* scale 20.0))))
   (vla-put-RegenerateTableSuppressed table :vlax-true)
   (vla-put-TitleSuppressed table :vlax-false)
   (vla-put-HeaderSuppressed table :vlax-false)
+  (setq fonts (csfont:table table))
   (vla-SetTextHeight table 7 (* scale 2.5))
   (vla-SetTextHeight table 2 (* scale 3.5))
   (vla-SetRowHeight table 0 (* scale 11.0))
@@ -2856,11 +3025,11 @@
   (foreach width widths
     (vla-SetColumnWidth table col (* scale width))
     (setq col (1+ col)))
-  (vla-SetText table 0 0 (cadoff:literal title))
-  (cadoff:row table 1 headers)
+  (csfont:cell table 0 0 (cadoff:literal title) fonts)
+  (cadoff:row table 1 headers fonts)
   (setq r 2)
   (foreach row values
-    (cadoff:row table r row)
+    (cadoff:row table r row fonts)
     (setq r (1+ r)))
   (vla-put-RegenerateTableSuppressed table :vlax-false)
   (vla-Update table)
@@ -2903,7 +3072,7 @@
     (cadoff:run 'cadoff:table (list (trans pt 1 0) scale title headers widths n nil)))
   (princ))
 
-(defun cadoff:standards (doc / entry obj)
+(defun cadoff:standards (doc / entry obj style data)
   (foreach entry '(("ЧР_Рамки" 7 50) ("ЧР_Текст" 7 25) ("ЧР_Размеры" 7 25)
                    ("ЧР_Оси" 1 18) ("ЧР_Таблицы" 7 25) ("ЧР_Примечания" 7 25))
     (if (not (tblsearch "LAYER" (car entry)))
@@ -2911,15 +3080,15 @@
         (setq obj (cadoff:track (vla-Add (vla-get-Layers doc) (car entry))))
         (vla-put-Color obj (cadr entry))
         (vla-put-Lineweight obj (caddr entry)))))
-  (if (not (tblsearch "STYLE" "ЧР_Текст"))
-    (progn
-      (setq obj (cadoff:track (vla-Add (vla-get-TextStyles doc) "ЧР_Текст")))
-      (vla-SetFont obj "Arial" :vlax-false :vlax-false 204 34)
-      (vla-put-Height obj 0.0)))
+  (setq style (csfont:style))
   (if (not (tblsearch "DIMSTYLE" "ЧР_Размеры"))
     (progn
       (setq obj (cadoff:track (vla-Add (vla-get-DimStyles doc) "ЧР_Размеры")))
-      (vla-CopyFrom obj (vla-get-ActiveDimStyle doc))))
+      (vla-CopyFrom obj (vla-get-ActiveDimStyle doc))
+      ;; Only the new dimension style receives a text style reference.
+      (setq data (entget (tblobjname "DIMSTYLE" "ЧР_Размеры")))
+      (if (assoc 340 data)
+        (entmod (subst (cons 340 (tblobjname "STYLE" style)) (assoc 340 data) data)))))
   (prompt (strcat "\nДобавлено слоёв и стилей " (itoa (length cadoff:created))
                   ". Существующие настройки не изменены.")))
 
@@ -2967,6 +3136,7 @@
 (defun cadoff:note (doc pt scale value / obj)
   (setq obj (cadoff:track (vla-AddMText (cadoff:space doc)
               (vlax-3d-point pt) (* scale 130.0) (cadoff:literal value))))
+  (vla-put-StyleName obj (csfont:for-text value nil))
   (vla-put-Height obj (* scale 2.5))
   (vla-put-AttachmentPoint obj 1)
   (vla-put-InsertionPoint obj (vlax-3d-point pt))
@@ -3720,7 +3890,7 @@
 
 (defun cadprod:text (pt content / size)
   (setq size (cadprod:positive "Высота текста" (getvar "TEXTSIZE")))
-  (cadprod:run 'vla-AddText
+  (cadprod:run 'csfont:text
     (list (cadprod:space) content (vlax-3d-point (trans pt 1 0)) size)))
 
 (defun cadprod:result (content / pt)
@@ -3939,12 +4109,12 @@
     (list (nth 0 item) (nth 1 item) (nth 2 item) (nth 3 item) (nth 4 item)
           (nth 5 item) qty (nth 6 item) (nth 7 item))))
 
-(defun cadprod:populate (table start groups / cols group col value)
+(defun cadprod:populate (table start groups style / cols group col value)
   (setq cols (vla-get-Columns table))
   (foreach group groups
     (setq col 0)
     (foreach value (cadprod:row group cols)
-      (vla-SetText table start col value)
+      (csfont:cell table start col value style)
       (setq col (1+ col)))
     (setq start (1+ start)))
   (vla-Update table))
@@ -3957,29 +4127,31 @@
     (progn (vla-Delete table) (prompt (vl-catch-all-error-message result)) nil)
     T))
 
-(defun cadprod:format-table (table groups factor / col width label labels)
+(defun cadprod:format-table (table groups factor / col width label labels fonts)
   (vla-put-RegenerateTableSuppressed table :vlax-true)
   (vla-put-TitleSuppressed table :vlax-false)
   (vla-put-HeaderSuppressed table :vlax-false)
+  (setq fonts (csfont:table table))
   (vla-SetTextHeight table 7 (* 2.5 factor))
   (setq labels '("Спецификация изделий" "Поз." "Наименование" "Обозначение" "Код"
                  "Поставщик" "Ед. изм." "Кол." "Масса ед., кг" "Примечание"))
   (if (car (atoms-family 1 '("CADLANG:HEADERS"))) (setq labels (cadlang:headers labels)))
-  (vla-SetText table 0 0 (car labels))
+  (csfont:cell table 0 0 (car labels) fonts)
   (setq col 0)
   (foreach label (cdr labels)
     (setq width (nth col '(16 68 42 23 40 20 15 30 40)))
     (vla-SetColumnWidth table col (* factor width))
-    (vla-SetText table 1 col label)
+    (csfont:cell table 1 col label fonts)
     (setq col (1+ col)))
-  (cadprod:populate table 2 groups)
+  (cadprod:populate table 2 groups fonts)
   (vla-put-RegenerateTableSuppressed table :vlax-false)
   (vla-Update table))
 
-(defun cadprod:append-table (table groups / start count result)
+(defun cadprod:append-table (table groups / start count result style)
+  (setq style (csfont:table nil))
   (setq start (vla-get-Rows table) count (length groups))
   (vla-InsertRows table start (vla-GetRowHeight table (1- start)) count)
-  (setq result (vl-catch-all-apply 'cadprod:populate (list table start groups)))
+  (setq result (vl-catch-all-apply 'cadprod:populate (list table start groups style)))
   (if (vl-catch-all-error-p result)
     (progn
       (vla-DeleteRows table start count)

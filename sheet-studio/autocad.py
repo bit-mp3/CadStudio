@@ -10,6 +10,7 @@ import time
 import uuid
 
 from drawing import TERMS, frame_spec, term
+from gost_font import DrawingFonts, restore_styles, write_styles
 from stamp import ANSI_PAPER, GOST_EXTENDED, HEIGHTS, ISO_PAPER, REVISION_LABELS, WIDTHS, new_stamp, paper_size, validate
 from stamp_forms import FORM_FIELDS, FORM_PEOPLE, FORM_REVISIONS, GEOMETRY, form_geometry
 
@@ -19,7 +20,7 @@ FRAME_PREFIX = "SHEET_STUDIO_FRAME_"
 FRAME_LABEL_MARKER = "_FORMAT_"
 SPDS_FRAME_MARKER = "_SPDS1"
 VIEWPORT_LAYER = "EPSHEET_VIEWPORTS"
-EPS_FRAME = re.compile(r"EPSHEET_3_A[0-4]$", re.I)
+EPS_FRAME = re.compile(r"EPSHEET_3_A[0-4](?:_CSG_[0-9]+)?$", re.I)
 MEDIA = re.compile(r"\((\d+(?:\.\d+)?)_x_(\d+(?:\.\d+)?)_(MM|IN|INCH|INCHES)\)", re.I)
 PAPER_FORMATS = {**ISO_PAPER, **ANSI_PAPER}
 REJECTED_CALLS = (-2147418111, -2147417846)
@@ -484,37 +485,8 @@ def title_style(doc):
 
 
 def _drawing_text_style(doc, stamp):
-    """Choose a local Unicode font for new foreign-language objects only."""
-    locale = (stamp or {}).get("drawing_locale", "ru")
-    if locale == "ru" or not os.environ.get("WINDIR"):
-        return None
-    filename, typeface = {
-        "zh": ("simhei.ttf", "SimHei"),
-        "bn": ("Nirmala.ttc", "Nirmala UI"),
-        "hi": ("Nirmala.ttc", "Nirmala UI"),
-    }.get(locale, ("arial.ttf", "Arial"))
-    path = Path(os.environ["WINDIR"]) / "Fonts" / filename
-    if not path.is_file():
-        return None
-    name = "CadStudio_" + typeface.replace(" ", "_")
-    styles = getattr(doc, "TextStyles", None)
-    if styles is None:
-        return None
-    style = get_item(styles, name)
-    if style is not None:
-        # A similarly named customer style must never be redefined.
-        font = basename(str(getattr(style, "FontFile", "")))
-        return name if font.casefold() == filename.casefold() else None
-    style = styles.Add(name)
-    try:
-        style.FontFile = str(path)
-        style.SetFont(typeface, False, False, 1, 0)
-    except Exception:
-        # Some older releases cannot load TrueType collections. Keep the
-        # drawing's current font in that case, without changing TEXTSTYLE.
-        style.Delete()
-        return None
-    return name
+    """Retained for callers that ask for the drawing's default text style."""
+    return DrawingFonts(doc, stamp).for_locale((stamp or {}).get("drawing_locale", "ru"))
 
 
 def _stamp_size(stamp):
@@ -522,9 +494,11 @@ def _stamp_size(stamp):
     return sum(widths), sum(heights)
 
 
-def set_stamp_cells(table, stamp):
+def set_stamp_cells(table, stamp, fonts=None, base=None):
     for cell in form_geometry(stamp)["cells"]:
         table.SetText(cell["r"], cell["c"], text_for_cad(cell["text"]))
+        if fonts is not None:
+            fonts.set_cell(table, cell["r"], cell["c"], cell["text"], base)
 
 
 def _revision_header_row(form):
@@ -570,9 +544,8 @@ def make_table(doc, layout, stamp, right, bottom):
             table.UnmergeCells(0, 0, 0, len(widths) - 1)
         except Exception:
             pass
-        text_style = _drawing_text_style(doc, stamp)
-        if text_style:
-            table.SetTextStyle(7, text_style)
+        fonts = DrawingFonts(doc, stamp)
+        base = fonts.table_style(table, stamp.get("drawing_locale", "ru"))
         table.SetTextHeight(7, 2.0)
         table.HorzCellMargin = .33
         table.VertCellMargin = .28
@@ -592,7 +565,7 @@ def make_table(doc, layout, stamp, right, bottom):
         for i, mm in enumerate(heights):
             table.SetRowHeight(i, mm)
         set_stamp_grid_weights(table, geometry, stamp.get("form", 3))
-        set_stamp_cells(table, stamp)
+        set_stamp_cells(table, stamp, fonts, base)
         table.RegenerateTableSuppressed = False
         table.Update()
         table.InsertionPoint = xyz(right - table.Width, bottom + table.Height)
@@ -604,7 +577,7 @@ def make_table(doc, layout, stamp, right, bottom):
         raise
 
 
-def fill_existing_stamp(table, stamp):
+def fill_existing_stamp(table, stamp, *, doc=None):
     geometry = form_geometry(stamp)
     if (table.Rows, table.Columns) != (len(geometry["heights"]), len(geometry["widths"])):
         raise CadError("У выделенной таблицы другая форма основной надписи.")
@@ -615,14 +588,17 @@ def fill_existing_stamp(table, stamp):
         new = text_for_cad(cell["text"])
         if old != new:
             changes.append((row, col, old, new))
-    if not changes:
+    fonts = DrawingFonts(doc if doc is not None else getattr(table, "Document", None), stamp)
+    styles = fonts.cell_changes(table, ((c["r"], c["c"], c["text"]) for c in geometry["cells"]))
+    if not changes and not styles:
         return
     heights = [table.GetRowHeight(row) for row in range(table.Rows)]
     widths = [table.GetColumnWidth(col) for col in range(table.Columns)]
     original_size = table.Height, table.Width
-    written = []
+    written, style_undo = [], []
     try:
         table.RegenerateTableSuppressed = True
+        write_styles(styles, style_undo)
         for row, col, old, new in changes:
             written.append((row, col, old))
             table.SetText(row, col, new)
@@ -637,6 +613,7 @@ def fill_existing_stamp(table, stamp):
             table.RegenerateTableSuppressed = True
             for row, col, value in reversed(written):
                 table.SetText(row, col, value)
+            restore_styles(style_undo)
             for col, width in enumerate(widths):
                 if abs(table.GetColumnWidth(col) - width) > .001:
                     table.SetColumnWidth(col, width)
@@ -649,7 +626,7 @@ def fill_existing_stamp(table, stamp):
         raise
 
 
-def fill_at_corner(table, stamp, right, bottom):
+def fill_at_corner(table, stamp, right, bottom, *, doc=None):
     low, high = table.GetBoundingBox()
     width, height = _stamp_size(stamp)
     if abs(high[0]-low[0]-width) > .05 or abs(high[1]-low[1]-height) > .05:
@@ -664,7 +641,7 @@ def fill_at_corner(table, stamp, right, bottom):
             low, high = table.GetBoundingBox()
             if abs(high[0]-right) > .05 or abs(low[1]-bottom) > .05:
                 raise CadError("Не удалось совместить штамп с углом рамки.")
-        fill_existing_stamp(table, stamp)
+        fill_existing_stamp(table, stamp, doc=doc)
     except BaseException:
         if move:
             table.Move(new_corner, old_corner)
@@ -1033,7 +1010,7 @@ def _bulk_size_matches(table, sizes):
 
 def _bulk_restore(written):
     failed = False
-    for table, sizes, touched in reversed(written):
+    for table, sizes, touched, style_undo in reversed(written):
         try:
             table.RegenerateTableSuppressed = True
             for row, col, old in reversed(touched):
@@ -1042,6 +1019,10 @@ def _bulk_restore(written):
                         table.SetText(row, col, old)
                 except Exception:
                     failed = True
+            try:
+                restore_styles(style_undo)
+            except Exception:
+                failed = True
             for values, get, put in ((sizes[1], table.GetColumnWidth, table.SetColumnWidth),
                                      (sizes[0], table.GetRowHeight, table.SetRowHeight)):
                 for index, value in enumerate(values):
@@ -1080,11 +1061,14 @@ def _bulk_write(doc, plans, expected):
     except Exception as error:
         raise CadError("Не удалось начать группу отмены. Подписи не изменены.") from error
     try:
+        fonts = DrawingFonts(doc)
         for table, sizes, changes in plans:
             _check_bulk_document(doc, expected)
-            touched = []
-            written.append((table, sizes, touched))
+            touched, style_undo = [], []
+            written.append((table, sizes, touched, style_undo))
             table.RegenerateTableSuppressed = True
+            styles = fonts.cell_changes(table, ((r, c, value) for r, c, _, value in changes))
+            write_styles(styles, style_undo)
             for row, col, old, new in changes:
                 if table.GetText(row, col) != old:
                     raise CadError("Содержимое штампа изменилось. Обнови ведомость.")
@@ -1164,14 +1148,16 @@ def renumber(handles, first, expected, *, kind="stamp"):
         if len(set(handles)) != len(handles) or any(handle not in layouts for handle in handles):
             raise CadError("Набор листов изменился. Обнови ведомость.")
         changes = []
+        fonts = DrawingFonts(doc)
         if kind == "volume":
             for offset, handle in enumerate(handles):
                 _, _, attribute = sheet_objects(layouts[handle], include_volume=True)
                 if attribute is None:
                     raise CadError("На одном из выбранных листов нет поля «Номер в томе». Добавь его через «Форматки».")
+                changes.extend(fonts.attribute_change(attribute, str(first + offset)))
                 changes.append((setattr, (attribute, "TextString"), attribute.TextString, str(first + offset)))
         else:
-            changes = stamp_number_changes(layouts, handles, first)
+            changes = stamp_number_changes(layouts, handles, first, fonts=fonts)
         written = []
         doc.StartUndoMark()
         try:
@@ -1188,7 +1174,7 @@ def renumber(handles, first, expected, *, kind="stamp"):
         return book_data(doc)
 
 
-def stamp_number_changes(layouts, handles, first):
+def stamp_number_changes(layouts, handles, first, *, fonts=None):
     changes = []
     stamps = {handle: stamp_object(layout) for handle, layout in layouts.items()}
     total = sum(item is not None for item, _ in stamps.values())
@@ -1203,6 +1189,9 @@ def stamp_number_changes(layouts, handles, first):
                     cell = fields[key]
                     coords = (cell["r"], cell["c"])
                     old = item.GetText(*coords)
+                    if fonts:
+                        styles = fonts.cell_changes(item, [(*coords, item.GetText(*coords))])
+                        changes.extend(styles)
                     changes.append((item.SetText, coords, old, _field_prefix(cell, old) + value))
         elif kind == "block":
             attrs = {a.TagString.upper(): a for a in item.GetAttributes()}
@@ -1210,6 +1199,8 @@ def stamp_number_changes(layouts, handles, first):
                 attr = attrs.get(key)
                 if attr is None:
                     raise CadError("У одного из штампов отсутствуют поля нумерации.")
+                if fonts:
+                    changes.extend(fonts.attribute_change(attr, value))
                 changes.append((setattr, (attr, "TextString"), attr.TextString, value))
         else:
             raise CadError("На одном из выбранных листов отсутствует поддерживаемый штамп.")
@@ -1256,9 +1247,8 @@ def insert_register(expected, layout_target=None, *, stamp=None):
             table.RegenerateTableSuppressed = True
             table.TitleSuppressed = False
             table.HeaderSuppressed = False
-            text_style = _drawing_text_style(doc, stamp)
-            if text_style:
-                table.SetTextStyle(7, text_style)
+            fonts = DrawingFonts(doc, stamp)
+            base = fonts.table_style(table, (stamp or {}).get("drawing_locale", "ru"))
             table.SetTextHeight(7, 2.5)
             for col, size in enumerate((16, available - 54, 38)):
                 table.SetColumnWidth(col, size)
@@ -1268,6 +1258,8 @@ def insert_register(expected, layout_target=None, *, stamp=None):
             for i, row in enumerate(rows, 2):
                 table.SetText(i, 0, row["number"])
                 table.SetText(i, 1, row["name"])
+                fonts.set_cell(table, i, 0, row["number"], base)
+                fonts.set_cell(table, i, 1, row["name"], base)
             table.RegenerateTableSuppressed = False
             table.Update()
             # Wrapped text can expand rows beyond the initial estimate.
@@ -1298,26 +1290,42 @@ def table_at_stamp_area(block, left, top, width, height, *, exclude_id=None):
     return False
 
 
-def fill_eplisp(block, stamp):
+def fill_eplisp(block, stamp, *, doc=None):
     attrs = {attr.TagString.upper(): attr for attr in block.GetAttributes()}
     if not ATTRS.keys() <= attrs.keys():
         raise CadError("У рамки eplisp другой набор атрибутов.")
     values = role_values(stamp)
     previous = {tag: attr.TextString for tag, attr in attrs.items() if tag in values}
+    fonts = DrawingFonts(doc if doc is not None else getattr(block, "Document", None), stamp)
+    style_undo = []
     try:
         for tag in previous:
             attr = attrs[tag]
+            write_styles(fonts.attribute_change(attr, values[tag]), style_undo)
             attr.TextString = text_for_cad(values[tag]) if attr.MTextAttribute else values[tag].replace("\n", " ")
             if attr.MTextAttribute:
                 attr.UpdateMTextAttribute()
         block.Update()
     except BaseException:
+        failed = False
+        try:
+            restore_styles(style_undo)
+        except Exception:
+            failed = True
         for tag, value in previous.items():
-            attr = attrs[tag]
-            attr.TextString = value
-            if attr.MTextAttribute:
-                attr.UpdateMTextAttribute()
-        block.Update()
+            try:
+                attr = attrs[tag]
+                attr.TextString = value
+                if attr.MTextAttribute:
+                    attr.UpdateMTextAttribute()
+            except Exception:
+                failed = True
+        try:
+            block.Update()
+        except Exception:
+            failed = True
+        if failed:
+            raise CadError("Не все атрибуты удалось восстановить. Проверь рамку и отмени операцию в AutoCAD.")
         raise
 
 
@@ -1425,12 +1433,50 @@ def copy_frame_attributes(original, replacement):
             attr.TextString = values[tag]
 
 
+def _frame_fonts(doc, caption, numbered, gost, stamp=None):
+    if not caption and not numbered:
+        return None, None
+    fonts = DrawingFonts(doc, stamp)
+    common = fonts.for_locale()
+    caption_style = fonts.for_text(term(stamp, "Формат")) if gost and caption else common
+    return common, caption_style
+
+
+def _frame_font_matches(block, caption, numbered, common, caption_style):
+    """Never restyle shared definitions, even ones created by this module."""
+    has_caption = has_volume = False
+    for i in range(block.Count):
+        entity = block.Item(i)
+        if entity.ObjectName in ("AcDbText", "AcDbMText"):
+            if not caption_style or entity.StyleName.casefold() != caption_style.casefold():
+                return False
+            has_caption = True
+        elif entity.ObjectName == "AcDbAttributeDefinition":
+            if (entity.TagString.upper() != "VOLUME_NUMBER"
+                    or entity.StyleName.casefold() != common.casefold()):
+                return False
+            has_volume = True
+    return has_caption == bool(caption) and has_volume == numbered
+
+
+def _frame_definition(doc, base, caption, numbered, common, caption_style):
+    end = "_VOLUME" if numbered else ""
+    if not common:
+        return base + end, get_item(doc.Blocks, base + end)
+    # Same suffix convention as the in-process .NET frame command.
+    for index in range(1000):
+        name = base + "_" + common + (f"_D{index}" if index else "") + end
+        block = get_item(doc.Blocks, name)
+        if block is None or _frame_font_matches(block, caption, numbered, common, caption_style):
+            return name, block
+    raise CadError("Не удалось подобрать свободное имя блока рамки.")
+
+
 def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, numbered=False, stamp=None):
     left, bottom, right, top = bounds
     frame_name = frame_block_name(width, height, bounds, caption, gost=gost, stamp=stamp)
-    if numbered:
-        frame_name += "_VOLUME"
-    definition = get_item(doc.Blocks, frame_name)
+    common, caption_style = _frame_fonts(doc, caption, numbered, gost, stamp)
+    frame_name, definition = _frame_definition(doc, frame_name, caption, numbered, common, caption_style)
     created = definition is None
     if created:
         definition = doc.Blocks.Add(xyz(0, 0), frame_name)
@@ -1446,6 +1492,8 @@ def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, n
                 lines.extend([((x - 14, y), (x - 14, y - 6)), ((x - 14, y - 6), (x, y - 6))])
                 pt = xyz(x - 7, y - 3)
                 field = definition.AddAttribute(2.5, 0, term(stamp, "Номер в томе"), pt, "VOLUME_NUMBER", "")
+                if common:
+                    field.StyleName = common
                 field.Alignment = 10  # acAlignmentMiddleCenter
                 field.TextAlignmentPoint = pt
             weight = frame_spec(stamp, width, height)[4] if stamp is not None else (50 if gost else 35)
@@ -1475,10 +1523,8 @@ def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, n
                     point = xyz(width - right - x_inset, height - top - y_inset - (6 if numbered else 0))
                     alignment = ALIGN_TOP_RIGHT
                 label = definition.AddText(caption, point, text_height)
-                if gost:
-                    text_style = _drawing_text_style(doc, stamp)
-                    if text_style:
-                        label.StyleName = text_style
+                if caption_style:
+                    label.StyleName = caption_style
                 label.Alignment = alignment
                 label.TextAlignmentPoint = point
                 if gost:
@@ -1508,15 +1554,15 @@ def add_frame(doc, layout, width, height, bounds, caption=None, *, gost=False, n
 def prepare_frame(doc, layout, width, height, bounds, framed, previous_name,
                   *, caption_settings, gost, separate, stamp=None):
     caption = None
-    expected_frame = frame_block_name(width, height, bounds, gost=gost, stamp=stamp)
+    numbered = previous_name.endswith("_VOLUME")
     if separate or gost or FRAME_LABEL_MARKER in previous_name or _frame_suffix(stamp):
-        if (not separate and previous_name.startswith(expected_frame + FRAME_LABEL_MARKER)
-                and not re.search(r"_P[A-Z]+_L[A-Z]{2}(?:_VOLUME)?$", previous_name)):
-            expected_frame = previous_name
-        else:
-            caption = frame_caption(width, height, caption_settings)
-            expected_frame = frame_block_name(width, height, bounds, caption, gost=gost, stamp=stamp)
-    same_definition = previous_name in (expected_frame, expected_frame + "_VOLUME")
+        caption = frame_caption(width, height, caption_settings)
+    same_definition = False
+    if framed is not None:
+        base = frame_block_name(width, height, bounds, caption, gost=gost, stamp=stamp)
+        common, caption_style = _frame_fonts(doc, caption, numbered, gost, stamp)
+        expected_frame, _ = _frame_definition(doc, base, caption, numbered, common, caption_style)
+        same_definition = previous_name == expected_frame
     replace_frame = framed is not None and (not same_definition or not frame_is_aligned(framed))
     if replace_frame:
         _check_layer(doc, framed)
@@ -1625,7 +1671,7 @@ def selected_stamp(doc, stamp, layout):
     _check_stamp_shape(table)
     _check_layer(doc, table)
     # Keep the revision grid and role cells as defined by this form.
-    fill_existing_stamp(table, stamp)
+    fill_existing_stamp(table, stamp, doc=doc)
 
 
 def apply(stamp, mode, target, document_id=None, *, content=None, page_setup=None, inherit_previous=False,
@@ -1708,7 +1754,7 @@ def apply(stamp, mode, target, document_id=None, *, content=None, page_setup=Non
                         raise CadError("На листе объединённая рамка eplisp. Чтобы вставить отдельную рамку, создай новый лист.")
                     if mode == "configured" or not include_stamp or stamp.get("form", 3) != 3:
                         raise CadError("На этом листе рамка eplisp. Для других размеров создай отдельный лист.")
-                    fill_eplisp(eplisp, stamp)
+                    fill_eplisp(eplisp, stamp, doc=doc)
                     action = "Штамп eplisp обновлён" if content == "stamp" else "Обновлены поля существующей рамки eplisp"
                 else:
                     width, height = info.get("width"), info.get("height")
@@ -1766,9 +1812,12 @@ def apply(stamp, mode, target, document_id=None, *, content=None, page_setup=Non
                                for e in other_tables):
                             raise CadError("В углу листа уже есть таблица. Выдели её в AutoCAD и выбери «Заполнить выделенный штамп».")
                         if content == "stamp" and current is not None and table_form(current) == stamp.get("form", 3):
-                            fill_at_corner(current, stamp, anchor_right, bottom)
+                            fill_at_corner(current, stamp, anchor_right, bottom, doc=doc)
                         elif content != "frame_stamp" or current is None or not stamp_matches(current, stamp, anchor_right, bottom):
                             table = make_table(doc, layout, stamp, anchor_right, bottom)
+                        else:
+                            # Same text is a common case when upgrading an existing stamp.
+                            fill_existing_stamp(current, stamp, doc=doc)
                     if content == "stamp":
                         action = "Штамп обновлён" if current is not None else "Штамп вставлен"
                     else:

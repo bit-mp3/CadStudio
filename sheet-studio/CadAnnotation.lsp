@@ -16,7 +16,10 @@
 ;;; cadann:created is dynamically bound for a single operation. On failure,
 ;;; discard only objects created in this invocation, never an older selection.
 (defun cadann:track (obj)
-  (setq cadann:created (cons obj cadann:created)) obj)
+  (setq cadann:created (cons obj cadann:created))
+  ;; Aligned and arc dimensions, including both halves of a split.
+  (vla-put-TextStyle obj (csfont:for-text (vla-get-TextOverride obj) nil))
+  obj)
 
 (defun cadann:run (fn args / doc cadann:created result item)
   (setq doc (vla-get-ActiveDocument (vlax-get-acad-object)))

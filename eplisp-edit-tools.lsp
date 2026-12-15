@@ -421,7 +421,7 @@
 )
 
 (defun ept:new-center-text (doc point text / object)
-  (setq object (vla-AddText (esp:space doc) text (vlax-3d-point point) (getvar "TEXTSIZE")))
+  (setq object (csfont:text (esp:space doc) text (vlax-3d-point point) (getvar "TEXTSIZE")))
   (ept:move-center object point)
   object
 )

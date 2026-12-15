@@ -260,7 +260,7 @@ internal sealed class SheetPanel : Grid, IDisposable
             {
                 _toolBridgeReady = true;
                 if (_web?.CoreWebView2 is { } core && IsFramePage(args.Source))
-                    PostFrameMessage(core, new { action = "frame-placement-ready", numbering = true, paperRepair = true, pdfPageSetup = true });
+                    PostFrameMessage(core, new { action = "frame-placement-ready", numbering = true, paperRepair = true, pdfPageSetup = true, gostFrame = true });
             }
             else if (nameOfAction == "place-frame" && _dialog && _toolBridgeReady && IsFramePage(args.Source)
                 && _web?.CoreWebView2 is { } frameCore && message.TryGetProperty("request", out var frameRequest)

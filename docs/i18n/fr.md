@@ -137,7 +137,9 @@ Le ruban comporte 73 entrées, dont le bouton de la palette. La recherche dans l
 
 ### Centre de mise à jour
 
-**CadStudio 1.8.0** nécessite le programme d’installation complet. Dans la version 1.7.0, ouvrez le Centre de mise à jour depuis la zone de notification de Windows. Pour les versions antérieures, téléchargez le programme complet via le lien en haut de page. L’icône apparaît dans la zone de notification au lancement de l’éditeur dans AutoCAD. Elle reste accessible après la fermeture d’AutoCAD. Vous pouvez aussi passer par **Démarrer > CadStudio > CadStudio Centre de mise à jour**.
+La version 1.8.1 adapte les outils à la taille de la fenêtre et ajoute une coupe cotée de la gaine. Pour les nouvelles annotations, le logiciel choisit une police installée sous Windows selon le profil du dessin et l’écriture. Les polices sont fournies séparément.
+
+**CadStudio 1.8.1** nécessite le programme d’installation complet. Dans la version 1.7.0, ouvrez le Centre de mise à jour depuis la zone de notification de Windows. Pour les versions antérieures, téléchargez le programme complet via le lien en haut de page. L’icône apparaît dans la zone de notification au lancement de l’éditeur dans AutoCAD. Elle reste accessible après la fermeture d’AutoCAD. Vous pouvez aussi passer par **Démarrer > CadStudio > CadStudio Centre de mise à jour**.
 
 1. CadStudio interroge GitHub une fois par jour sans transmettre de données de vos dessins. Vous pouvez désactiver **Vérifier chaque jour** et cliquer à tout moment sur **Vérifier les mises à jour**.
 2. Choisissez **Feuilles et cartouches**, **Ventilation**, **Surfaces des pièces** ou **Langues**. Cliquez sur **Télécharger** pour enregistrer le programme d’installation du composant choisi et l’utiliser hors ligne. Si un composant commun change, utilisez la version complète.

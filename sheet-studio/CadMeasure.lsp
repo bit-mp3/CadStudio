@@ -46,7 +46,7 @@
                  (setq point (getpoint "\nТочка вставки надписи: ")))
           (entmake
             (list '(0 . "TEXT") (cons 10 (trans point 1 0)) (cons 40 (getvar "TEXTSIZE"))
-                  (cons 7 (getvar "TEXTSTYLE")) (cons 1 label)))))
+                  (cons 7 (csfont:for-text label nil)) (cons 1 label)))))
       (prompt "\nСреди выбранных объектов нет измеряемых кривых.")))
   (princ)
 )

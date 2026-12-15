@@ -18,7 +18,7 @@ from zipfile import ZipFile
 
 
 def imports():
-    import autocad, pythoncom, pywintypes, win32api, win32process, win32gui, win32event
+    import autocad, gost_font, pythoncom, pywintypes, win32api, win32process, win32gui, win32event
     import win32com.client
     import server, room_area, vent_commands, build_ribbon, ribbon_map
     assert sys.flags.isolated
@@ -66,7 +66,7 @@ def verify(bundle):
     for name in ("Start.lsp","Bridge.lsp","CadStudio.lsp"):
         assert (files/"legacy"/name).read_text(encoding="cp1251")
     assert (files/"legacy"/"vent_import.lsp").read_text(encoding="cp1251") == (files/"app"/"vent_import.lsp").read_text(encoding="utf-8-sig")
-    for name in ("vent-blocks.js","vent-blocks.css","vent-check.js","vent-check.css","vent_scan.py","vent_rules.py","vent_review.py"):
+    for name in ("gost_font.py","vent-blocks.js","vent-blocks.css","vent-check.js","vent-check.css","vent_scan.py","vent_rules.py","vent_review.py"):
         assert (files/"app"/name).stat().st_size>0
     tray=files/"tray"/"CadStudio.Tray.exe"
     subprocess.run([tray,"--check"], check=True, timeout=15)

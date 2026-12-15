@@ -156,7 +156,7 @@
   (reverse data)
 )
 
-(defun eta:table (doc point theta xs ys rectangles contents / rows cols table i item)
+(defun eta:table (doc point theta xs ys rectangles contents / rows cols table i item fonts)
   (setq rows (1- (length ys)) cols (1- (length xs))
         table (esp:track (vla-AddTable (esp:space doc) (vlax-3d-point point) rows cols
           (- (car ys) (cadr ys)) (- (cadr xs) (car xs)))))
@@ -165,6 +165,7 @@
   (vla-put-HeaderSuppressed table :vlax-true)
   (vla-put-Rows table rows)
   (vla-put-Columns table cols)
+  (setq fonts (csfont:table table))
   (if (> cols 1)
     (vl-catch-all-apply 'vla-UnmergeCells (list table 0 0 0 (1- cols))))
   (setq i 0)
@@ -178,7 +179,7 @@
   (foreach item rectangles
     (if (or (/= (car item) (caddr item)) (/= (cadr item) (cadddr item)))
       (vla-MergeCells table (car item) (caddr item) (cadr item) (cadddr item))))
-  (foreach item contents (vla-SetText table (caar item) (cadar item) (cdr item)))
+  (foreach item contents (csfont:cell table (caar item) (cadar item) (cdr item) fonts))
   (vla-put-RegenerateTableSuppressed table :vlax-false)
   (if (not (equal theta 0.0 1e-9)) (vla-Rotate table (vlax-3d-point point) theta))
   (vla-Update table)
@@ -429,6 +430,7 @@
   (setq object (esp:track (vla-AddMLeader (esp:space doc) (esp:array vlax-vbDouble values) index)))
   (vla-put-Layer object layer)
   (vla-put-ContentType object 2)
+  (vla-put-TextStyleName object (csfont:for-text (vla-get-TextString text) nil))
   (vla-put-TextString object (vla-get-TextString text))
   (vla-put-TextHeight object (vla-get-Height text))
   (vla-put-ArrowheadType object arrow)

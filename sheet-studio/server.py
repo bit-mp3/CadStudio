@@ -17,6 +17,7 @@ from urllib.request import urlopen
 import webbrowser
 
 import autocad
+from gost_font import drawing_context
 import geometry_tools
 import ventilation
 import vent_commands
@@ -301,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.8.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.8.1", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -354,6 +355,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.allowed_host() or not self.authorized():
             return self.send_json({"error": "Открой редактор заново."}, 403)
+        app = self.server.app
+        # The standalone ventilation session has a language store, but no stamp store.
+        stamp = getattr(app, "state", {}).get("stamp")
+        if stamp is None and self.path in ("/api/room/insert", "/api/ventilation/draw"):
+            code = languages.current(app.language_store) or "ru"
+            stamp = {"drawing_locale": code, "drawing_profile": {"ru": "ru", "zh": "cn"}.get(code, "iso")}
+        with drawing_context(stamp):
+            return self._post()
+
+    def _post(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_POST:

@@ -137,7 +137,9 @@ The ribbon contains 73 entries including the palette button. Palette search also
 
 ### Update center
 
-**CadStudio 1.8.0** requires the full installer. In 1.7.0, open the Update center from the Windows system tray. For earlier versions, download the full installer from the link above. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
+Version 1.8.1 fits tool windows to the available space and adds a dimensioned duct section. New labels use fonts installed in Windows based on the drawing profile and script. Fonts are not bundled.
+
+**CadStudio 1.8.1** requires the full installer. In 1.7.0, open the Update center from the Windows system tray. For earlier versions, download the full installer from the link above. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
 
 1. CadStudio checks GitHub once a day without sending drawing data. Turn off **Check daily** to disable automatic checks, or click **Check for updates** at any time.
 2. Select **Sheets and title blocks**, **Ventilation**, **Room areas** or **Languages**. Click **Download** to save that installer for offline use. Changes to shared components require the full installer.

@@ -882,7 +882,6 @@ function stampPreview(context, x, y, scale) {
   context.textAlign = "center";
   context.textBaseline = "middle";
   const font = Math.max(2.8, 2.45 * scale);
-  context.font = `500 ${font}px "Segoe UI", sans-serif`;
   for (const cell of drawingLayout().cells) {
     const left = x + starts[cell.c] * scale;
     const top = y + tops[cell.r] * scale;
@@ -901,6 +900,7 @@ function stampPreview(context, x, y, scale) {
     context.beginPath();
     context.rect(left + .6, top + .6, width - 1.2, height - 1.2);
     context.clip();
+    context.font = `400 ${font}px ${drawingFont(value)}`;
     const lines = lineWrap(context, value, width - 2 * scale);
     lines.forEach((line, i) => context.fillText(line, left + width / 2,
       top + height / 2 + (i - (lines.length - 1) / 2) * font * 1.12));
@@ -1013,7 +1013,7 @@ function draw() {
       boxHeight = Math.min(Math.max(13, 6 * scale), frameHeight * scale);
       ctx.strokeRect(right - boxWidth, top, boxWidth, boxHeight);
       ctx.fillStyle = "#232b38";
-      ctx.font = '600 10px "Segoe UI", sans-serif';
+      ctx.font = "400 10px " + drawingFont();
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(numbering === "manual" && validNumber ? String(volumeNumber) : "№",
@@ -1022,12 +1022,12 @@ function draw() {
     ctx.fillStyle = "#232b38";
     ctx.textAlign = "right";
     if (gost) {
-      ctx.font = `500 ${2.5 * scale}px "Segoe UI", sans-serif`;
+      ctx.font = `400 ${2.5 * scale}px ${drawingFont(formatLabel)}`;
       ctx.textBaseline = "bottom";
       const inkBottom = (bottomMargin - 2.5) / 2;
       ctx.fillText(formatLabel, right - scale, y + (ph - inkBottom) * scale, frameWidth * scale);
     } else {
-      ctx.font = '600 14px "Segoe UI", sans-serif';
+      ctx.font = "400 14px " + drawingFont(formatLabel);
       ctx.textBaseline = "top";
       ctx.fillText(formatLabel, right - 5, top + boxHeight + 5, Math.max(1, frameWidth * scale - 10));
     }
@@ -2050,6 +2050,7 @@ if (compactMode) {
 
 if (dialogMode) {
   document.body.classList.add("tool-dialog-mode");
+  document.body.classList.toggle("cad-tool-host",query.get("host")==="1");
   nativeHost?.addEventListener("message", receiveNativeMessage);
   if (frameDialog) {
     document.body.classList.add("frame-dialog-mode");

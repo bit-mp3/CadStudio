@@ -137,7 +137,9 @@ A faixa de opções tem 73 itens, incluindo o botão da paleta. Na busca da pale
 
 ### Central de atualizações
 
-O **CadStudio 1.8.0** exige o instalador completo. Na versão 1.7.0, abra a Central de atualizações pela área de notificação do Windows. Nas versões anteriores, baixe o instalador completo pelo link no início da página. O ícone aparece na área de notificação quando você abre o editor no AutoCAD e continua disponível depois que você fecha o AutoCAD. Outra forma de abrir a central é pelo menu **Iniciar > CadStudio > CadStudio Central de atualizações**.
+A versão 1.8.1 adapta os controles ao tamanho da janela e mostra a seção do duto com cotas. Para novas anotações, o CadStudio escolhe uma fonte instalada no Windows conforme o perfil do desenho e o sistema de escrita. O instalador não inclui fontes.
+
+O **CadStudio 1.8.1** exige o instalador completo. Na versão 1.7.0, abra a Central de atualizações pela área de notificação do Windows. Nas versões anteriores, baixe o instalador completo pelo link no início da página. O ícone aparece na área de notificação quando você abre o editor no AutoCAD e continua disponível depois que você fecha o AutoCAD. Outra forma de abrir a central é pelo menu **Iniciar > CadStudio > CadStudio Central de atualizações**.
 
 1. O CadStudio consulta o GitHub uma vez por dia sem enviar dados dos desenhos. Você pode desativar **Verificar diariamente** e clicar em **Buscar atualizações** quando quiser.
 2. Escolha **Folhas e carimbos**, **Ventilação**, **Áreas dos cômodos** ou **Idiomas**. Clique em **Baixar** para salvar o instalador escolhido e usá-lo sem internet. Se houver mudanças nos componentes compartilhados, use o instalador completo.

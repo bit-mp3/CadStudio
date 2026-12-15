@@ -24,12 +24,16 @@
            (= quoted (strcat "\"" lang "\"")))
     lang))
 
-(defun cadlang:preference (stream key / line pos lang)
+(defun cadlang:preference (stream key / line pos lang quoted)
   (while (and (not lang) (setq line (read-line stream)))
     (setq line (vl-string-trim " \t\r\n{}," line))
     (if (and (setq pos (vl-string-search ":" line)) (> pos 0)
              (= (vl-string-trim " \t" (substr line 1 pos)) (strcat "\"" key "\"")))
-      (setq lang (cadlang:code (vl-string-trim " \t" (substr line (+ pos 2)))))))
+      (setq quoted (vl-string-trim " \t" (substr line (+ pos 2)))
+            lang (if (= key "drawing_profile")
+                   (if (member quoted '("\"ru\"" "\"iso\"" "\"br\"" "\"us\"" "\"cn\""))
+                     (substr quoted 2 (- (strlen quoted) 2)))
+                   (cadlang:code quoted)))))
   lang)
 
 (defun cadlang:language (folder)
@@ -38,6 +42,15 @@
     ((cadlang:file (strcat folder "/language.json") 4096 'cadlang:preference '("language")))
     ((cadlang:file (strcat folder "/stamp.json") 262144 'cadlang:preference '("drawing_locale")))
     (T "ru")))
+
+(defun cadlang:font-settings (/ folder lang profile)
+  (if (and (cadlang:unicode) (setq folder (getenv "LOCALAPPDATA")))
+    (progn
+      (setq folder (strcat folder "/SheetStudio")
+            lang (cadlang:language folder)
+            profile (cadlang:file (strcat folder "/stamp.json") 262144
+                                 'cadlang:preference '("drawing_profile")))
+      (list (cond (profile) ((= lang "ru") "ru") (T "iso")) lang))))
 
 ;;; With no locale filter, return all matching tuples so an existing parts
 ;;; list can still be extended after the user switches the drawing language.
@@ -129,18 +142,19 @@
     ((= value "") default)
     (T value)))
 
-(defun cadoff:row (table r values / col cell)
+(defun cadoff:row (table r values fonts / col cell)
   (setq col 0)
   (foreach cell values
-    (if (/= cell "") (vla-SetText table r col (cadoff:literal cell)))
+    (if (/= cell "") (csfont:cell table r col (cadoff:literal cell) fonts))
     (setq col (1+ col))))
 
-(defun cadoff:table (doc pt scale title headers widths n values / table col width r row)
+(defun cadoff:table (doc pt scale title headers widths n values / table col width r row fonts)
   (setq table (cadoff:track (vla-AddTable (cadoff:space doc)
               (vlax-3d-point pt) (+ 2 n) (length widths) (* scale 8.0) (* scale 20.0))))
   (vla-put-RegenerateTableSuppressed table :vlax-true)
   (vla-put-TitleSuppressed table :vlax-false)
   (vla-put-HeaderSuppressed table :vlax-false)
+  (setq fonts (csfont:table table))
   (vla-SetTextHeight table 7 (* scale 2.5))
   (vla-SetTextHeight table 2 (* scale 3.5))
   (vla-SetRowHeight table 0 (* scale 11.0))
@@ -149,11 +163,11 @@
   (foreach width widths
     (vla-SetColumnWidth table col (* scale width))
     (setq col (1+ col)))
-  (vla-SetText table 0 0 (cadoff:literal title))
-  (cadoff:row table 1 headers)
+  (csfont:cell table 0 0 (cadoff:literal title) fonts)
+  (cadoff:row table 1 headers fonts)
   (setq r 2)
   (foreach row values
-    (cadoff:row table r row)
+    (cadoff:row table r row fonts)
     (setq r (1+ r)))
   (vla-put-RegenerateTableSuppressed table :vlax-false)
   (vla-Update table)
@@ -196,7 +210,7 @@
     (cadoff:run 'cadoff:table (list (trans pt 1 0) scale title headers widths n nil)))
   (princ))
 
-(defun cadoff:standards (doc / entry obj)
+(defun cadoff:standards (doc / entry obj style data)
   (foreach entry '(("ЧР_Рамки" 7 50) ("ЧР_Текст" 7 25) ("ЧР_Размеры" 7 25)
                    ("ЧР_Оси" 1 18) ("ЧР_Таблицы" 7 25) ("ЧР_Примечания" 7 25))
     (if (not (tblsearch "LAYER" (car entry)))
@@ -204,15 +218,15 @@
         (setq obj (cadoff:track (vla-Add (vla-get-Layers doc) (car entry))))
         (vla-put-Color obj (cadr entry))
         (vla-put-Lineweight obj (caddr entry)))))
-  (if (not (tblsearch "STYLE" "ЧР_Текст"))
-    (progn
-      (setq obj (cadoff:track (vla-Add (vla-get-TextStyles doc) "ЧР_Текст")))
-      (vla-SetFont obj "Arial" :vlax-false :vlax-false 204 34)
-      (vla-put-Height obj 0.0)))
+  (setq style (csfont:style))
   (if (not (tblsearch "DIMSTYLE" "ЧР_Размеры"))
     (progn
       (setq obj (cadoff:track (vla-Add (vla-get-DimStyles doc) "ЧР_Размеры")))
-      (vla-CopyFrom obj (vla-get-ActiveDimStyle doc))))
+      (vla-CopyFrom obj (vla-get-ActiveDimStyle doc))
+      ;; Only the new dimension style receives a text style reference.
+      (setq data (entget (tblobjname "DIMSTYLE" "ЧР_Размеры")))
+      (if (assoc 340 data)
+        (entmod (subst (cons 340 (tblobjname "STYLE" style)) (assoc 340 data) data)))))
   (prompt (strcat "\nДобавлено слоёв и стилей " (itoa (length cadoff:created))
                   ". Существующие настройки не изменены.")))
 
@@ -260,6 +274,7 @@
 (defun cadoff:note (doc pt scale value / obj)
   (setq obj (cadoff:track (vla-AddMText (cadoff:space doc)
               (vlax-3d-point pt) (* scale 130.0) (cadoff:literal value))))
+  (vla-put-StyleName obj (csfont:for-text value nil))
   (vla-put-Height obj (* scale 2.5))
   (vla-put-AttachmentPoint obj 1)
   (vla-put-InsertionPoint obj (vlax-3d-point pt))

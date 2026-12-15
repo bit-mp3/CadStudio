@@ -74,7 +74,7 @@ body.hy-active>main,body.hy-active>.topbar{display:none!important}
 }
 #hybrid #hy-grid .hy-cell{
   display:grid;place-items:center;position:relative;min-width:0;min-height:0;overflow:hidden;
-  font:400 clamp(7px,1.43cqw,20px)/1.13 Arial,sans-serif;letter-spacing:0;border:0;
+  font:400 clamp(7px,1.43cqw,20px)/1.13 "GOST 2.304 type A",Arial,sans-serif;letter-spacing:0;border:0;
   border-right:1px solid #505a66;border-bottom:1px solid #505a66;border-radius:0;
   padding:0;background:#fff;color:var(--ink);text-align:center;
 }

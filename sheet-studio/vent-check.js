@@ -273,15 +273,29 @@ window.openVentCheck=async function(){
       status(rows.length?"Выбери замечание. Кнопка «На плане» приблизит его в AutoCAD.":"Проверка завершена. После правок запусти её снова.");
     });
     if(result){
-      if(el("body").scrollHeight>el("body").clientHeight+3){
-        el("controls").hidden=true;
-        el("settings").hidden=false;
-        el("settings").setAttribute("aria-expanded",false);
-        el("settings").textContent="Параметры · "+(scope==="network"?"Вентиляция":"Выделение")+" · до "+mm(tolerance);
-      }
+      el("settings").textContent="Параметры · "+(scope==="network"?"Вентиляция":"Выделение")+" · до "+mm(tolerance);
+      fitControls();
       el("body").scrollTop=el("list").scrollTop=0;
     }
   }
+  function fitControls(){
+    if(!result)return;
+    const controls=el("controls"),settings=el("settings"),body=el("body");
+    // Measure the full layout, not the previously collapsed one. Never hide a field being edited.
+    const editing=controls.contains(document.activeElement);
+    controls.hidden=false;
+    settings.hidden=true;
+    const compact=body.scrollHeight>body.clientHeight+3;
+    settings.hidden=!compact;
+    controls.hidden=compact&&!editing;
+    settings.setAttribute("aria-expanded",!controls.hidden);
+  }
+  let pendingFit;
+  window.addEventListener("resize",()=>{
+    if(!result||busy)return;
+    cancelAnimationFrame(pendingFit);
+    pendingFit=requestAnimationFrame(fitControls);
+  });
   function locate(back){
     const target=back?previous:result;
     if(!target||(!back&&!selected))return;

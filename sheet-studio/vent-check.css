@@ -109,3 +109,38 @@ body.vent-window:has(#route-review){display:grid;min-height:100dvh;place-items:c
   #review-list{max-height:none;overflow:visible}
   #review-svg{height:99px}
 }
+
+/* Give the remaining height to the guide or the actual findings. */
+body.vent-window #review-body {display:flex;flex-direction:column}
+body.vent-window #review-body > * {flex:none}
+body.vent-window #review-start:not([hidden]) {
+  display:grid; grid-template-rows:auto repeat(4, minmax(max-content,1fr)); flex:1 0 auto;
+}
+body.vent-window #review-start .rv-guide {min-width:0}
+body.vent-window #review-start .rv-guide > div {min-width:0; overflow-wrap:anywhere}
+body.vent-window #review-start svg {width:clamp(64px,18vw,112px);height:auto;aspect-ratio:82/32}
+body.vent-window #review-results:not([hidden]), body.vent-window #review-details:not([hidden]) {
+  display:flex; flex-direction:column; flex:1 0 auto;
+}
+body.vent-window #review-details > * {flex-shrink:0}
+body.vent-window #review-map {min-width:0}
+body.vent-window #review-list {max-height:none; flex:1 0 auto}
+body.vent-window #review-hint {padding-bottom:4px}
+@media(min-height:680px) and (min-width:440px) {
+  body.vent-window #review-controls {gap:10px;padding-bottom:12px}
+  body.vent-window #review-start {padding-top:14px}
+  body.vent-window #review-start b {font-size:14px}
+  body.vent-window #review-start p {font-size:12.5px;line-height:1.42}
+  body.vent-window #route-review #review-status {padding-block:9px}
+  body.vent-window #route-review footer {padding:10px 14px}
+  body.vent-window #route-review footer button {min-height:34px}
+}
+@media(min-height:570px) {
+  body.vent-window #review-details #review-list {flex:1 0 112px; overflow:auto}
+}
+@media(min-width:850px) and (min-height:460px) {
+  body.vent-window #review-body {display:grid;grid-template-columns:minmax(290px,35%) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 20px}
+  body.vent-window #review-body #review-controls {grid-column:1;align-self:start;border:0}
+  body.vent-window #review-body #review-settings {grid-column:1;align-self:start}
+  body.vent-window #review-body :is(#review-start,#review-results) {grid-column:2;grid-row:1/3;padding:0 0 0 18px;border-inline-start:1px solid var(--line)}
+}

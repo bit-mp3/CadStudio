@@ -14,7 +14,7 @@ namespace CadStudio;
 // Only these built-in words may reach the DWG as a localized format label.
 // The sheet language and the selected drawing convention are independent.
 internal sealed record FrameProfile(string Suffix, string Sheet, string Label,
-    double Left, double Right, double Top, int Weight)
+    double Left, double Right, double Top, int Weight, FrameFont Font)
 {
     private static readonly Regex CaptionPattern = new(
         @"\A(?:[AB][0-9]{1,2}(?:×[2-9])?|ANSI [A-E]|[0-9]+(?:\.[0-9]+)? × [0-9]+(?:\.[0-9]+)?)\z",
@@ -48,7 +48,8 @@ internal sealed record FrameProfile(string Suffix, string Sheet, string Label,
             bool tabular = Math.Abs(width - 297) <= .05 && Math.Abs(height - 210) <= .05;
             string label = format + " " + (language == "ru" && caption.StartsWith("A", StringComparison.Ordinal)
                 && !caption.StartsWith("ANSI ", StringComparison.Ordinal) ? "А" + caption.Substring(1) : caption);
-            return new FrameProfile(suffix, sheet, label, tabular ? 5 : 20, 5, tabular ? 20 : 5, 50);
+            return new FrameProfile(suffix, sheet, label, tabular ? 5 : 20, 5, tabular ? 20 : 5, 50,
+                FrameFont.ForLabel(profile, language, label));
         }
         double shorter = Math.Min(width, height);
         var (left, edge, weight) = profile switch
@@ -59,11 +60,68 @@ internal sealed record FrameProfile(string Suffix, string Sheet, string Label,
             "us" => (12.7d, 12.7d, 70),
             _ => (20d, 5d, 35)
         };
-        return new FrameProfile(suffix, sheet, caption, left, edge, edge, weight);
+        return new FrameProfile(suffix, sheet, caption, left, edge, edge, weight,
+            FrameFont.ForLabel(profile, language, caption));
     }
 
     internal string DefinitionKey(string caption, bool numbered) =>
         Regex.Replace(caption, "[^A-Z0-9]+", "_") + Suffix + (numbered ? "_VOLUME" : "");
+}
+
+// Only choose fonts for CadStudio's own frame text. User styles are never changed.
+internal sealed record FrameFont(string Name, string Family, string FileName, int CharacterSet)
+{
+    private static readonly FrameFont Gost = new("CS_GOST_2304_A", "GOST 2.304 type A", "GOST2304A.ttf", 204);
+    private static readonly FrameFont Iso = new("CS_ISO_ISOCPEUR", "ISOCPEUR", "isocpeur.ttf", 0);
+    private static readonly FrameFont Roman = new("CS_US_ROMANS", "RomanS", "romans__.ttf", 0);
+    private static readonly FrameFont FangSong = new("CS_CN_FANGSONG", "FangSong", "simfang.ttf", 134);
+    private static readonly FrameFont SimHei = new("CS_CN_SIMHEI", "SimHei", "simhei.ttf", 134);
+    private static readonly FrameFont Nirmala = new("CS_NIRMALA_UI", "Nirmala UI", "Nirmala.ttc", 1);
+    private static readonly FrameFont NirmalaTtf = Nirmala with { FileName = "Nirmala.ttf" };
+    private static readonly FrameFont Arial = new("CS_ARIAL", "Arial", "arial.ttf", 0);
+
+    internal static FrameFont ForLabel(string profile, string language, string label)
+    {
+        if (language == "zh") return FangSong;
+        if (language is "hi" or "bn") return Nirmala;
+        if (language is "ar" or "ur") return Arial;
+        if (profile == "ru" || Regex.IsMatch(label, @"[\u0400-\u04ff]")) return Gost;
+        return profile switch
+        {
+            "cn" => FangSong,
+            "iso" or "br" => Iso,
+            "us" when !Regex.IsMatch(label, @"[^\x20-\x7e]") => Roman,
+            _ => Arial
+        };
+    }
+
+    private FrameFont? Fallback => this == FangSong ? SimHei
+        : this == Nirmala ? NirmalaTtf
+        : this == Gost || this == Iso || this == Roman ? Arial : null;
+
+    internal (FrameFont Font, string Path)? Installed()
+    {
+        string system = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+        string user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "Windows", "Fonts");
+        for (FrameFont? candidate = this; candidate is not null; candidate = candidate.Fallback)
+        {
+            string path = Path.Combine(system, candidate.FileName);
+            if (!File.Exists(path))
+                path = Path.Combine(user, candidate.FileName);
+            if (!File.Exists(path))
+                continue;
+            try
+            {
+                // A TTF copied to Fonts but not registered renders as simplex.shx.
+                using var family = new System.Drawing.FontFamily(candidate.Family);
+                if (family.IsStyleAvailable(System.Drawing.FontStyle.Regular))
+                    return (candidate, path);
+            }
+            catch (ArgumentException) { } // GDI+ could not find this family.
+        }
+        return null;
+    }
 }
 
 internal static class FramePlacement
@@ -74,7 +132,7 @@ internal static class FramePlacement
     private const string FramePrefix = "SHEET_STUDIO_FRAME_";
     private const string VolumeTag = "VOLUME_NUMBER";
     private const string ViewportLayer = "EPSHEET_VIEWPORTS";
-    private static readonly Regex CombinedFrame = new(@"\AEPSHEET_3_A[0-4]\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex CombinedFrame = new(@"\AEPSHEET_3_A[0-4](?:_CSG_[0-9]+)?\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private sealed class FramePrintSpaceException(string message, double minimumBottom = 0) : InvalidOperationException(message)
     {
@@ -306,6 +364,91 @@ internal static class FramePlacement
 
     private static bool ValidSize(double size) => size >= 25.99 && size <= 5000;
 
+    private static (ObjectId Id, string Suffix) FrameTextStyle(Database db, Transaction transaction,
+        FrameFont requested)
+    {
+        var installed = requested.Installed();
+        if (!installed.HasValue)
+            return (db.Textstyle, "");
+        var (spec, path) = installed.Value;
+
+        var styles = (TextStyleTable)transaction.GetObject(db.TextStyleTableId, OpenMode.ForRead);
+        for (int i = 0; ; i++)
+        {
+            string name = spec.Name + (i == 0 ? "" : "_" + i.ToString(CultureInfo.InvariantCulture));
+            if (!styles.Has(name))
+            {
+                if (!styles.IsWriteEnabled)
+                    styles.UpgradeOpen();
+                var created = new TextStyleTableRecord
+                {
+                    Name = name,
+                    FileName = spec.FileName,
+                    Font = new Autodesk.AutoCAD.GraphicsInterface.FontDescriptor(
+                        spec.Family, false, false, spec.CharacterSet, 34),
+                    TextSize = 0,
+                    XScale = 1,
+                    ObliquingAngle = 0
+                };
+                ObjectId id = styles.Add(created);
+                transaction.AddNewlyCreatedDBObject(created, true);
+                return (id, "_" + name);
+            }
+
+            var style = (TextStyleTableRecord)transaction.GetObject(styles[name], OpenMode.ForRead);
+            if (style.IsShapeFile || style.IsVertical || style.FlagBits != 0
+                || style.TextSize != 0 || Math.Abs(style.XScale - 1) > 1e-8
+                || Math.Abs(style.ObliquingAngle) > 1e-8 || !string.IsNullOrEmpty(style.BigFontFileName))
+                continue;
+            // After SAVEAS AutoCAD can retain the TTF family and clear the file name.
+            // If both are present, neither is allowed to contradict the other.
+            string file = style.FileName;
+            bool hasFile = !string.IsNullOrEmpty(file);
+            if (hasFile && !string.Equals(file, spec.FileName, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(file, path, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var font = style.Font;
+            bool familyMatches = string.Equals(font.TypeFace, spec.Family, StringComparison.OrdinalIgnoreCase);
+            if (!font.Bold && !font.Italic && (familyMatches || (hasFile && string.IsNullOrEmpty(font.TypeFace))))
+                return (style.ObjectId, "_" + name);
+        }
+    }
+
+    // Never edit a shared definition in place. Other layouts can still reference it.
+    private static string DefinitionName(Transaction transaction, BlockTable blocks, string stem,
+        string caption, ObjectId labelStyle, bool numbered, ObjectId numberStyle)
+    {
+        for (int i = 0; ; i++)
+        {
+            string name = stem + (i == 0 ? "" : "_D" + i.ToString(CultureInfo.InvariantCulture))
+                + (numbered ? "_VOLUME" : "");
+            if (!blocks.Has(name))
+                return name;
+            var block = (BlockTableRecord)transaction.GetObject(blocks[name], OpenMode.ForRead);
+            bool label = false, number = false, valid = true;
+            foreach (ObjectId id in block)
+            {
+                if (id.ObjectClass.Name == "AcDbText")
+                {
+                    var text = (DBText)transaction.GetObject(id, OpenMode.ForRead);
+                    valid = !label && text.TextStyleId == labelStyle && text.TextString == caption;
+                    label = true;
+                }
+                else if (id.ObjectClass.Name == "AcDbAttributeDefinition")
+                {
+                    var field = (AttributeDefinition)transaction.GetObject(id, OpenMode.ForRead);
+                    valid = !number && field.TextStyleId == numberStyle
+                        && field.Tag.Equals(VolumeTag, StringComparison.OrdinalIgnoreCase);
+                    number = true;
+                }
+                if (!valid)
+                    break;
+            }
+            if (valid && label && number == numbered)
+                return name;
+        }
+    }
+
     private static string AddFrame(Database db, Transaction transaction, Layout layout,
         double width, double height, int bottomMargin, string caption, bool gost, string volume,
         bool keepVolume, FrameProfile style)
@@ -349,8 +492,14 @@ internal static class FramePlacement
             throw new InvalidOperationException("Поле номера не помещается в рамке. Выбери больший формат или отключи номер.");
         string dimensions = string.Join("_", Array.ConvertAll(new[] { width, height, left, bottom, right, top },
             value => Math.Round(value * 100).ToString(CultureInfo.InvariantCulture)));
-        string name = FramePrefix + dimensions + (gost ? "_SPDS1" : "") + "_FORMAT_"
-            + style.DefinitionKey(caption, numbered);
+        var blocks = (BlockTable)transaction.GetObject(db.BlockTableId, OpenMode.ForRead);
+        string label = style.Label;
+        var font = FrameTextStyle(db, transaction, style.Font);
+        ObjectId labelStyle = font.Id;
+        ObjectId numberStyle = font.Id;
+        string stem = FramePrefix + dimensions + (gost ? "_SPDS1" : "") + "_FORMAT_"
+            + style.DefinitionKey(caption, false) + font.Suffix;
+        string name = DefinitionName(transaction, blocks, stem, label, labelStyle, numbered, numberStyle);
         if (previous is not null && previous.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
         {
             var transform = previous.BlockTransform;
@@ -360,20 +509,20 @@ internal static class FramePlacement
                 previous.TransformBy(transform.Inverse());
             }
             if (numbered)
-                WriteVolume(db, transaction, previous, volume);
+                WriteVolume(db, transaction, previous, volume, numberStyle);
             return volume;
         }
 
-        var blocks = (BlockTable)transaction.GetObject(db.BlockTableId, OpenMode.ForRead);
         ObjectId definition = blocks.Has(name) ? blocks[name]
-            : CreateDefinition(db, transaction, blocks, name, left, bottom, width - right, height - top, style, gost, numbered);
+            : CreateDefinition(db, transaction, blocks, name, left, bottom, width - right, height - top,
+                style, gost, numbered, labelStyle, numberStyle);
         space.UpgradeOpen();
         var frame = new BlockReference(Point3d.Origin, definition);
         frame.SetDatabaseDefaults(db);
         space.AppendEntity(frame);
         transaction.AddNewlyCreatedDBObject(frame, true);
         if (numbered)
-            WriteVolume(db, transaction, frame, volume);
+            WriteVolume(db, transaction, frame, volume, numberStyle);
         if (previous is not null)
         {
             previous.UpgradeOpen();
@@ -383,7 +532,8 @@ internal static class FramePlacement
     }
 
     private static ObjectId CreateDefinition(Database db, Transaction transaction, BlockTable blocks, string name,
-        double left, double bottom, double right, double top, FrameProfile style, bool gost, bool numbered)
+        double left, double bottom, double right, double top, FrameProfile style, bool gost, bool numbered,
+        ObjectId labelStyle, ObjectId numberStyle)
     {
         blocks.UpgradeOpen();
         var definition = new BlockTableRecord { Name = name };
@@ -393,8 +543,8 @@ internal static class FramePlacement
         for (int i = 0; i < corners.Length; i++)
             AppendLine(db, transaction, definition, corners[i], corners[(i + 1) % corners.Length], style.Weight);
         if (numbered)
-            AddVolumeDefinition(db, transaction, definition, right, top, style.Weight);
-        AddCaption(db, transaction, definition, left, bottom, right, top, style.Label, gost, numbered);
+            AddVolumeDefinition(db, transaction, definition, right, top, style.Weight, numberStyle);
+        AddCaption(db, transaction, definition, left, bottom, right, top, style.Label, gost, numbered, labelStyle);
         return id;
     }
 
@@ -411,7 +561,7 @@ internal static class FramePlacement
     }
 
     private static void AddVolumeDefinition(Database db, Transaction transaction, BlockTableRecord definition,
-        double right, double top, int weight)
+        double right, double top, int weight, ObjectId numberStyle)
     {
         var corner = new Point3d(right - 14, top - 6, 0);
         AppendLine(db, transaction, definition, new Point3d(corner.X, top, 0), corner, weight);
@@ -419,6 +569,7 @@ internal static class FramePlacement
         var point = new Point3d(right - 7, top - 3, 0);
         var field = new AttributeDefinition();
         field.SetDatabaseDefaults(db);
+        field.TextStyleId = numberStyle;
         field.Tag = VolumeTag;
         field.Prompt = "Номер листа в томе";
         field.Height = 2.5;
@@ -430,16 +581,18 @@ internal static class FramePlacement
         transaction.AddNewlyCreatedDBObject(field, true);
     }
 
-    private static void WriteVolume(Database db, Transaction transaction, BlockReference frame, string volume)
+    private static void WriteVolume(Database db, Transaction transaction, BlockReference frame, string volume, ObjectId numberStyle)
     {
         foreach (ObjectId id in frame.AttributeCollection)
         {
             var attr = (AttributeReference)transaction.GetObject(id, OpenMode.ForRead);
             if (!attr.Tag.Equals(VolumeTag, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (attr.TextString != volume)
+            if (attr.TextString != volume || attr.TextStyleId != numberStyle)
             {
-                attr.UpgradeOpen();
+                if (!attr.IsWriteEnabled)
+                    attr.UpgradeOpen();
+                attr.TextStyleId = numberStyle;
                 attr.TextString = volume;
                 attr.AdjustAlignment(db);
             }
@@ -452,12 +605,13 @@ internal static class FramePlacement
             if (id.ObjectClass.Name != "AcDbAttributeDefinition")
                 continue;
             var field = (AttributeDefinition)transaction.GetObject(id, OpenMode.ForRead);
-            if (field.Tag != VolumeTag)
+            if (!field.Tag.Equals(VolumeTag, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (!frame.IsWriteEnabled)
                 frame.UpgradeOpen();
             var attr = new AttributeReference();
             attr.SetAttributeFromBlock(field, frame.BlockTransform);
+            attr.TextStyleId = numberStyle;
             attr.TextString = volume;
             frame.AttributeCollection.AppendAttribute(attr);
             transaction.AddNewlyCreatedDBObject(attr, true);
@@ -468,7 +622,8 @@ internal static class FramePlacement
     }
 
     private static void AddCaption(Database db, Transaction transaction, BlockTableRecord definition,
-        double left, double bottom, double right, double top, string caption, bool gost, bool numbered)
+        double left, double bottom, double right, double top, string caption, bool gost, bool numbered,
+        ObjectId labelStyle)
     {
         double availableWidth = right - left;
         double availableHeight = top - bottom;
@@ -483,6 +638,7 @@ internal static class FramePlacement
         var point = new Point3d(right - xInset, y, 0);
         var label = new DBText();
         label.SetDatabaseDefaults(db);
+        label.TextStyleId = labelStyle;
         label.TextString = caption;
         label.Height = textHeight;
         label.Position = point;

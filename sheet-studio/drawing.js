@@ -13,6 +13,20 @@ const drawingLayout = () => drawingLayouts?.[draft.form] || state;
 const drawingWidth = () => drawingLayout().widths.reduce((sum,n)=>sum+n,0);
 const drawingPrefix = c => c.prefix ? drawingTerm(c.prefix.trim())+" " : "";
 const fixedDrawingText = c => c.language ? draft.drawing_locale.toUpperCase() : drawingTerm(c.text);
+// Technical lettering is chosen for the drawing, independently from the controls.
+function drawingFont(text="") {
+  const language=draft.drawing_locale, profile=draft.drawing_profile;
+  let family;
+  if(/[\u3400-\u9fff\uf900-\ufaff]/u.test(text))family="FangSong";
+  else if(/[\u0900-\u09ff]/u.test(text))family="Nirmala UI";
+  else if(/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/u.test(text))family="Arial";
+  else if(/[\u0400-\u052f]/u.test(text))family="GOST 2.304 type A";
+  else if(profile==="cn"&&/[^\x00-\x7f]/u.test(text))family="ISOCPEUR";
+  else if(profile==="us"&&/[^\x00-\x7f]/u.test(text))family="Arial";
+  else family=({zh:"FangSong",hi:"Nirmala UI",bn:"Nirmala UI",ur:"Arial",ar:"Arial"})[language]
+    || ({iso:"ISOCPEUR",br:"ISOCPEUR",us:"RomanS",cn:"FangSong"})[profile] || "GOST 2.304 type A";
+  return '"'+family+'", '+(family==="FangSong"?'"SimHei", ':"")+'Arial, sans-serif';
+}
 const autoFamily = lang => lang==="ru" ? "ru" : lang==="zh" ? "cn" : "iso";
 function drawingMargins(width,height) {
   const edge = Math.min(width,height);

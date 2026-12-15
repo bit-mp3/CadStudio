@@ -1,7 +1,7 @@
 ﻿#ifndef Bundle
   #error Specify /DBundle=path to the staged CadStudio.bundle
 #endif
-#define Version "1.8.0"
+#define Version "1.8.1"
 #define Marker(str Path) Local[0] = FileOpen(Path), Local[1] = FileRead(Local[0]), FileClose(Local[0]), Local[1]
 #define ModuleVersion(str Id) Marker(Bundle + "\Contents\modules\" + Id + ".version")
 #if Marker(Bundle + "\CadStudio.version") != Version

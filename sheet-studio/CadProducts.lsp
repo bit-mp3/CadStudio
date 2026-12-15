@@ -28,7 +28,7 @@
 
 (defun cadprod:text (pt content / size)
   (setq size (cadprod:positive "Высота текста" (getvar "TEXTSIZE")))
-  (cadprod:run 'vla-AddText
+  (cadprod:run 'csfont:text
     (list (cadprod:space) content (vlax-3d-point (trans pt 1 0)) size)))
 
 (defun cadprod:result (content / pt)
@@ -247,12 +247,12 @@
     (list (nth 0 item) (nth 1 item) (nth 2 item) (nth 3 item) (nth 4 item)
           (nth 5 item) qty (nth 6 item) (nth 7 item))))
 
-(defun cadprod:populate (table start groups / cols group col value)
+(defun cadprod:populate (table start groups style / cols group col value)
   (setq cols (vla-get-Columns table))
   (foreach group groups
     (setq col 0)
     (foreach value (cadprod:row group cols)
-      (vla-SetText table start col value)
+      (csfont:cell table start col value style)
       (setq col (1+ col)))
     (setq start (1+ start)))
   (vla-Update table))
@@ -265,29 +265,31 @@
     (progn (vla-Delete table) (prompt (vl-catch-all-error-message result)) nil)
     T))
 
-(defun cadprod:format-table (table groups factor / col width label labels)
+(defun cadprod:format-table (table groups factor / col width label labels fonts)
   (vla-put-RegenerateTableSuppressed table :vlax-true)
   (vla-put-TitleSuppressed table :vlax-false)
   (vla-put-HeaderSuppressed table :vlax-false)
+  (setq fonts (csfont:table table))
   (vla-SetTextHeight table 7 (* 2.5 factor))
   (setq labels '("Спецификация изделий" "Поз." "Наименование" "Обозначение" "Код"
                  "Поставщик" "Ед. изм." "Кол." "Масса ед., кг" "Примечание"))
   (if (car (atoms-family 1 '("CADLANG:HEADERS"))) (setq labels (cadlang:headers labels)))
-  (vla-SetText table 0 0 (car labels))
+  (csfont:cell table 0 0 (car labels) fonts)
   (setq col 0)
   (foreach label (cdr labels)
     (setq width (nth col '(16 68 42 23 40 20 15 30 40)))
     (vla-SetColumnWidth table col (* factor width))
-    (vla-SetText table 1 col label)
+    (csfont:cell table 1 col label fonts)
     (setq col (1+ col)))
-  (cadprod:populate table 2 groups)
+  (cadprod:populate table 2 groups fonts)
   (vla-put-RegenerateTableSuppressed table :vlax-false)
   (vla-Update table))
 
-(defun cadprod:append-table (table groups / start count result)
+(defun cadprod:append-table (table groups / start count result style)
+  (setq style (csfont:table nil))
   (setq start (vla-get-Rows table) count (length groups))
   (vla-InsertRows table start (vla-GetRowHeight table (1- start)) count)
-  (setq result (vl-catch-all-apply 'cadprod:populate (list table start groups)))
+  (setq result (vl-catch-all-apply 'cadprod:populate (list table start groups style)))
   (if (vl-catch-all-error-p result)
     (progn
       (vla-DeleteRows table start count)

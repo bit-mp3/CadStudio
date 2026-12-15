@@ -351,6 +351,31 @@ window.ductTools = (() => {
       setAir(data.air||"exhaust");
     } catch { /* fall back to local defaults */ }
   }
+  // Scale the view from the same result used for placement. With no valid result,
+  // show only the dimensional notation. Never leave a stale size on the drawing.
+  function drawSection(){
+    const view=id("section-view");
+    if(!view||!document.body.classList.contains("vent-window"))return;
+    view.hidden=stage!=="size";
+    if(view.hidden)return;
+    const rect=shape==="rect";
+    const ratio=rect?(section?section.width/section.height:1.75):1;
+    const halfWidth=Math.min(105,60*ratio),halfHeight=Math.min(60,105/ratio);
+    const left=165-halfWidth, right=165+halfWidth, top=93-halfHeight, bottom=93+halfHeight;
+    const attrs=(key,values)=>{
+      const element=id("section-"+key);
+      for(const [name,value] of Object.entries(values))element.setAttribute(name,value);
+      return element;
+    };
+    attrs("shape",{x:left,y:top,width:halfWidth*2,height:halfHeight*2,rx:rect?0:halfWidth});
+    attrs("axis",{d:`M${left-12} 93H${right+12} M165 ${top-12}V${bottom+12}`});
+    const y=bottom+22,x=right+23;
+    const tick=(a,b)=>`M${a-4} ${b+4}l8 -8`;
+    const dim=`M${left} 93V${y+6} M${right} 93V${y+6} M${left-6} ${y}H${right+6}`+tick(left,y)+tick(right,y);
+    attrs("dim",{d:dim+(rect?`M165 ${top}H${x+6} M165 ${bottom}H${x+6} M${x} ${top-6}V${bottom+6}`+tick(x,top)+tick(x,bottom):"")});
+    attrs("width",{y:y+19}).textContent=section?(rect?"":"Ø")+section.width:rect?"A":"Ø D";
+    attrs("height",{transform:`translate(${x+19} 93) rotate(-90)`}).textContent=rect?(section?section.height:"B"):"";
+  }
   function update() {
     if(stage==="axon"||stage==="balance"){
       id("profile").hidden=id("shade").hidden=id("summary").hidden=id("problem").hidden=true;
@@ -398,6 +423,7 @@ window.ductTools = (() => {
       id("problem").hidden=false;
       id("tag").textContent="";
     }
+    if(stage==="size")drawSection();
     if(quick()){id("summary").hidden=true;id("problem").hidden=true;}
     routePreview();
     sync();
@@ -406,6 +432,7 @@ window.ductTools = (() => {
     if(pending)return;
     if(stage==="node"&&next!=="node")library.leave();
     stage=next;
+    if(id("section-view"))id("section-view").hidden=stage!=="size";
     dialog.classList.toggle("vent-library-open",stage==="node");
     const drawing=stage==="plan",nodes=stage==="node",scheme=stage==="axon", exchange=stage==="balance";
     id("tab-balance").setAttribute("aria-pressed",exchange);
@@ -658,6 +685,9 @@ window.ductTools = (() => {
       '<label class="vent-auto"><input type="checkbox" id="vent-automatic" checked>Подбирать по скорости</label></fieldset>'+
       '<div id="vent-summary" role="status"><svg width="56" height="42" viewBox="0 0 56 42" aria-hidden="true"><rect id="vent-cross" stroke="#1c59a5" fill="#dbe9fe" stroke-width="1.5"/><path d="M1 21h54M28 0v42" stroke="#687b91" stroke-dasharray="6 2 1 2"/></svg><div><strong id="vent-size"></strong><small id="vent-area"></small></div><b id="vent-speed"></b></div>'+
       '<p id="vent-problem" role="status"></p>'+
+      '<div id="vent-section-view" hidden aria-hidden="true"><svg viewBox="0 0 360 218">'+
+      '<rect id="vent-section-shape"/><path id="vent-section-axis"/><path id="vent-section-dim"/>'+
+      '<text id="vent-section-width" x="165"></text><text id="vent-section-height"></text></svg></div>'+
       '<fieldset id="vent-drawing" aria-label="Построение трассы">'+
       '<div class="vent-tools"><button id="vent-start">Начертить ось</button><label class="vent-check"><input id="vent-quick" type="checkbox">Без расчёта</label></div>'+
       '<div id="vent-plot-options" class="vent-fields">'+

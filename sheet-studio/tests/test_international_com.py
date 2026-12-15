@@ -117,7 +117,7 @@ class InternationalStampTests(unittest.TestCase):
     def test_font_styles_are_local_optional_and_never_redefined(self):
         doc = Mock()
         styles = doc.TextStyles
-        with patch.dict(autocad.os.environ, {"WINDIR": "Windows"}), patch.object(autocad.Path, "is_file") as installed:
+        with patch("gost_font._registered", return_value=True), patch.dict(autocad.os.environ, {"WINDIR": "Windows"}), patch.object(autocad.Path, "is_file") as installed:
             installed.return_value = False
             self.assertIsNone(autocad._drawing_text_style(doc, settings("zh")))
             installed.return_value = True
@@ -126,8 +126,9 @@ class InternationalStampTests(unittest.TestCase):
             styles.Item.return_value.SetFont.assert_not_called()
             styles.Add.assert_not_called()
             styles.Item.side_effect = KeyError
-            self.assertEqual(autocad._drawing_text_style(doc, settings("zh")), "CadStudio_SimHei")
-            styles.Add.return_value.SetFont.assert_called_once_with("SimHei", False, False, 1, 0)
+            styles.Count = 0
+            self.assertEqual(autocad._drawing_text_style(doc, settings("zh")), "CS_CN_FANGSONG")
+            styles.Add.return_value.SetFont.assert_called_once_with("FangSong", False, False, 134, 34)
             styles.Add.return_value.SetFont.side_effect = RuntimeError
             self.assertIsNone(autocad._drawing_text_style(doc, settings("bn")))
             styles.Add.return_value.Delete.assert_called_once_with()

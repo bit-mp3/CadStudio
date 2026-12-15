@@ -315,11 +315,13 @@ def insert(raw):
         created = []
         doc.StartUndoMark()
         try:
+            fonts = autocad.DrawingFonts(doc)
             previous_bottom = math.inf
             for x,y,label in rows:
                 point = autocad.array((x,y,actual["z"]))
                 text = doc.ModelSpace.AddText(label,point,shape["height"])
                 created.append(text)
+                fonts.set_entity(text, label)
                 text.Alignment = 10
                 text.TextAlignmentPoint = point
                 text.Update()

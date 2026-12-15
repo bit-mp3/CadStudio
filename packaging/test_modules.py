@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 
+import bundle
 import modules
 
 
@@ -31,6 +32,17 @@ class Packages(unittest.TestCase):
         self.output = Path(temp.name)
         self.bundle = self.output / "CadStudio.bundle"
         fixture(self.bundle, {"sheets": "1.7.10"})
+
+    def test_font_helper_is_shared_by_the_core_and_updates_require_that_core(self):
+        self.assertEqual(bundle.APP_FILES.count("gost_font.py"), 1)
+        self.assertEqual(len(bundle.APP_FILES), len(set(bundle.APP_FILES)))
+        self.assertGreaterEqual(modules.version_tuple(bundle.VER), (1, 8, 1))
+        versions = dict.fromkeys(modules.ASSETS, bundle.VER)
+        for module, files in modules.MODULES.items():
+            with self.subTest(module=module):
+                self.assertNotIn("Contents/app/gost_font.py", files)
+                script = modules._script(self.bundle, module, versions)
+                self.assertIn(f"if core <> '{bundle.VER}' then exit;", script)
 
     def test_numeric_versions(self):
         self.assertEqual(modules.version_tuple("0.1.65535"), (0, 1, 65535))
@@ -70,7 +82,7 @@ class Packages(unittest.TestCase):
             self.assertTrue(source.startswith(("Contents/app/", "Contents/legacy/", "Contents/modules/")))
             self.assertNotIn("*", source)
             self.assertNotIn("..", source)
-            self.assertNotIn(Path(source).name, {"server.py", "autocad.py", "app.js", "index.html"})
+            self.assertNotIn(Path(source).name, {"server.py", "autocad.py", "gost_font.py", "app.js", "index.html"})
             self.assertNotIn(Path(source).suffix.lower(), {".exe", ".dll"})
         self.assertIn("Contents/legacy/vent_import.lsp", modules.MODULES["ventilation"])
 

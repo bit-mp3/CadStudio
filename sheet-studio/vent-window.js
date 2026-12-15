@@ -35,6 +35,7 @@ function notifyTool(message,error){
   else window.ductTools?.status(message,error);
 }
 const params=new URLSearchParams(location.search);
+document.body.classList.toggle("cad-utility-host",params.get("host")==="1");
 const utilityHost=params.get("host")==="1" ? window.chrome?.webview : null;
 if(utilityHost){
   window.openOwnedCheck=()=>utilityHost.postMessage({action:"open-tool",tool:"check"});

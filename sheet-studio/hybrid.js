@@ -297,6 +297,7 @@ window.mountHybridStamp = function mountHybridStamp() {
     const geom=data(), sum=a=>a.reduce((s,n)=>s+n,0);
     cells=geometryCells();
     grid.replaceChildren();
+    wrap.style.setProperty("--cs-stamp-ratio",String(sum(geom.widths)/sum(geom.heights)));
     grid.style.aspectRatio=sum(geom.widths)+" / "+sum(geom.heights);
     grid.style.gridTemplateColumns=geom.widths.map(n=>n+"fr").join(" ");
     grid.style.gridTemplateRows=geom.heights.map(n=>n+"fr").join(" ");
@@ -333,6 +334,8 @@ window.mountHybridStamp = function mountHybridStamp() {
       const title=c.area?fullName(c):"";
       const placeholder=!v && c.area==="fields" && !["stage","number","total"].includes(c.key);
       const display=drawingPrefix(c)+(placeholder?drawingTerm(c.label):v);
+      node.style.fontFamily=drawingFont(display);
+      node.classList.toggle("cs-lettering",/GOST|ISOCPEUR/.test(node.style.fontFamily));
       txt(node.firstChild,display);
       node.classList.toggle("blank",placeholder);
       node.title=title+(v&&title?" · ":"")+v;

@@ -187,7 +187,7 @@ def _options(raw):
     return mode, half, text_height, label
 
 
-def _segment(space, created, start, end, mode, half, text_height, label):
+def _segment(space, created, start, end, mode, half, text_height, label, fonts):
     dx, dy = end[0] - start[0], end[1] - start[1]
     # A reversed axis must leave the label on the same side and readable.
     if dx < 0 or (dx == 0 and dy < 0):
@@ -205,6 +205,7 @@ def _segment(space, created, start, end, mode, half, text_height, label):
         point = offset(geometry_tools.mid(start, end), half + text_height * .5)
         text = space.AddText(label, point, text_height)
         created.append(text)
+        fonts.set_entity(text, label)
         text.Alignment = ALIGN_BOTTOM_CENTER
         text.Rotation = math.atan2(dy, dx) % math.tau
         text.TextAlignmentPoint = point
@@ -282,17 +283,18 @@ def draw(raw: dict):
         except Exception as error:
             raise CadError("Не удалось начать группу отмены. Объекты не созданы.") from error
         try:
+            fonts = autocad.DrawingFonts(doc)
             layers = tgv_layers.ensure(doc, resources, air, axes=bool(tgv))
             if tgv:
                 tgv_style.emit(space,tgv,layers,created)
                 vent_blocks.emit_references(doc, space, refs, layers.outline, created)
                 if mode=="both":
                     for run in tgv["labels"]:
-                        _segment(space, created, *run, "label", half, text_height, label)
+                        _segment(space, created, *run, "label", half, text_height, label, fonts)
                         created[-1].Layer = layers[0]
             for run, path in plans:
                 if path is None:
-                    _segment(space, created, *run, mode, half, text_height, label)
+                    _segment(space, created, *run, mode, half, text_height, label, fonts)
                     continue
                 if mode != "label":
                     for a, b in path["lines"]:
@@ -300,7 +302,7 @@ def draw(raw: dict):
                     for center, radius, first, last in path["arcs"]:
                         created.append(space.AddArc(autocad.array(center), radius, first, last))
                 if mode != "outline":
-                    _segment(space, created, *run, "label", half, text_height, label)
+                    _segment(space, created, *run, "label", half, text_height, label, fonts)
             if not tgv:
                 for item in created:
                     item.Layer = layers.outline
