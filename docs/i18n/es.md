@@ -119,7 +119,7 @@ La revisión conserva la geometría. Compruebe las cotas y los huecos de paso en
 | --- | --- | --- |
 | ![Dos contornos de la misma habitación](../images/es/area.png) | ![Caudal por vivienda](../images/es/air.png) | ![Parámetros del trazado](../images/es/route.png) |
 
-El caudal y la velocidad permiten estimar la sección. Verifique aparte las pérdidas de presión, el ruido y los requisitos del proyecto. La axonometría automática de ventilación está desactivada.
+El caudal y la velocidad permiten estimar la sección. [Axonometría · Pérdidas y cantidades](../ventilation-network.md)
 
 [Crear un conducto desde una polilínea (ruso)](../commands.md#от-полилинии-до-воздуховода) · [Guía de ventilación (ruso)](../../sheet-studio/Вентиляция.md)
 

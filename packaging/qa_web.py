@@ -222,9 +222,114 @@ def check(page, base, out, store):
     assert not problems, problems[:3]
 
 
+def check_network(page,base,out,store):
+    problems=[]
+    page.on("pageerror",lambda e:problems.append(str(e)))
+    page.on("console",lambda msg:problems.append(msg.text) if msg.type=="error" else None)
+    page.set_default_timeout(5000)
+    q=page.locator
+    def visit(tool,w,h):
+        page.set_viewport_size(dict(width=w,height=h))
+        page.goto(base+"/utility?host=1&tool="+tool,wait_until="networkidle")
+    def snap(name):
+        if out:
+            page.screenshot(path=out/(name+".png"),animations="disabled")
+    for w,h in ((340,665),(974,726)):
+        visit("axon",w,h)
+        expect(q("#vent-ax-insert")).to_be_enabled()
+        expect(q("#vent-ax-source")).to_have_value("example")
+        expect(q("#vent-ax-insert")).to_have_text("Вставить пример")
+        assert q("#vent-ax-svg path").count()>0
+        assert q("#vent-body").evaluate("e=> e.scrollWidth<=e.clientWidth+1"),w
+        q("#vent-ax-six").click()
+        expect(q("#vent-ax-floors")).to_have_value("6")
+        expect(q("#vent-ax-insert")).to_be_enabled()
+        if w>720:snap("axon")
+        q("#vent-ax-zoom").click()
+        expect(q("#vent-ax-detail")).to_be_visible()
+        q("#vent-ax-plus").click()
+        page.keyboard.press("Escape")
+        expect(q("#vent-ax-detail")).to_be_hidden()
+        q("#vent-ax-source").select_option("reference")
+        expect(q("#vent-ax-insert")).to_be_enabled()
+        assert q("#vent-ax-svg path").count()>0
+    print("Axon: 340/974, example, six floors, zoom and 9 risers OK")
+    for w,h in ((336,640),(1080,768)):
+        visit("network",w,h)
+        expect(q("#net-list tbody tr")).to_have_count(8)
+        expect(q("#net-stats strong").first).to_have_text("360")
+        expect(q("#net-insert")).to_be_disabled()
+        assert q("#network-root").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), w
+        if w>720:snap("network")
+        q("#net-map .net-link").first.focus()
+        page.keyboard.press("Enter")
+        expect(q("#net-edit")).to_be_visible()
+        q("#net-custom").select_option("round")
+        q("#net-d").fill("200")
+        q("#net-zeta").fill("1,2")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-list .net-select").first).to_have_text("Ø200")
+        q("[data-tab=ends]").click()
+        expect(q("#net-list input")).to_have_count(6)
+        q("#net-list input").first.fill("240")
+        expect(q("#net-stats strong").first).to_have_text("480")
+        q("[data-tab=spec]").click()
+        expect(q("#net-list tbody")).to_contain_text("Тройник")
+        if w>720:snap("network-spec")
+    with page.expect_download() as downloaded:
+        q("#net-copy").click()
+    data=json.loads(downloaded.value.path().read_bytes())
+    assert data["format"]=="CadStudio.Network.1" and data["settings"]["zeta"]["N1-N3"]=="1,2",data["settings"]
+    q("#net-file").set_input_files({"name":"example.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+    expect(q("#net-source")).to_have_text("Локальная копия")
+    expect(q("#net-stats strong").first).to_have_text("480")
+    from zipfile import ZipFile
+    for button in ("report","spec"):
+        with page.expect_download() as downloaded:
+            q("#net-"+button).click()
+        with ZipFile(downloaded.value.path()) as z:
+            assert b't="n"' in z.read("xl/worksheets/sheet1.xml")
+    print("Network: 336/1080, keyboard, editing, geometry, JSON, XLSX OK")
+    two = {"format":"CadStudio.Network.1", "paths":[[[0,0,0],[1000,0,0]],[[0,1000,0],[1000,1000,0]]],
+           "anchors":[], "settings":{"flow":135}}
+    q("#net-file").set_input_files({"name":"two.json","mimeType":"application/json","buffer":json.dumps(two).encode()})
+    expect(q("#net-component")).to_be_visible()
+    q("[data-tab=ends]").click()
+    q("#net-list input").first.fill("155")
+    expect(q("#net-stats strong").first).to_have_text("155")
+    # The old table must not be writable in the same event as a network switch.
+    assert q("#net-component").evaluate("""e=>{
+        e.value="1";e.dispatchEvent(new Event('input',{bubbles:true}));
+        return document.querySelector('#net-list').inert && document.querySelector('#net-form').disabled;
+    }""")
+    expect(q("#net-stats strong").first).to_have_text("120")
+    q("#net-list input").first.fill("173")
+    expect(q("#net-stats strong").first).to_have_text("173")
+    q("#net-component").select_option("0")
+    expect(q("#net-stats strong").first).to_have_text("155")
+    q("#net-component").select_option("1")
+    expect(q("#net-stats strong").first).to_have_text("173")
+    for language in ("en","ar","de"):
+        store.write("language",{"language":language})
+        for tool in ("network","axon"):
+            visit(tool,352,700)
+            host = q("#vent-body" if tool=="axon" else "#network-root")
+            assert host.evaluate("e=> e.scrollWidth<=e.clientWidth+1"),(language,tool)
+            if tool=="network":
+                expect(q("#net-list tbody tr")).to_have_count(8)
+                expect(q("#net-capture")).not_to_have_text("Считать DWG")
+            else:
+                expect(q("#vent-ax-insert")).to_be_enabled()
+                expect(q("#vent-ax-insert")).not_to_have_text("Вставить пример")
+    store.write("language",{"language":"ru"})
+    print("Network: isolated edits across two components, English, German and Arabic OK")
+    assert not problems, problems[:3]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path)
+    parser.add_argument("--only",choices=["main","network"])
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True,exist_ok=True)
@@ -237,7 +342,10 @@ def main():
                 browser=p.chromium.launch(channel="msedge",headless=True)
                 try:
                     page=browser.new_context().new_page()
-                    check(page,http.app.origin,args.out,http.app.storage)
+                    if args.only in (None,"main"):
+                        check(page,http.app.origin,args.out,http.app.storage)
+                    if args.only in (None,"network"):
+                        check_network(page,http.app.origin,args.out,http.app.storage)
                 finally:
                     browser.close()
         finally:

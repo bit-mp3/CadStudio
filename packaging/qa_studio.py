@@ -21,6 +21,8 @@ class DemoHandler(server.Handler):
             "/api/release/list", "/api/release/preview", "/api/release/import", "/api/release/export",
             "/api/release/register-preview", "/api/release/locate", "/api/release/print",
             "/api/release/cancel", "/api/release/progress", "/api/release/accept",
+            "/api/network/open", "/api/network/solve", "/api/network/copy", "/api/network/xlsx",
+            "/api/ventilation/axon-preview",
             "/api/ventilation/balance", "/api/ventilation/balance-save", "/api/ventilation/balance-open",
             "/api/ventilation/balance-recent", "/api/ventilation/balance-import",
             "/api/ventilation/designs", "/api/ventilation/blocks", "/api/ventilation/context",

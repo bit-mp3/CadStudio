@@ -328,7 +328,7 @@ def _guided(doc, items, axes, result):
     groups = {}
     for (handle,side), (_,_,points) in zip(tags,axes):
         groups.setdefault(handle,[]).append((side,points))
-    paths, anchors, layers = [], [], set()
+    paths, anchors, layers, ports = [], [], set(), []
     for handle, group in groups.items():
         center, dx, dy, layer = _guide_frame(doc,handle)
         anchors.append(center)
@@ -345,6 +345,7 @@ def _guided(doc, items, axes, result):
                     or side*(x*dx+y*dy)<=_EPS):
                 raise CadError("Ось должна начинаться на грани своего вентблока и выходить наружу.")
             roots[side] = points
+            ports.append([center,a])
         if not roots:
             raise CadError("Выдели ответвление вместе с основной осью вентблока.")
         # Only the diagram connects the two ports. No line is drawn inside
@@ -361,7 +362,7 @@ def _guided(doc, items, axes, result):
         paths.extend((main,*branches))
     if len(layers.intersection(tgv_layers.AIR_BY_LAYER))>1:
         raise CadError("Для одной схемы выдели только вытяжку или только приток.")
-    result.update(paths=paths, **tgv_layers.selected_air(layers))
+    result.update(paths=paths, guidePorts=ports, **tgv_layers.selected_air(layers))
     if len(anchors)==1:
         result["anchorPoint"] = anchors[0]
     else:
@@ -380,16 +381,27 @@ def connected_axes(doc, selected, axes, snapshot):
     return result if result["geometry"] != snapshot["geometry"] else None
 
 
-def read(doc, expected, handles=None):
+def read(doc, expected, handles=None, *, pinned=False):
     """Snapshot the current selection, optionally retaining the preview's pick order."""
     units = ventilation._check_document(doc,expected)
-    n = doc.PickfirstSelectionSet.Count
+    n = len(handles) if pinned and isinstance(handles,list) else doc.PickfirstSelectionSet.Count
     if not 1 <= n <= MAX_OBJECTS:
         raise CadError("Выдели оси, готовые трассы или блоки разводки.")
     if handles is not None and (not isinstance(handles,list) or len(handles)!=n
             or not all(isinstance(h,str) and h for h in handles) or len(set(handles))!=n):
         raise CadError("Выделение изменилось. Считай объекты заново.")
-    selected = geometry_tools.checked_selection(doc,expected,handles)
+    if pinned:
+        if not handles:
+            raise CadError("Считайте исходную сеть повторно.")
+        try:
+            selected = [doc.HandleToObject(h) for h in handles]
+            owner = doc.ModelSpace.ObjectID
+            if any(item.OwnerID != owner or item.Handle != h for item,h in zip(selected,handles)):
+                raise CadError("Исходные объекты больше не находятся в модели.")
+        except Exception as error:
+            raise CadError("Не удалось повторно найти исходные объекты в модели.") from error
+    else:
+        selected = geometry_tools.checked_selection(doc,expected,handles)
     if len(selected)!=n:
         raise CadError("Выдели объекты только в пространстве модели.")
     if handles:

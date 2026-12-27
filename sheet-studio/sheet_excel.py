@@ -1,6 +1,7 @@
 """A small, offline XLSX interchange format for the Windows bundle.
 
-Only text values are written. No evaluating formulas, embedded objects, fetching
+Only text values are imported. Engineering reports can export numeric columns.
+No evaluating formulas, embedded objects, fetching
 relationships, or extracting archives into the user's filesystem on import.
 """
 import base64
@@ -39,10 +40,11 @@ STYLES = f"""<styleSheet xmlns="{NS}">
 <fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="49" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
 <xf numFmtId="49" fontId="2" fillId="4" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyFont="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>"""
 
 
@@ -54,7 +56,7 @@ def _text(value):
     return escape(re.sub(r"_(?=x[0-9a-fA-F]{4}_)", "_x005F_", text))
 
 
-def workbook(columns, body, *, name="Листы", hidden=(), freeze=2):
+def worksheet(columns, body, *, name="Листы", hidden=(), freeze=2, numeric=()):
     """body yields (dict of string values, collection of editable column keys)."""
     if not (1 <= len(columns) <= 26 and 0 <= freeze < len(columns)):
         raise ValueError(ERROR)
@@ -73,19 +75,42 @@ def workbook(columns, body, *, name="Листы", hidden=(), freeze=2):
             if key not in hidden and n != 1:
                 height = min(210, max(height, 16 * sum(1 + len(t) // max(1, int(width * .78))
                                                         for t in value.split("\n")) + 6))
-            cells.append(f'<c r="{chr(65+i)}{n}" t="inlineStr" s="{style}"><is>'
-                         f'<t xml:space="preserve">{_text(value)}</t></is></c>')
+            if n>1 and key in numeric and re.fullmatch(r"-?\d+(?:[.,]\d+)?",value):
+                cells.append(f'<c r="{chr(65+i)}{n}" s="4" t="n"><v>{value.replace(",",".")}</v></c>')
+            else:
+                cells.append(f'<c r="{chr(65+i)}{n}" t="inlineStr" s="{style}"><is>'
+                             f'<t xml:space="preserve">{_text(value)}</t></is></c>')
         rows.append(f'<row r="{n}" ht="{height}" customHeight="1">' + "".join(cells) + '</row>')
 
     make_row(1, {}, ())
     for index, (values, editable) in enumerate(body, 2):
         make_row(index, values, editable)
     area = f"A1:{last}{len(rows)}"
-    sheet = (f'<worksheet xmlns="{NS}"><dimension ref="{area}"/><sheetViews><sheetView workbookViewId="0">'
+    sheet = (f'<worksheet xmlns="{NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="{area}"/><sheetViews><sheetView workbookViewId="0">'
              f'<pane xSplit="{freeze}" ySplit="1" topLeftCell="{chr(65+freeze)}2" activePane="bottomRight" state="frozen"/>'
              f'</sheetView></sheetViews><cols>{"".join(cols)}</cols><sheetData>{"".join(rows)}</sheetData>'
              f'<autoFilter ref="{area}"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>')
+    return name,sheet
+
+
+def workbook(columns,body,**options):
+    return book([worksheet(columns,body,**options)])
+
+
+def book(sheets):
+    if not 1<=len(sheets)<=20:
+        raise ValueError(ERROR)
     content = "application/vnd.openxmlformats-officedocument.spreadsheetml."
+    overrides,listing,relations = [],[],[]
+    used = set()
+    for i,(name,_) in enumerate(sheets,1):
+        if (not name or len(name)>31 or re.search(r"[\x00-\x1f\\/?*:\[\]]",name)
+                or name.casefold() in used):
+            raise ValueError(ERROR)
+        used.add(name.casefold())
+        overrides.append(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="{content}worksheet+xml"/>')
+        listing.append(f'<sheet name={quoteattr(name)} sheetId="{i}" r:id="rId{i}"/>')
+        relations.append(f'<Relationship Id="rId{i}" Type="{REL}/worksheet" Target="worksheets/sheet{i}.xml"/>')
     stream = BytesIO()
     with ZipFile(stream, "w", ZIP_DEFLATED) as z:
         def put(path, xml):
@@ -95,17 +120,17 @@ def workbook(columns, body, *, name="Листы", hidden=(), freeze=2):
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
             f'<Override PartName="/xl/workbook.xml" ContentType="{content}sheet.main+xml"/>'
-            f'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="{content}worksheet+xml"/>'
+            f'{"".join(overrides)}'
             f'<Override PartName="/xl/styles.xml" ContentType="{content}styles+xml"/></Types>')
         put("_rels/.rels", f'<Relationships xmlns="{PACKAGE}"><Relationship Id="rId1" Type="{REL}/officeDocument"'
             ' Target="xl/workbook.xml"/></Relationships>')
-        put("xl/workbook.xml", f'<workbook xmlns="{NS}" xmlns:r="{REL}"><sheets><sheet name={quoteattr(name)}'
-            ' sheetId="1" r:id="rId1"/></sheets></workbook>')
-        put("xl/_rels/workbook.xml.rels", f'<Relationships xmlns="{PACKAGE}"><Relationship Id="rId1"'
-            f' Type="{REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2"'
+        put("xl/workbook.xml", f'<workbook xmlns="{NS}" xmlns:r="{REL}"><sheets>{"".join(listing)}</sheets></workbook>')
+        put("xl/_rels/workbook.xml.rels", f'<Relationships xmlns="{PACKAGE}">{"".join(relations)}'
+            f'<Relationship Id="rId{len(sheets)+1}"'
             f' Type="{REL}/styles" Target="styles.xml"/></Relationships>')
         put("xl/styles.xml", STYLES)
-        put("xl/worksheets/sheet1.xml", sheet)
+        for i,(_,sheet) in enumerate(sheets,1):
+            put(f"xl/worksheets/sheet{i}.xml", sheet)
     return stream.getvalue()
 
 

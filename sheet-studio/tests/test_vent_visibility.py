@@ -1,4 +1,4 @@
-"""The paused ventilation diagram must not appear in either launcher."""
+"""Ventilation diagrams and network tools must work in both launchers."""
 import json
 import threading
 import unittest
@@ -37,8 +37,8 @@ class VentVisibilityTests(unittest.TestCase):
             code, html = self.request(path)
             self.assertEqual(code, 200, path)
             self.assertIn("ventilation.js", html)
-            self.assertNotIn("vent-axon", html)
-            self.assertNotIn("Аксонометрия", html)
+            self.assertIn("vent-axon.js", html)
+            self.assertIn("vent-axon.css", html)
         self.assertIn("room-area.js", self.request("/utility?tool=room")[1])
         self.assertIn("air-exchange.js", self.request("/utility?tool=balance")[1])
         for path in ["/air-exchange.js", "/air-exchange.css"]:
@@ -49,7 +49,7 @@ class VentVisibilityTests(unittest.TestCase):
         self.assertEqual(json.loads(result)["building"], 2800)
         health = json.loads(self.request("/health")[1])
         self.assertTrue(health["roomThermal"] and health["airExchange"])
-        self.assertFalse(health["ventAxon"])
+        self.assertTrue(health["ventAxon"])
         self.assertTrue(health["ventGuides"])
         self.assertTrue(health["ventBlocks"] and health["ventCheck"])
         self.assertIn("vent-check.js", self.request("/utility?tool=check")[1])
@@ -80,15 +80,21 @@ class VentVisibilityTests(unittest.TestCase):
                 code, result = self.request("/api/ventilation/" + action, {"document": "101"})
                 self.assertEqual((code, json.loads(result)), (200, {"ok": True}), action)
                 handler.assert_called_once_with({"document": "101"})
-        for path in ["/vent-axon.js", "/vent-axon.css", "/utility?tool=axon"]:
-            self.assertEqual(self.request(path)[0], 404, path)
+        for path in ["/vent-axon.js", "/vent-axon.css", "/utility?tool=axon", "/utility?tool=network"]:
+            self.assertEqual(self.request(path)[0], 200, path)
+        self.assertIn("network.js", self.request("/utility?tool=network")[1])
         with patch.object(server, "open_window") as launch:
-            self.assertGreaterEqual(self.request("/api/window/utility", {"tool":"axon"})[0], 400)
-            launch.assert_not_called()
-        with patch.object(self.app, "read_cad") as cad:
-            for action in ("read", "preview", "insert"):
-                self.assertEqual(self.request("/api/ventilation/axon-" + action, {})[0], 404)
-            cad.assert_not_called()
+            self.assertEqual(self.request("/api/window/utility", {"tool":"axon"})[0], 200)
+            launch.assert_called_once()
+            self.assertIn("tool=axon",launch.call_args.args[0])
+        for key, method in (("read","capture"),("insert","insert")):
+            with patch.object(server.vent_axon, method, return_value={"verified":True}) as handler:
+                status, result = self.request("/api/ventilation/axon-" + key, {"document":"101"})
+                self.assertEqual((status,json.loads(result)), (200, {"verified":True}))
+                handler.assert_called_once()
+        status, result = self.request("/api/ventilation/axon-preview", {"origin":"example","options":{}})
+        self.assertEqual(status,200)
+        self.assertEqual(len(json.loads(result)["digest"]),64)
 
     def test_main_menu(self):
         self.start(server.Handler)

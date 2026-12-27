@@ -92,6 +92,12 @@ namespace CadStudio
         // Entries follow Languages above. The source string is also the fallback.
         private static readonly Dictionary<string, string[]> Messages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            { "Аэродинамика и спецификация", new[] { "Duct losses and quantities", "Druckverlust und Stückliste", "Pérdidas y cantidades",
+                "Pertes de charge et quantités", "Perdas e quantitativos", "风管阻力和材料表", "वायु दाब हानि और सामग्री सूची",
+                "فقد الضغط والكميات", "বায়ুচাপের ক্ষতি ও উপকরণ", "ہوا کا دباؤ اور فہرست" } },
+            { "Аксонометрия", new[] { "Axonometry", "Axonometrie", "Axonometría",
+                "Axonométrie", "Axonometria", "轴测图", "अक्षीय दृश्य",
+                "رسم محوري", "অক্ষীয় চিত্র", "محوری منظر" } },
             { "Выпуск комплекта", new[] { "Publish sheets", "Plansatz ausgeben", "Publicar planos",
                 "Publier les feuilles", "Publicar folhas", "图纸发布", "शीट प्रकाशित करें",
                 "نشر الأوراق", "শিট প্রকাশ", "شیٹس شائع کریں" } },

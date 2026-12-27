@@ -107,4 +107,4 @@ class TrayStartupTests(unittest.TestCase):
         handler = Mock(path="/health")
         server.Handler.do_GET(handler)
         health = handler.send_json.call_args.args[0]
-        self.assertEqual((health["version"], health["ownerPid"]), ("2.0.0", 123))
+        self.assertEqual((health["version"], health["ownerPid"]), ("2.1.0", 123))

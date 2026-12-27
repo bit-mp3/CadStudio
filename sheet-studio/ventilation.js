@@ -13,6 +13,8 @@ window.ductTools = (() => {
   ].map(item=>({...item,group:"Вентиляция"}));
   if(window.ventAxon)commands.push({group:"Вентиляция",label:"Аксонометрия",ductTool:"axon",
     keywords:"ОВ вентиляция схема стояк этажи опуски"});
+  commands.push({group:"Вентиляция",label:"Аэродинамика и спецификация",ductTool:"network",
+    keywords:"ОВ вентиляция расход сеть ответвления скорость давление потери трение сечение ведомость оборудование Excel"});
   commands.push({group:"Оформление",label:"Площадь комнаты",ductTool:"room",keywords:"площадь помещения оси чистая площадь метраж"});
   let axon, balance, library, outlets;
   const air=()=>id("air").value;
@@ -787,6 +789,8 @@ window.ductTools = (() => {
     id("mode").value=tool==="both"||tool==="label"?tool:"outline";
     id("quick").checked=tool==="route";
     setAir(source.air);
+    dialog.classList.toggle("ax-window",tool==="axon"&&!!axon);
+    id("nav").hidden=tool==="axon"&&!!axon;
     if(tool==="axon"&&axon){
       dialog.classList.add("ax-window");
       id("heading").textContent="Аксонометрия вентиляции";

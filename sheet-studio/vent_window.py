@@ -9,6 +9,7 @@ from urllib.parse import urlsplit, parse_qs
 
 from server import Handler, Storage, LocalApp, Studio, UTILITIES, open_window, utility_page
 from workspace import Workspace
+from network_store import Networks
 
 
 class VentSession:
@@ -17,6 +18,7 @@ class VentSession:
     def __init__(self, address, data_path=None):
         self.language_store = Storage(data_path or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SheetStudio")
         self.workspace = Workspace(self.language_store)
+        self.networks = Networks(self.language_store)
         self.host = "%s:%s" % address
         self.origin = "http://" + self.host
         self.key = secrets.token_urlsafe(32)
@@ -34,7 +36,7 @@ class VentHandler(Handler):
             return self.respond(200,utility_page(self.server.app.key,tool),"text/html")
         if path in {"/api/language","/language.js","/language.css","/health","/utility","/api/cad","/api/pulse","/ventilation.js","/vent-blocks.js","/vent-blocks.css","/vent-axon.js",
                     "/vent-check.css","/vent-check.js","/vent-axon.css","/vent-window.js","/style.css","/ventilation.css","/favicon.ico",
-                    "/room-area.js","/room-area.css","/air-exchange.js","/air-exchange.css"}:
+                    "/room-area.js","/room-area.css","/air-exchange.js","/air-exchange.css","/network.js","/network.css"}:
             return super().do_GET()
         return self.send_json({},404)
 
@@ -45,7 +47,8 @@ class VentHandler(Handler):
                                                                "balance","balance-open","balance-save","balance-recent","balance-import",
                                                                "living-area","axon-read", "axon-preview", "axon-insert")} | {
                 "/api/cad/cancel","/api/room/read","/api/room/preview","/api/room/insert",
-                "/api/language","/api/window/utility","/api/window/source"}:
+                "/api/language","/api/window/utility","/api/window/source",
+                "/api/network/open","/api/network/solve","/api/network/copy","/api/network/insert","/api/network/xlsx"}:
             return self.send_json({}, 404)
         return super().do_POST()
 

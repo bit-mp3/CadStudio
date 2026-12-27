@@ -31,6 +31,7 @@ import air_exchange
 import workspace
 import sheet_plot
 import sheet_release
+import network_store
 from drawing import TERMS, REGIONS, ANSI_PAPER
 from stamp import FIELDS, GOST_EXTENDED, ISO_PAPER, PAPER, new_stamp, validate
 from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE, FORM_REVISIONS, form_geometry
@@ -42,8 +43,7 @@ ASSETS.update({"/language.js":("language.js","text/javascript"),"/language.css":
                "/vent-window.js":("vent-window.js","text/javascript"),
                "/vent-check.js":("vent-check.js","text/javascript"),"/vent-check.css":("vent-check.css","text/css"),
                "/room-area.js":("room-area.js","text/javascript"),"/room-area.css":("room-area.css","text/css")})
-# Keep plan guides and their block checks available while the diagram UI is paused.
-VENT_AXON_ENABLED = False
+VENT_AXON_ENABLED = True
 VENT_SCRIPTS = (("vent-axon",) if VENT_AXON_ENABLED else ()) + ("air-exchange", "vent-blocks", "ventilation")
 HYBRID = ("hybrid", "hybrid-templates", "hybrid-sheets", "release", *VENT_SCRIPTS)
 for section in HYBRID:
@@ -56,6 +56,8 @@ UTILITIES = {"check": (560,760), "room": (540,730), "node": (460,785), "route": 
              "label": (472,806), "size": (456,652), "balance": (516,818)}
 if VENT_AXON_ENABLED:
     UTILITIES["axon"] = (974,726)
+UTILITIES["network"] = (1080,770)
+ASSETS.update({"/network.js":("network.js","text/javascript"),"/network.css":("network.css","text/css")})
 
 
 def favorite_keys():
@@ -68,7 +70,10 @@ def utility_page(key, tool):
     if tool not in UTILITIES:
         tool = "node"
     title = {"check":"Проверка трасс","room":"Площадь комнаты","axon":"Аксонометрия"}.get(tool,"Вентиляция")
-    if tool == "check":
+    if tool == "network":
+        title = "Аэродинамика и спецификация"
+        css, js, content = ["network"], ["network"], '<main id="network-root"></main>'
+    elif tool == "check":
         css, js, content = ["vent-check"], ["vent-check"], '<main id="route-review"></main>'
     elif tool == "room":
         css, js, content = ["room-area"], ["room-area"], '<main id="room-root"></main>'
@@ -94,7 +99,7 @@ def utility_request(app, raw):
         pending = {key:value for key,value in getattr(app,"handoffs",{}).items() if now-value[0]<60}
         if len(pending)>=12:
             raise ValueError("Слишком много открывающихся окон. Подожди минуту.")
-        pending[ticket] = now, {"last":raw.get("last") if tool=="axon" else None,
+        pending[ticket] = now, {"last":raw.get("last") if tool in ("axon","network") else None,
                                 "air": "supply" if raw.get("air")=="supply" else "exhaust"}
         app.handoffs = pending
     open_window(app.origin+"/utility?"+urlencode({"tool":tool,"ticket":ticket}))
@@ -131,6 +136,7 @@ class Studio:
         self.language_store = storage
         self.workspace = workspace.Workspace(storage)
         self.print_jobs = sheet_plot.Jobs()
+        self.networks = network_store.Networks(storage)
         self.origin = origin
         self.host = urlsplit(origin).netloc
         self.key = secrets.token_urlsafe(32)
@@ -329,7 +335,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "2.0.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "2.1.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -402,12 +408,24 @@ class Handler(BaseHTTPRequestHandler):
             limit = 1_000_000 if self.path in ("/api/ventilation/balance-save", "/api/ventilation/balance-import") else MAX_POST
             if self.path in ("/api/release/import", "/api/release/preview"):
                 limit = 3_500_000
+            if self.path.startswith("/api/network/"):
+                limit = 400_000
             if not 0 < length <= limit:
                 raise ValueError("Размер данных превышает допустимый.")
             raw = json.loads(self.rfile.read(length))
             if not isinstance(raw, dict):
                 raise ValueError("Формат данных не распознан.")
             app = self.server.app
+            if self.path.startswith("/api/network/"):
+                try:
+                    result = app.networks.request(app,self.path[len("/api/network/"):],raw)
+                except (ValueError, autocad.CadError, workspace.Conflict):
+                    raise
+                except Exception as error:
+                    raise autocad.CadError("Не удалось обработать сеть. Проверьте исходные оси и активный DWG.") from error
+                if isinstance(result,bytes):
+                    return self.respond(200,result,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                return self.send_json(result)
             if self.path.startswith("/api/release/") and hasattr(app, "print_jobs"):
                 action = self.path[len("/api/release/"):]
                 if action in ("progress", "cancel", "accept"):

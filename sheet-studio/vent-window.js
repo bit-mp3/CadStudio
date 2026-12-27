@@ -38,10 +38,10 @@ const params=new URLSearchParams(location.search);
 document.body.classList.toggle("cad-utility-host",params.get("host")==="1");
 const utilityHost=params.get("host")==="1" ? window.chrome?.webview : null;
 if(utilityHost){
-  if(window.ductTools){
+  if(window.ductTools || window.openNetwork){
     utilityHost.addEventListener("message",async({data})=>{
       if(data?.action!=="prepare-tool-change")return;
-      const ready=await window.ductTools.prepareClose();
+      const ready=window.openNetwork ? await window.networkCanClose() : await window.ductTools.prepareClose();
       utilityHost.postMessage({action:ready?"tool-change-ready":"tool-change-blocked",request:data.request});
     });
     utilityHost.postMessage({action:"tool-bridge-ready"});
@@ -58,6 +58,7 @@ async function bootUtility(){
   const tool=params.get("tool")||"node";
   const ticket=params.get("ticket");
   const source=ticket?await api("/api/window/source",{ticket}):{};
+  if(window.openNetwork){await window.openNetwork(source);return;}
   const start=()=>window.ductTools.open(tool,source);
   document.getElementById("open-vent").onclick=start;
   start();

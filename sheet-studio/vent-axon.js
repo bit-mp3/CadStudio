@@ -7,8 +7,8 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
     <fieldset id="vent-ax-box" hidden aria-label="Аксонометрия вентиляции">
       <div class="ax-top">
         <label>Источник<select id="vent-ax-source">
-          <option value="reference">Схема на 9 стояков</option>
-          <option value="example">Один стояк</option>
+          <option value="reference">Пример · 9 стояков</option>
+          <option value="example" selected>Пример · 1 стояк</option>
           <option value="last" disabled>Последняя трасса</option>
           <option value="selection" disabled>Выделение DWG</option>
         </select></label>
@@ -52,6 +52,7 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
       <div class="ax-extra">
         <label class="vent-check"><input type="checkbox" id="vent-ax-thin">Тонкие линии</label>
         <button type="button" id="vent-ax-reset">По образцу</button>
+        <button type="button" id="vent-ax-calc" title="По исходным осям в модели">Расчёт сети</button>
       </div>
     </fieldset>`);
   dialog.querySelector("footer").insertAdjacentHTML("beforeend",`
@@ -315,6 +316,11 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
   el("back").onclick=()=>el("detail").close();
   el("zoom").onclick=svg.onclick=enlarge;
   el("tab").onclick=()=>utility("axon",{last:sources.last});
+  el("calc").onclick=()=>{
+    if(!ready||blocked())return;
+    const last=ready.base ? {...ready.base,origin:ready.origin} : {origin:"example", example:ready.origin};
+    return utility("network",{last});
+  };
   for(const [k,n] of [["one",1],["six",6],["sixteen",16]]){
     el(k).onclick=()=>{preset(n);changeSource();refresh();};
   }
@@ -344,6 +350,6 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
   };
   return {show,rememberTrace,sync(busy){
     el("read").disabled=busy;
-    el("insert").disabled=el("zoom").disabled=busy||!ready;
+    el("insert").disabled=el("zoom").disabled=el("calc").disabled=busy||!ready;
   }};
 };

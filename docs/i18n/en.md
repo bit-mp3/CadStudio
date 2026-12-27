@@ -119,7 +119,7 @@ The check leaves the geometry untouched. Verify elevations and openings at wall 
 | --- | --- | --- |
 | ![Two measurement boundaries in one room](../images/en/area.png) | ![Apartment airflow schedule](../images/en/air.png) | ![Duct route parameters](../images/en/route.png) |
 
-Airflow and target velocity give a preliminary cross-section. Check pressure loss, noise and project requirements separately. Automatic axonometric views of ventilation systems are disabled.
+Airflow and target velocity give a preliminary cross-section. [Axonometry · Duct losses and quantities](../ventilation-network.md)
 
 [Create a duct from a polyline (Russian)](../commands.md#от-полилинии-до-воздуховода) · [Ventilation guide (Russian)](../../sheet-studio/Вентиляция.md)
 

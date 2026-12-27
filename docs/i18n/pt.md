@@ -119,7 +119,7 @@ A verificação preserva a geometria. Confira as cotas e as aberturas nas parede
 | --- | --- | --- |
 | ![Dois contornos do mesmo ambiente](../images/pt/area.png) | ![Tabela de vazão por apartamento](../images/pt/air.png) | ![Parâmetros do traçado do duto](../images/pt/route.png) |
 
-A vazão e a velocidade fornecem uma seção preliminar. Verifique à parte a perda de carga, o ruído e os requisitos do projeto. A axonometria automática da ventilação está desativada.
+A vazão e a velocidade fornecem uma seção preliminar. [Axonometria · Perdas e quantitativos](../ventilation-network.md)
 
 [Criar um duto a partir de uma polilinha (russo)](../commands.md#от-полилинии-до-воздуховода) · [Guia de ventilação (russo)](../../sheet-studio/Вентиляция.md)
 

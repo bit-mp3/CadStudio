@@ -7,6 +7,34 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sheet-studio"))
 import sheet_excel
+import network_model
+import network_cad
+
+
+def engineering(excel,folder):
+    result = network_model.solve({},{"system":"=1+2","flow":120})
+    for kind in ("report","spec"):
+        filename=Path(folder).resolve()/(kind+".xlsx")
+        filename.write_bytes(network_cad.export(result,kind))
+        book=excel.Workbooks.Open(str(filename),UpdateLinks=0,ReadOnly=True,AddToMru=False,CorruptLoad=0)
+        try:
+            sheet=book.Worksheets(1)
+            assert sheet.Range("A2").Value2=="=1+2" and not sheet.Range("A2").HasFormula
+            assert sheet.AutoFilterMode and book.Windows(1).FreezePanes
+            if kind=="report":
+                assert book.Worksheets.Count==3
+                assert sheet.Range("K2").Value2=="Не задано"
+                assert abs(excel.WorksheetFunction.Sum(sheet.Range("E2:E9"))-result["length"])<.001
+                assert excel.WorksheetFunction.Sum(book.Worksheets(2).Range("C2:C4"))==360
+                assert book.Worksheets(3).Range("B5").Value2==360
+                assert book.Worksheets(3).Range("D2").Value2=="=1+2"
+            else:
+                assert book.Worksheets.Count==1
+                assert isinstance(sheet.Range("F2").Value2,(float,int))
+                assert isinstance(sheet.Range("G2").Value2,(float,int))
+        finally:
+            book.Close(False)
+    print("Excel verified all network sheets, sums, units, missing coefficients, literal names")
 
 
 def check(root):
@@ -36,6 +64,9 @@ def check(root):
             sheet.Range("D2").Value2 = "План этажа"
             wb.SaveCopyAs(str(copy))
             print("Excel", excel.Version, "text/leading zeros/filters/hidden IDs/UTF-8 OK")
+            wb.Close(False)
+            wb=None
+            engineering(excel,folder)
         finally:
             if wb is not None:
                 wb.Close(False)

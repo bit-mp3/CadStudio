@@ -119,7 +119,7 @@ Le contrôle préserve la géométrie. Vérifiez les altitudes et les réservati
 | --- | --- | --- |
 | ![Deux contours d’une pièce](../images/fr/area.png) | ![Tableau des débits par logement](../images/fr/air.png) | ![Paramètres du tracé](../images/fr/route.png) |
 
-Le débit et la vitesse permettent de préestimer la section. Vérifiez séparément les pertes de charge, le bruit et les exigences du projet. L’axonométrie automatique de la ventilation est désactivée.
+Le débit et la vitesse permettent de préestimer la section. [Axonométrie · Pertes de charge et quantités](../ventilation-network.md)
 
 [Créer une gaine à partir d’une polyligne (russe)](../commands.md#от-полилинии-до-воздуховода) · [Guide de ventilation (russe)](../../sheet-studio/Вентиляция.md)
 

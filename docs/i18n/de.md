@@ -119,7 +119,7 @@ Die Prüfung ändert die Geometrie nicht. Kontrollieren Sie Höhen und Öffnunge
 | --- | --- | --- |
 | ![Zwei Begrenzungen eines Raums](../images/de/area.png) | ![Volumenströme je Wohnung](../images/de/air.png) | ![Einstellungen des Kanalverlaufs](../images/de/route.png) |
 
-Aus Volumenstrom und Geschwindigkeit ergibt sich ein vorläufiger Querschnitt. Prüfen Sie Druckverlust, Schall und Projektvorgaben gesondert. Die automatische Axonometrie für Lüftungsanlagen ist deaktiviert.
+Aus Volumenstrom und Geschwindigkeit ergibt sich ein vorläufiger Querschnitt. [Axonometrie · Druckverlust und Stückliste](../ventilation-network.md)
 
 [Aus einer Polylinie einen Kanal erstellen (Russisch)](../commands.md#от-полилинии-до-воздуховода) · [Anleitung zur Lüftung (Russisch)](../../sheet-studio/Вентиляция.md)
 
