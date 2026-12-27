@@ -291,14 +291,22 @@ def perform(app, action, raw):
             if len(selected) != 1:
                 raise ValueError(SELECT)
             drawing, layout, _ = objects[selected[0]["id"]]
-            if str(drawing.HWND) != str(doc.HWND):
+            target = str(drawing.HWND)
+            expected, name = layout.Handle, layout.Name
+            if target != str(doc.HWND):
                 drawing.Activate()
-            if str(drawing.Application.ActiveDocument.HWND) != str(drawing.HWND) or drawing.GetVariable("CMDNAMES"):
+            active, command = cad.cad_read(lambda: (str(drawing.Application.ActiveDocument.HWND),
+                                                    drawing.GetVariable("CMDNAMES")))
+            if active != target or command:
                 raise cad.CadBusy(STALE)
+            # Switching a tab can briefly reject the next COM read. Check the
+            # document again after the switch without ever activating it twice.
             drawing.ActiveLayout = layout
-            if drawing.ActiveLayout.Handle != layout.Handle:
+            handle, active = cad.cad_read(lambda: (drawing.ActiveLayout.Handle,
+                                                   str(drawing.Application.ActiveDocument.HWND)))
+            if active != target or handle != expected:
                 raise cad.CadError(STALE)
-            return {"layout": layout.Name}
+            return {"layout": name}
         if action == "export":
             if any(row["document"] != data["document"] for row in selected):
                 raise ValueError("Для обмена со штампами выберите только активный чертёж.")

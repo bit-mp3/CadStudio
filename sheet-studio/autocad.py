@@ -55,10 +55,10 @@ class FramePrintAreaError(CadError):
 
 
 def cad_read(operation):
-    return cad_call(operation)
+    return cad_call(operation, read_only=True)
 
 
-def cad_call(operation, *, property_name=None):
+def cad_call(operation, *, property_name=None, read_only=False):
     """Retry only an individual rejected COM call, never a sequence of drawing edits."""
     import pywintypes
 
@@ -74,7 +74,11 @@ def cad_call(operation, *, property_name=None):
             message = str(error)
             setting = property_name and message.startswith("Property '") and message.endswith(
                 f".{property_name}' can not be set.")
-            if not setting and not message.startswith(("<unknown>.", "Add.", "Item.")):
+            # GetActiveObject can succeed before AutoCAD answers its HWND
+            # lookup. pywin32 can include the ProgID instead of "<unknown>".
+            # Re-read the same proxy. Never resend a command on this signal.
+            window = read_only and re.fullmatch(r"AutoCAD\.Application(?:\.\d+(?:\.\d+)?)?\.HWND", message, re.I)
+            if not window and not setting and not message.startswith(("<unknown>.", "Add.", "Item.")):
                 raise
             rejected = error
         if attempt < 4:

@@ -248,9 +248,12 @@ def sheets(studio,doc,folder,plot=True,changes=False):
     assert chosen[0]["fields"]["title"]=="План систем отопления"
     print("PASS XLSX write, preview, import and read")
     release("locate",sheets=payload[:1])
+    print("PASS layout switch and active drawing verification")
     data,chosen,payload=rows()
     check=release("register-preview",layoutTarget=data["layoutTarget"])
+    print("PASS register preview")
     release("register",layoutTarget=data["layoutTarget"],review=check["review"],confirm=True)
+    print("PASS register placement")
     data,chosen,payload=rows()
     assert not release("register-preview",layoutTarget=data["layoutTarget"])["changed"]
     print("PASS linked register")

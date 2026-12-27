@@ -215,6 +215,43 @@ class Release(unittest.TestCase):
         result = self.action("locate", **raw)
         self.assertEqual(self.doc.ActiveLayout.Name, result["layout"])
 
+    def switching_document(self, *, changed=False, busy=False):
+        class Rejected(Exception):
+            hresult = -2147418111
+        self.enterContext(patch.dict("sys.modules", {"pywintypes":Obj(com_error=Rejected)}))
+        self.enterContext(patch.object(autocad.time, "sleep"))
+        row = self.rows[1]
+        layout = self.doc.Layouts[1]
+        attempts = Mock(side_effect=[Rejected(), layout] if busy else [layout])
+        writes = []
+        class Drawing:
+            @property
+            def ActiveLayout(self):
+                return attempts()
+            @ActiveLayout.setter
+            def ActiveLayout(self, value):
+                writes.append(value)
+                if changed:
+                    self.Application.ActiveDocument = Obj(HWND=9876)
+        drawing = Drawing()
+        drawing.HWND, drawing.Application = self.doc.HWND, self.doc.Application
+        drawing.GetVariable = self.doc.GetVariable
+        items = {row["id"]:(drawing, layout, None)}
+        self.enterContext(patch.object(release,"inventory",return_value=(self.data, items)))
+        return request(self.data, [row]), layout, writes, attempts
+
+    def test_locate_retries_only_read_after_switching_layout(self):
+        raw, layout, writes, reads = self.switching_document(busy=True)
+        self.assertEqual(self.action("locate", **raw), {"layout":layout.Name})
+        self.assertEqual(writes, [layout])
+        self.assertEqual(reads.call_count, 2)
+
+    def test_locate_reports_document_change_after_switching(self):
+        raw, layout, writes, reads = self.switching_document(changed=True)
+        with self.assertRaises(autocad.CadError):
+            self.action("locate", **raw)
+        self.assertEqual(writes, [layout])
+
     def test_register_reorder_old_notes_and_guard(self):
         self.data["rows"] = self.rows.copy()
         preview = register.prepare(self.data, self.raw)

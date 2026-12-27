@@ -8,7 +8,9 @@
 
 Палитра на 11 языках для Windows x64. В AutoCAD доступна вкладка «Чертежи»
 
-### [Скачать опубликованную версию для Windows](https://github.com/bit-mp3/CadStudio/releases/latest/download/CadStudio-Setup-x64.exe)
+### [Скачать CadStudio для Windows x64](https://github.com/bit-mp3/CadStudio/releases/latest/download/CadStudio-Setup-x64.exe)
+
+[Руководство по версии 3.0, PDF](https://github.com/bit-mp3/CadStudio/releases/download/v3.0.0/CadStudio-3.0.0-Guide-RU.pdf) · [Что изменилось с 1.8.1](https://github.com/bit-mp3/CadStudio/releases/tag/v3.0.0)
 
 [Совместимость](#совместимость) · [Установка](#установка) · [Обновления](#обновления) · [Справочник команд](docs/commands.md) · [Выпуски](https://github.com/bit-mp3/CadStudio/releases)
 
@@ -74,7 +76,7 @@
 
 ## Обновления
 
-Для перехода на 3.0.0 нужен полный установщик. Достаточно поставить одну последнюю сборку, промежуточные версии не требуются. Ссылка вверху ведёт на последний опубликованный выпуск. Для локальной проверки используйте установщик 3.0.0 и его контрольную сумму.
+С версии 1.8.1 можно перейти прямо на 3.0.0. Сохраните чертежи, закройте AutoCAD, nanoCAD и палитру. В центре обновлений выберите обновление всей программы. Для ручной установки сначала выберите «Выйти из трея» в меню значка CadStudio рядом с часами, затем запустите полный установщик. [Контрольные суммы выпуска 3.0.0](https://github.com/bit-mp3/CadStudio/releases/download/v3.0.0/SHA256.txt).
 
 Начиная с 1.7.0, CadStudio умеет обновлять модули по отдельности. Если у вас более ранняя версия, один раз [установите полную сборку](https://github.com/bit-mp3/CadStudio/releases/latest/download/CadStudio-Setup-x64.exe).
 

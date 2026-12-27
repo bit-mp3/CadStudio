@@ -95,9 +95,10 @@ def isolated(source,exe,folder):
             yield doc
     finally:
         if own:
-            if doc is not None and Path(doc.FullName).parent==folder:
+            if doc is not None and cad.cad_read(lambda:Path(doc.FullName).parent)==folder:
                 doc.Close(False)
-            if app.Documents.Count==0 or app.Documents.Count==initial==1 and shared["blank"](app.ActiveDocument):
+            remaining=cad.cad_read(lambda:app.Documents.Count)
+            if remaining==0 or remaining==initial==1 and cad.cad_read(lambda:shared["blank"](app.ActiveDocument)):
                 app.Quit()
                 print("Closed temporary AutoCAD instance")
         app=doc=None
