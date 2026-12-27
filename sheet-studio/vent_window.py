@@ -8,6 +8,7 @@ import time
 from urllib.parse import urlsplit, parse_qs
 
 from server import Handler, Storage, LocalApp, Studio, UTILITIES, open_window, utility_page
+from workspace import Workspace
 
 
 class VentSession:
@@ -15,6 +16,7 @@ class VentSession:
 
     def __init__(self, address, data_path=None):
         self.language_store = Storage(data_path or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SheetStudio")
+        self.workspace = Workspace(self.language_store)
         self.host = "%s:%s" % address
         self.origin = "http://" + self.host
         self.key = secrets.token_urlsafe(32)
@@ -40,7 +42,8 @@ class VentHandler(Handler):
         if self.path not in {"/api/ventilation/" + k for k in ("check", "check-layers", "check-locate",
                                                               "symbol", "designs", "blocks", "block-preview", "block-insert", "block-import",
                                                               "start", "context", "draw", "preview",
-                                                               "balance","living-area","axon-read", "axon-preview", "axon-insert")} | {
+                                                               "balance","balance-open","balance-save","balance-recent","balance-import",
+                                                               "living-area","axon-read", "axon-preview", "axon-insert")} | {
                 "/api/cad/cancel","/api/room/read","/api/room/preview","/api/room/insert",
                 "/api/language","/api/window/utility","/api/window/source"}:
             return self.send_json({}, 404)

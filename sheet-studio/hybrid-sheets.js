@@ -6,7 +6,7 @@
     code: "Обозначение", object: "Объект", section: "Здание или сооружение",
     organization: "Организация", stage: "Стадия",
   };
-  const peopleKeys = ["role", "name", "signature", "date"];
+  const people = {role:"Должность", name:"Фамилия", signature:"Подпись", date:"Дата"};
   const singular = n => n % 10 === 1 && n % 100 !== 11;
   const targetText = n => `к ${n} ${singular(n) ? "листу" : "листам"}`;
   const clean = value => String(value ?? "").replaceAll("\\P", " ").trim();
@@ -42,9 +42,12 @@
         <div id="hs-list" role="group" aria-label="Листы для обновления"></div>
         <div id="hs-fields" role="group" aria-labelledby="hs-fields-title">
           <strong id="hs-fields-title">Что заменить</strong>
-          <div class="hs-required">Подписи <span id="hs-form"></span></div>
+          <div id="hs-columns"></div>
+          <label class="hs-skip"><input type="checkbox" id="hs-skip" checked>Пропускать пустые значения</label>
+          <strong class="hs-shared">Общие поля <span id="hs-form"></span></strong>
+          <div id="hs-common"></div>
+          <div class="hs-note" id="hs-note"></div>
         </div>
-        <div class="hs-note" id="hs-note"></div>
       </div>
       <div class="hs-actions">
         <div id="hs-status" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -52,8 +55,8 @@
       </div>
       <dialog id="hs-review" aria-labelledby="hs-question" aria-describedby="hs-warning">
         <h2 id="hs-question"></h2>
-        <div id="hs-review-body"></div>
-        <p id="hs-warning">Пустые ячейки заменят прежние значения. Названия и номера листов сохранятся.</p>
+        <div id="hs-review-body" tabindex="0"></div>
+        <label id="hs-warning" hidden><input type="checkbox" id="hs-allow-clear"><span>Подтверждаю очистку ячеек</span><strong id="hs-clears"></strong></label>
         <div class="hs-review-actions">
           <button type="button" id="hs-back" autofocus>Отмена</button>
           <button type="button" id="hs-confirm">Заменить</button>
@@ -62,6 +65,8 @@
     const list = byId("hs-list"), all = byId("hs-all"), apply = byId("hs-apply");
     const refresh = byId("hs-refresh"), close = byId("hs-close"), status = byId("hs-status");
     const review = byId("hs-review"), checkboxes = new Map(), extra = new Map();
+    const columns = new Map(), skip = byId("hs-skip"), allowClear = byId("hs-allow-clear");
+    const confirm = byId("hs-confirm");
     const overlay = matchMedia("(max-width: 780px)");
     let data, controller, planned;
     const externalBusy = () => busy || readingStamp || canceling;
@@ -69,6 +74,7 @@
     const signatureSlots = form => state?.forms?.people?.[form] || [];
     const selected = () => (data?.rows || []).filter(r => checkboxes.get(r.handle)?.checked);
     const selectedFields = () => Array.from(extra).filter(([, box]) => box.checked).map(([key]) => key);
+    const selectedColumns = () => Array.from(columns).filter(([, box]) => box.checked).map(([key]) => key);
     const announce = (text = "", error = false) => {
       status.classList.toggle("hs-error", error);
       status.textContent = text;
@@ -87,8 +93,14 @@
       parent.append(item);
       return box;
     }
+    for (const [key, title] of Object.entries(people)) {
+      const box = checkbox(byId("hs-columns"), title);
+      box.value = key;
+      box.checked = key === "name";
+      columns.set(key, box);
+    }
     for (const [key, title] of Object.entries(fields)) {
-      const box = checkbox(byId("hs-fields"), title);
+      const box = checkbox(byId("hs-common"), title);
       box.value = key;
       extra.set(key, box);
     }
@@ -129,13 +141,15 @@
       byId("hs-count").textContent = `${count} / ${available.length}`;
       for (const row of data?.rows || []) checkboxes.get(row.handle).disabled = !ready || !readable(row);
       byId("hs-form").textContent = draft ? `Форма ${draft.form}` : "";
+      for (const box of columns.values()) box.disabled = !ready;
+      skip.disabled = !ready;
       const sourceKeys = state?.forms?.fields?.[draft?.form] || [];
       let limited = false;
       for (const [key, box] of extra) {
         const visible = sourceKeys.includes(key) && Boolean(sourceOK());
         const compatible = rows.every(row => row.bulkFields.includes(key));
         const value = clean(draft?.fields?.[key]);
-        const reason = !compatible ? "Нет на всех выбранных листах" : !value ? "Поле не заполнено" : "";
+        const reason = !compatible ? "Нет на всех выбранных листах" : !value && skip.checked ? "Поле не заполнено" : "";
         box.parentElement.hidden = !visible;
         if (!visible || reason) box.checked = false;
         box.disabled = !ready || !visible || Boolean(reason);
@@ -145,11 +159,13 @@
       const hint = byId("hs-note");
       if (stale()) hint.textContent = "Чертёж сменился. Обновите список листов.";
       else if (count > 500) hint.textContent = "За один раз можно обновить до 500 листов.";
-      else if (!sourceOK()) hint.textContent = "Для подписей выберите форму 3, 4 или 5.";
+      else if (!sourceOK()) hint.textContent = "Выберите форму 3, 4, 5, 7 или 8.";
+      else if (!skip.checked) hint.textContent = "Пустые ячейки заменят прежние значения. Названия и номера листов сохранятся.";
       else if (limited) hint.textContent = "Доступны заполненные поля, общие для всех выбранных форм.";
       else hint.textContent = "Названия и номера листов сохранятся.";
-      apply.disabled = !ready || !count || count > 500 || externalBusy();
-      apply.textContent = writing ? "Запись в AutoCAD…" : count ? `Применить ${targetText(count)}` : "Применить к листам";
+      hint.classList.toggle("hs-alert", !skip.checked);
+      apply.disabled = !ready || !count || count > 500 || externalBusy() || !(selectedColumns().length || selectedFields().length);
+      apply.textContent = writing ? "Подождите…" : "Проверить изменения";
     }
 
     async function load() {
@@ -171,12 +187,12 @@
           const old = previous.get(r.handle);
           return old && old.form === r.form && old.stampHandle === r.stampHandle;
         }).map(r => r.handle));
-        if (!same) for (const box of extra.values()) box.checked = false;
+        if (!same) resetColumns();
         data = next;
         paintRows(keep);
         if (!data.rows.length) announce("В чертеже пока нет листов.");
         else if (!data.rows.some(r => typeof r.editable === "boolean")) announce("Для массовой записи нужен перезапуск службы «Листы и штампы».", true);
-        else if (!data.rows.some(readable)) announce("Добавьте на лист штамп формы 3, 4 или 5.");
+        else if (!data.rows.some(readable)) announce("Выберите форму 3, 4, 5, 7 или 8.");
         else announce();
       } catch (error) {
         if (controller !== request) return;
@@ -192,19 +208,21 @@
       }
     }
 
+    function resetColumns() {
+      for (const box of extra.values()) box.checked = false;
+      for (const [key, box] of columns) box.checked = key === "name";
+      skip.checked = true;
+    }
     function snapshot() {
       const rows = selected(), keys = selectedFields();
       if (!data || !rows.length || rows.length > 500 || !sourceOK() || stale() || externalBusy() || controller
           || rows.some(row => !readable(row) || keys.some(key => !row.bulkFields.includes(key)))) {
         throw new Error("Проверьте форму штампа и выбор листов.");
       }
-      const populated = signatureSlots(draft.form).filter(i => peopleKeys.some(key => clean(draft.people?.[i]?.[key])));
-      if (!Array.isArray(draft.people) || draft.people.length !== 6
-          || rows.some(row => !populated.some(i => signatureSlots(row.form).includes(i)))) {
-        throw new Error("Заполните хотя бы одну строку подписей, общую для выбранных форм.");
-      }
+      const chosen = selectedColumns();
+      if (!chosen.length && !keys.length) throw new Error("Выберите графы для замены.");
       const request = {document: data.target, handles: rows.map(r => r.handle),
-        stamp: JSON.parse(JSON.stringify(draft)), fields: keys};
+        stamp: JSON.parse(JSON.stringify(draft)), fields: keys, columns: chosen, skipEmpty: skip.checked};
       if (data.rows.some(r => r.stampHandle)) {
         if (rows.some(r => !r.stampHandle)) throw new Error("Обновите список штампов и выберите листы заново.");
         request.targets = Object.fromEntries(rows.map(r => [r.handle, {form: r.form, stampHandle: r.stampHandle}]));
@@ -212,32 +230,72 @@
       return request;
     }
 
-    function preview() {
-      if (writing || review.open) return;
+    // Keep literal drawing data separate from translatable interface strings.
+    function literal(tag, text) {
+      const item = node(tag, text);
+      item.translate = false;
+      item.dir = "auto";
+      return item;
+    }
+    function comparison(sheet) {
+      const table = node("table");
+      table.append(literal("caption", sheet.layout));
+      const head = table.createTHead().insertRow();
+      for (const title of ["Графа", "Было", "Станет"]) head.append(node("th", title));
+      const body = table.createTBody();
+      for (const change of sheet.changes) {
+        const tr = body.insertRow(), key = change.key;
+        const label = node("th", people[key] || fields[key]);
+        label.scope = "row";
+        if (change.index != null) label.append(literal("small", ` № ${change.index + 1}`));
+        tr.append(label, change.old ? literal("td", clean(change.old)) : node("td", "Пусто", "hs-empty"),
+          change.new ? literal("td", clean(change.new)) : node("td", "Очистить", "hs-clear"));
+      }
+      return table;
+    }
+    async function preview() {
+      if (writing || review.open || controller) return;
+      setWriting(true);
+      announce("Проверяем штампы…");
       try {
-        planned = snapshot();
-        const rows = selected(), stamp = planned.stamp;
-        byId("hs-question").textContent = `Применить изменения ${targetText(rows.length)}?`;
+        await flush();
+        const request = snapshot();
+        const result = await api("/api/book/people/preview", request);
+        if (JSON.stringify(request) !== JSON.stringify(snapshot())) throw new Error("Параметры изменились. Проверьте их ещё раз.");
+        if (!result.review || result.sheets?.length !== request.handles.length
+            || result.sheets.some((s, i) => s.handle !== request.handles[i] || !Array.isArray(s.changes))) {
+          throw new Error("Список листов неполный. Обновите его.");
+        }
+        const changed = result.sheets.filter(s => s.changes.length);
+        if (!changed.length) return announce("Нет изменений в выбранных графах.");
+        const clears = changed.reduce((n, s) => n + s.changes.filter(c => !c.new).length, 0);
+        planned = {request, review: result.review, clears};
+        byId("hs-question").textContent = `Применить изменения ${targetText(changed.length)}?`;
         const body = byId("hs-review-body");
-        body.replaceChildren(node("strong", data.drawing));
-        const targets = node("ul");
-        for (const row of rows) targets.append(node("li", `${row.layout} (форма ${row.form})`));
-        body.append(targets, node("strong", "Подписи из текущего штампа"));
-        const people = node("ol");
-        for (const i of signatureSlots(stamp.form)) {
-          if (!rows.some(row => signatureSlots(row.form).includes(i))) continue;
-          const value = peopleKeys.map(key => clean(stamp.people[i][key])).filter(Boolean).join(", ");
-          people.append(node("li", value || "Очистить строку"));
-        }
-        body.append(people);
-        if (rows.some(row => (row.form === 5) !== (stamp.form === 5))) {
-          body.append(node("p", "На листах с другой формой обновятся только общие строки подписей."));
-        }
-        for (const key of planned.fields) body.append(node("div", `${fields[key]}  ·  ${clean(stamp.fields[key])}`));
+        body.replaceChildren(literal("strong", data.drawing));
+        let next = 0;
+        const more = node("button", "Показать ещё");
+        more.type = "button";
+        more.onclick = () => {
+          const batch = changed.slice(next, next + 20);
+          more.before(...batch.map(comparison));
+          next += batch.length;
+          more.hidden = next === changed.length;
+        };
+        body.append(more);
+        more.onclick();
+        byId("hs-warning").hidden = !clears;
+        byId("hs-clears").textContent = String(clears);
+        allowClear.checked = false;
+        confirm.disabled = Boolean(clears);
+        announce();
         review.showModal();
+        body.scrollTop = 0;
       } catch (error) {
         planned = undefined;
         announce(error.message, true);
+      } finally {
+        setWriting(false);
       }
     }
 
@@ -248,7 +306,8 @@
     }
     async function submit() {
       if (!review.open || !planned || writing) return;
-      const request = planned;
+      if (planned.clears && !allowClear.checked) return;
+      const {request, review: digest} = planned;
       review.close();
       planned = undefined;
       setWriting(true);
@@ -258,14 +317,14 @@
         if (JSON.stringify(request) !== JSON.stringify(snapshot())) {
           throw new Error("Параметры изменились. Проверьте их ещё раз.");
         }
-        const result = await api("/api/book/people", request);
+        const result = await api("/api/book/people", {...request, review: digest});
         const returned = new Set(result?.handles);
         if (result?.count !== request.handles.length || returned.size !== request.handles.length
             || !request.handles.every(handle => returned.has(handle))) {
           throw new Error("Нет подтверждения для всех листов. Проверьте штампы в AutoCAD.");
         }
         for (const box of checkboxes.values()) box.checked = false;
-        for (const box of extra.values()) box.checked = false;
+        resetColumns();
         const changed = result.changed;
         if (changed === 0) announce("Все выбранные штампы уже совпадают. Запись не потребовалась.");
         else if (Number.isInteger(changed) && changed > 0 && changed <= result.count) {
@@ -302,7 +361,8 @@
     side.addEventListener("change", () => { announce(); update(); });
     apply.addEventListener("click", preview);
     byId("hs-back").addEventListener("click", () => review.close());
-    byId("hs-confirm").addEventListener("click", submit);
+    confirm.addEventListener("click", submit);
+    allowClear.addEventListener("change", () => { confirm.disabled = !allowClear.checked; });
     review.addEventListener("close", () => { planned = undefined; });
     document.addEventListener("hybridchange", () => {
       if (side.hidden || writing) return;

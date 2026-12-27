@@ -13,7 +13,7 @@ import modules
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "sheet-studio"
-VER = "1.8.1"
+VER = "1.9.0"
 RELEASES = {
     "2012":"R18.2", "2013":"R19.0", "2014":"R19.1", "2015":"R20.0",
     "2016":"R20.1", "2017":"R21.0", "2018":"R22.0", "2019":"R23.0",
@@ -27,7 +27,7 @@ PYWIN = ("https://files.pythonhosted.org/packages/ba/db/36a78e3403099d31d9746d13
 DLLS = ("CadStudio.Palette.dll", "Microsoft.Web.WebView2.Core.dll",
         "Microsoft.Web.WebView2.Wpf.dll", "WebView2Loader.dll")
 APP_FILES = """drawing.py drawing.js drawing-terms.json air_exchange.py autocad.py gost_font.py build_ribbon.py ribbon_map.py axon_selection.py duct_path.py geometry_tools.py
-room_area.py room_geometry.py server.py stamp.py stamp_forms.py tgv_axis.lin tgv_axon.py
+room_area.py room_geometry.py server.py workspace.py stamp.py stamp_forms.py tgv_axis.lin tgv_axon.py
 tgv_layers.py tgv_path.py tgv_reference.py tgv_shade.py tgv_style.py vent_axon.py
 vent_rules.py vent_scan.py vent_review.py vent_commands.py vent_blocks.py vent_import.py vent_import.lsp vent_symbols.py vent_window.py ventilation.py index.html app.js style.css
 vent-window.js languages.py language.js language.css lang-air.json lang-systems.json lang-sheets.json lang-commands.json lang-ui.json""".split()

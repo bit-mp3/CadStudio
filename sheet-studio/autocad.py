@@ -1,6 +1,8 @@
 """Use the open AutoCAD document through its Windows ActiveX interface."""
 
 import contextlib
+import hashlib
+import json
 from math import cos, remainder, sin, tau
 from ntpath import basename
 from pathlib import Path
@@ -31,6 +33,7 @@ GOST_LABEL_HEIGHT = 2.5
 GOST_LABEL_CLEARANCE = .5
 FRAME_CONTENTS = ("frame", "frame_stamp")
 BULK_FIELDS = ("code", "object", "section", "organization", "stage")
+SIGNER_COLUMNS = {"role": 0, "name": 2, "signature": 4, "date": 5}
 ATTRS = {
     "CODE": "code", "OBJECT": "object", "SECTION": "section", "TITLE": "title",
     "ORG": "organization", "STAGE": "stage", "NUMBER": "number", "TOTAL": "total",
@@ -973,28 +976,33 @@ def book():
         return book_data(doc)
 
 
-def _bulk_changes(table, form, stamp, fields):
+def _bulk_changes(table, form, stamp, fields, *, columns=tuple(SIGNER_COLUMNS),
+                  skip_empty=True, details=None):
     """Only address the anchors of visible signer and selected common cells."""
     changes = []
 
-    def add(row, col, text):
+    def add(row, col, text, key, index=None):
+        if skip_empty and not text.strip():
+            return
         old, new = table.GetText(row, col), text_for_cad(text)
         if old != new:
             changes.append((row, col, old, new))
+            if details is not None:
+                details.append({"key": key, "index": index, "old": old, "new": new})
 
     visible = FORM_PEOPLE.get(stamp["form"], range(6))
     start = _revision_header_row(form) + 1
-    destination = _table_locale(table, form)
+    destination = _table_locale(table, form) if "role" in columns else None
     for row, index in enumerate(FORM_PEOPLE.get(form, range(6)), start):
         if index in visible:
-            for col, key in ((0, "role"), (2, "name"), (4, "signature"), (5, "date")):
+            for key in columns:
                 value = stamp["people"][index][key]
-                if key == "role":
+                if key == "role" and value:
                     value = _role_for_sheet(value, stamp.get("drawing_locale"), destination)
-                add(row, col, value)
+                add(row, SIGNER_COLUMNS[key], value, key, index)
     cells = table_fields(form)
     for key in fields:
-        add(cells[key]["r"], cells[key]["c"], stamp["fields"][key])
+        add(cells[key]["r"], cells[key]["c"], stamp["fields"][key], key)
     return changes
 
 
@@ -1097,15 +1105,22 @@ def _bulk_write(doc, plans, expected):
         raise CadError("Не удалось обновить подписи. Изменения отменены.") from error
 
 
-def bulk_people(handles, expected, stamp, *, fields=(), targets=None):
+def bulk_people(handles, expected, stamp, *, fields=(), targets=None,
+                columns=tuple(SIGNER_COLUMNS), skip_empty=True, preview=False, review=None):
     """Update a validated draft across selected layouts, keeping sheet-specific data."""
-    if (not isinstance(handles, list) or not handles
+    if (not isinstance(handles, list) or not 1 <= len(handles) <= 500
             or any(not isinstance(h, str) or not h.strip() for h in handles)
             or len({h.upper() for h in handles}) != len(handles)):
         raise CadError("Выбери один или несколько листов без повторов.")
     if (not isinstance(fields, (list, tuple)) or any(key not in BULK_FIELDS for key in fields)
             or len(set(fields)) != len(fields)):
         raise CadError("Проверь выбранные общие поля штампа.")
+    if (not isinstance(columns, (list, tuple)) or not (columns or fields)
+            or any(not isinstance(key, str) or key not in SIGNER_COLUMNS for key in columns)
+            or len(set(columns)) != len(columns) or type(skip_empty) is not bool):
+        raise CadError("Выберите графы для замены.")
+    if not skip_empty and not preview and not review:
+        raise CadError("Перед очисткой ячеек проверьте изменения.")
     if targets is not None and (not isinstance(targets, dict) or set(targets) != set(handles)):
         raise CadError("Набор штампов изменился. Обнови список листов.")
     if stamp["form"] == 6 or not set(fields).issubset(FORM_FIELDS.get(stamp["form"], BULK_FIELDS)):
@@ -1115,7 +1130,7 @@ def bulk_people(handles, expected, stamp, *, fields=(), targets=None):
         layouts = {layout.Handle: layout for layout in doc.Layouts if not layout.ModelType}
         if any(handle not in layouts for handle in handles):
             raise CadError("Набор листов изменился. Обнови ведомость.")
-        plans = []
+        plans, sheets = [], []
         for handle in handles:
             layout = layouts[handle]
             table, kind, _, count = _scan_sheet(layout, check_conflicts=True)
@@ -1127,9 +1142,23 @@ def bulk_people(handles, expected, stamp, *, fields=(), targets=None):
                 raise CadError(f"На листе «{layout.Name}» изменился штамп. Обнови список листов.")
             if not set(fields).issubset(info["bulkFields"]):
                 raise CadError(f"На листе «{layout.Name}» нет всех выбранных полей.")
-            changes = _bulk_changes(table, info["form"], stamp, fields)
+            details = []
+            changes = _bulk_changes(table, info["form"], stamp, fields, columns=columns,
+                                    skip_empty=skip_empty, details=details)
+            sheets.append({"handle": handle, "layout": layout.Name, "form": info["form"],
+                           "stampHandle": info.get("stampHandle"), "changes": details})
             if changes:
                 plans.append((table, _bulk_size(table), changes))
+        if preview or review is not None:
+            # Re-read the DWG at commit time. Never use client-provided cell coordinates or old values.
+            _check_bulk_document(doc, expected)
+            identity = [expected, doc.Name, str(getattr(doc, "FullName", "")), sheets]
+            fingerprint = hashlib.sha256(json.dumps(identity, ensure_ascii=False,
+                                                      separators=(",", ":")).encode()).hexdigest()
+            if preview:
+                return {"sheets": sheets, "review": fingerprint, "changed": len(plans)}
+            if review != fingerprint:
+                raise CadError("Изменения устарели. Проверьте штампы ещё раз.")
         if plans:
             _bulk_write(doc, plans, expected)
         else:

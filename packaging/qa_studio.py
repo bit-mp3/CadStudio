@@ -1,0 +1,72 @@
+"""Isolated WebView acceptance fixture. Never connect to a real AutoCAD session."""
+from contextlib import nullcontext
+from pathlib import Path
+import sys
+import tempfile
+import argparse
+
+APP = Path(__file__).resolve().parents[1] / "sheet-studio"
+sys.path[:0] = [str(APP), str(APP / "tests")]
+
+import autocad
+import server
+from test_bulk import BulkTests
+from types import SimpleNamespace
+
+
+class DemoHandler(server.Handler):
+    def do_POST(self):
+        if self.path not in {
+            "/api/language", "/api/favorites", "/api/save", "/api/book/people/preview", "/api/book/people",
+            "/api/ventilation/balance", "/api/ventilation/balance-save", "/api/ventilation/balance-open",
+            "/api/ventilation/balance-recent", "/api/ventilation/balance-import",
+            "/api/ventilation/designs", "/api/ventilation/blocks", "/api/ventilation/context",
+        }:
+            return self.send_json({"error": "Unsupported fixture operation"}, 404)
+        return super().do_POST()
+
+
+def fixture(http, path):
+    test = BulkTests()
+    test.setUp()
+    doc = test.doc
+    doc.Name = "Корпус 2. ОВ.dwg"
+    doc.FullName = "C:\\QA\\" + doc.Name
+    doc.Application = SimpleNamespace(ActiveDocument=doc)
+    doc.GetVariable = lambda key: {"DWGTITLED":1, "FINGERPRINTGUID":"{51BD3419-FD95-4113-A825-483B4E7E1F05}"}[key]
+    doc.Layouts = doc.Layouts[:3]
+    for i, layout in enumerate(doc.Layouts):
+        layout.Name = ["01 Общие данные", "02 План этажа", "03 Схема В1"][i]
+        sheet = layout.Block.Item(0)
+        sheet.Handle = "F" + str(i)
+        row = 3 if i == 2 else 5
+        sheet.text[row,2] = "Смирнов"
+        sheet.text[row+1,2] = "Иванова"
+    autocad.document = lambda **kwargs: nullcontext(doc)
+    autocad.status = lambda: dict(document="81", drawing=doc.Name, layout=doc.ActiveLayout.Name,
+                                  target="81:A", model=False, width=420, height=297, orientation="landscape")
+    app = server.Studio(server.Storage(path), "http://127.0.0.1:" + str(http.server_address[1]))
+    app.storage.write("language", {"language":"ru"})
+    stamp = app.state["stamp"]
+    stamp["form"] = 3
+    stamp["people"][0].update(name="Петрова",role="Разработал")
+    stamp["people"][1].update(name="Орлов",role="Проверил")
+    stamp["fields"].update(object="Жилой корпус", title="План вентиляции", code="ОВ-02", stage="Р", number="2", total="3")
+    http.app = app
+    return test
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=18819)
+    parser.add_argument("--stop-file", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as temp, server.LocalApp(("127.0.0.1", args.port), DemoHandler) as http:
+        test = fixture(http, Path(temp))
+        print(http.app.origin, flush=True)
+        http.timeout = 0.3
+        try:
+            while not (args.stop_file and args.stop_file.exists()):
+                http.handle_request()
+        finally:
+            test.doCleanups()

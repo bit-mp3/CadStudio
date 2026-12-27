@@ -96,6 +96,49 @@ class BulkTests(unittest.TestCase):
         self.assertTrue(all(r["reason"] for r in rows[3:]))
         self.assertTrue(all("volume" in r and "stamp" in r and "handle" in r for r in rows))
 
+    def test_preview_names_and_empty_cells_are_safe_by_default(self):
+        self.stamp["people"][0].update(name="Новое", signature="", date="")
+        self.stamp["people"][1]["name"] = ""
+        args = (["A", "B"], "81", self.stamp)
+        plan = autocad.bulk_people(*args, columns=["name"], preview=True)
+        self.assertEqual(len(plan["sheets"]), 2)
+        self.doc.StartUndoMark.assert_not_called()
+        self.assertFalse(self.a.writes or self.b.writes)
+        self.assertEqual(plan["sheets"][0]["changes"][0],
+                         {"index": 0, "key": "name", "old": "Прежний 0", "new": "Новое"})
+        autocad.bulk_people(*args, columns=["name"], review=plan["review"])
+        for table in (self.a, self.b):
+            self.assertEqual([table.GetText(5, c) for c in (2, 4, 5)], ["Новое", "Р", "10.26"])
+            self.assertEqual(table.GetText(6, 2), "Прежний 1")
+            self.assertTrue(all(c == 2 for _, c in table.writes))
+
+    def test_changed_sheet_after_review_stops_entire_batch(self):
+        args = (["A", "B"], "81", self.stamp)
+        plan = autocad.bulk_people(*args, columns=["name"], preview=True)
+        self.b.text[5, 2] = "Правка коллеги"
+        with self.assertRaisesRegex(autocad.CadError, "устарели"):
+            autocad.bulk_people(*args, columns=["name"], review=plan["review"])
+        self.assertFalse(self.a.writes or self.b.writes)
+        self.doc.StartUndoMark.assert_not_called()
+
+    def test_common_only_and_explicit_clear(self):
+        self.stamp["fields"]["code"] = ""
+        args = (["A"], "81", self.stamp)
+        options = dict(columns=[], fields=["code"])
+        plan = autocad.bulk_people(*args, preview=True, **options)
+        self.assertEqual(plan["changed"], 0)
+        with self.assertRaises(autocad.CadError):
+            autocad.bulk_people(*args, **options, skip_empty=False)
+        plan = autocad.bulk_people(*args, preview=True, **options, skip_empty=False)
+        self.assertEqual(plan["sheets"][0]["changes"], [{"key":"code", "index":None, "old":"ВК", "new":""}])
+        autocad.bulk_people(*args, **options, skip_empty=False, review=plan["review"])
+        self.assertEqual(len(self.a.writes), 1)
+
+    def test_partial_signer_in_legacy_request_does_not_clear_other_cells(self):
+        self.stamp["people"][0].update(name="Иванова", signature="", date="")
+        self.bulk(["A"])
+        self.assertEqual([self.a.GetText(5, c) for c in (2, 4, 5)], ["Иванова", "Р", "10.26"])
+
     def test_mixed_forms_and_selected_cells_only(self):
         before = [t.text.copy() for t in (self.a, self.b, self.c)]
         result = self.bulk(["C", "A", "B"], ["code", "stage"])

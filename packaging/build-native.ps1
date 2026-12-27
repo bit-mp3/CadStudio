@@ -9,6 +9,7 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$AutoCADDirectory,
     [string]$DotNet = 'dotnet.exe',
+    [string]$PackageSource = 'https://api.nuget.org/v3/index.json',
     [switch]$UseUpdatedApi
 )
 
@@ -22,7 +23,7 @@ $artifacts = Join-Path ([System.IO.Path]::GetTempPath()) ('CadStudio-' + [guid]:
 $buildArgs = @(
     'build', $project, '--configuration', 'Release', '--nologo',
     '--disable-build-servers', '--artifacts-path', $artifacts,
-    '--source', 'https://api.nuget.org/v3/index.json',
+    '--source', $PackageSource,
     "-p:AutoCADYear=$Year", "-p:UseUpdatedApi=$($UseUpdatedApi.IsPresent)"
 )
 if ($AutoCADDirectory) {

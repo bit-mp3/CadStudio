@@ -14,7 +14,7 @@ Sheet layout and ventilation tools for AutoCAD on Windows x64
 
 ![Title block editor with a selected cell and signatory list](../images/en/stamp.png)
 
-Need to change the reviewer’s name on twenty sheets? Open **Title blocks**, expand **Sheets** and select the sheets. Edit the name in the preview and click **Apply to sheets**. **Check the rest of the row before confirming.** Blank fields clear existing values. [Select fields for a batch update (Russian)](../commands.md#как-обновить-несколько-штампов)
+In 1.9.0, select just the columns to update. Empty values are skipped by default. Review old and new values before confirming. Star your frequent commands and save apartment air exchange calculations locally by drawing. [Select fields for a batch update (Russian)](../commands.md#как-обновить-несколько-штампов)
 
 ## Interface language
 
@@ -139,7 +139,7 @@ The ribbon contains 73 entries including the palette button. Palette search also
 
 Version 1.8.1 fits tool windows to the available space and adds a dimensioned duct section. New labels use fonts installed in Windows based on the drawing profile and script. Fonts are not bundled.
 
-**CadStudio 1.8.1** requires the full installer. In 1.7.0, open the Update center from the Windows system tray. For earlier versions, download the full installer from the link above. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
+**CadStudio 1.9.0** requires the full installer. In 1.7.0, open the Update center from the Windows system tray. For earlier versions, download the full installer from the link above. The tray icon appears when the editor starts in AutoCAD and stays after you close AutoCAD. You can also use **Start > CadStudio > CadStudio Update center**.
 
 1. CadStudio checks GitHub once a day without sending drawing data. Turn off **Check daily** to disable automatic checks, or click **Check for updates** at any time.
 2. Select **Sheets and title blocks**, **Ventilation**, **Room areas** or **Languages**. Click **Download** to save that installer for offline use. Changes to shared components require the full installer.

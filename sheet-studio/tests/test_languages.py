@@ -5,6 +5,7 @@ import re
 from tempfile import TemporaryDirectory
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -90,6 +91,22 @@ class LanguageTests(unittest.TestCase):
                     for path in ("/", "/utility?tool=check", "/utility?tool=room"):
                         self.assertIn("/language.js", call(path)[1])
                     self.assertEqual(call("/api/language", token=False)[0], 403)
+                    self.assertEqual(call("/api/ventilation/balance-open", {"manual":True}, False)[0], 403)
+                    self.assertEqual(call("/api/ventilation/balance-save", {}, False)[0], 403)
+                    with patch("workspace.active_drawing", side_effect=server.autocad.CadError("No DWG")):
+                        self.assertEqual(call("/api/ventilation/balance-open", {})[0], 409)
+                    manual = json.loads(call("/api/ventilation/balance-open", {"manual":True})[1])
+                    self.assertEqual(manual["revision"], 0)
+                    self.assertTrue(manual["binding"])
+                    if handler is server.Handler:
+                        self.assertEqual(call("/api/favorites", token=False)[0], 403)
+                        self.assertEqual(call("/api/favorites", {"command":"CSTSHEETSTAMP","active":True}, False)[0], 403)
+                        self.assertEqual(call("/api/favorites", {"command":"unknown","active":True})[0], 409)
+                        self.assertEqual(json.loads(call("/api/favorites")[1]), [])
+                        self.assertEqual(call("/api/book/people/preview", {}, False)[0], 403)
+                    else:
+                        self.assertEqual(call("/api/favorites")[0], 404)
+                        self.assertEqual(call("/api/book/people/preview", {})[0], 404)
                     self.assertEqual(call("/api/language", {"language":"de"}, False)[0], 403)
                     self.assertEqual(call("/api/language", {"language":"../stamp"})[0], 409)
                     self.assertEqual(json.loads(call("/api/language")[1])["language"],

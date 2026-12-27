@@ -740,9 +740,9 @@ window.ductTools = (() => {
     for(const k of ["supply","exhaust"])id(k).onclick=()=>{setAir(k);remember();if(stage!=="axon")update();};
     id("check-open").onclick=()=>utility("check");
     id("room-open").onclick=()=>utility("room");
-    id("close").onclick=()=>{if(!pending)dialog.close();};
-    dialog.oncancel=e=>{if(pending)e.preventDefault();};
-    dialog.onclose=()=>{library.leave();sides.node=emptySides();generation++;clearTimeout(previewTimer);pick=null;sides.plan=emptySides();routePreview();axon?.show(false);remember();if(document.body.classList.contains("vent-window")&&(window.openOwnedRoom||dialog.classList.contains("ax-window")))window.closeUtility?.();};
+    id("close").onclick=async()=>{if(!pending&&await prepareClose())dialog.close();};
+    dialog.oncancel=e=>{e.preventDefault();if(!pending)id("close").click();};
+    dialog.onclose=()=>{balance.show(false);library.leave();sides.node=emptySides();generation++;clearTimeout(previewTimer);pick=null;sides.plan=emptySides();routePreview();axon?.show(false);remember();if(document.body.classList.contains("vent-window")&&(window.openOwnedRoom||dialog.classList.contains("ax-window")))window.closeUtility?.();};
     id("tab-size").onclick=()=>showStage("size");
     id("tab-balance").onclick=()=>showStage("balance");
     id("tab-plan").onclick=()=>{if(!section)id("quick").checked=true;showStage("plan");};
@@ -800,5 +800,11 @@ window.ductTools = (() => {
     showStage(tool==="balance"?"balance":tool==="size"?"size":tool==="node"?"node":tool==="axon"&&axon?"axon":"plan");
     if(stage==="size"){id("flow").focus();id("flow").select();}
   }
-  return {open,commands,calculate,status,busy:()=>pending};
+  async function prepareClose(){
+    if(pending)return false;
+    if(!balance||await balance.flush())return true;
+    if(stage!=="balance")showStage("balance");
+    return false;
+  }
+  return {open,commands,calculate,status,prepareClose,busy:()=>pending};
 })();

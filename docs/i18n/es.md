@@ -14,7 +14,7 @@ Presentación de planos y ventilación en AutoCAD para Windows x64
 
 ![Editor de cajetines con una celda seleccionada y la lista de firmantes](../images/es/stamp.png)
 
-¿Hay que cambiar el apellido del revisor en veinte planos? Abra **Cajetines**, despliegue **Planos** y seleccione los planos. Cambie el apellido en la vista previa y pulse **Aplicar a planos**. **Revise toda la fila antes de confirmar.** Los campos vacíos borran los valores anteriores. [Campos que se actualizan en lote (ruso)](../commands.md#как-обновить-несколько-штампов)
+En 1.9.0 elige las columnas que quieras actualizar. Los campos vacíos se omiten de forma predeterminada. Compara los valores antes de confirmar. Marca comandos como favoritos. Los cálculos de ventilación se guardan en este equipo por dibujo. [Campos que se actualizan en lote (ruso)](../commands.md#как-обновить-несколько-штампов)
 
 ## Idioma de la interfaz
 
@@ -139,7 +139,7 @@ La cinta contiene 73 entradas, incluido el botón de la paleta. El buscador de l
 
 La versión 1.8.1 adapta los controles al tamaño de la ventana y muestra las cotas de la sección del conducto. Para las nuevas anotaciones, CadStudio elige una fuente instalada en Windows según el perfil del dibujo y la escritura. El instalador no incluye fuentes.
 
-**CadStudio 1.8.1** requiere el instalador completo. En la versión 1.7.0, abra el Centro de actualizaciones desde el área de notificación de Windows. Si usa una versión anterior, descargue el instalador completo desde el enlace de arriba. El icono aparece en el área de notificación al abrir el editor en AutoCAD y sigue disponible al cerrar AutoCAD. También puede abrir el centro desde **Inicio > CadStudio > CadStudio Centro de actualizaciones**.
+**CadStudio 1.9.0** requiere el instalador completo. En la versión 1.7.0, abra el Centro de actualizaciones desde el área de notificación de Windows. Si usa una versión anterior, descargue el instalador completo desde el enlace de arriba. El icono aparece en el área de notificación al abrir el editor en AutoCAD y sigue disponible al cerrar AutoCAD. También puede abrir el centro desde **Inicio > CadStudio > CadStudio Centro de actualizaciones**.
 
 1. CadStudio consulta GitHub una vez al día sin enviar datos de los dibujos. Puede desactivar **Buscar a diario** y pulsar **Buscar actualizaciones** en cualquier momento.
 2. Elija **Planos y cajetines**, **Ventilación**, **Áreas de salas** o **Idiomas**. Pulse **Descargar** para guardar el instalador elegido y usarlo sin conexión. Si cambian los componentes compartidos, necesitará el instalador completo.

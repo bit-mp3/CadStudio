@@ -42,6 +42,20 @@ class BulkApiTests(unittest.TestCase):
         self.studio.apply_people(self.request)
         self.bulk.assert_called_once_with(["BA", "A1"], "128", self.before["stamp"], fields=[])
 
+    def test_new_mode_requires_preview_and_valid_field_selection(self):
+        edit = dict(self.request, columns=["name"], skipEmpty=True)
+        self.studio.apply_people(edit, preview=True)
+        self.bulk.assert_called_once_with(["BA", "A1"], "128", self.before["stamp"], fields=[],
+                                         columns=["name"], skip_empty=True, preview=True)
+        self.bulk.reset_mock()
+        for changed in ({}, {"review":1}, {"review":""}, {"columns":[]}, {"columns":["number"]},
+                        {"columns":["name","name"]}, {"columns":[{}]}, {"skipEmpty":1}):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                self.studio.apply_people({**edit, **changed})
+        self.bulk.assert_not_called()
+        self.studio.apply_people({**edit, "review":"a"*64})
+        self.assertEqual(self.bulk.call_args.kwargs["review"], "a"*64)
+
     def test_target_identity_is_passed_through_to_cad(self):
         targets = {"BA": {"form": 3, "stampHandle": "ADA"}, "A1": {"form": 5, "stampHandle": "27B"}}
         self.studio.apply_people({**self.request, "targets": targets})

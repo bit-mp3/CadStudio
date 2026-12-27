@@ -302,6 +302,22 @@ dialog::backdrop { background: #1a233080; }
 .compact-results { border: 1px solid var(--line); border-radius: 5px; }
 .compact-results button { padding-left: 8px; min-height: 35px; }
 .compact-results button + button { border-top: 1px solid var(--line); }
+#compact-favorites { margin-bottom:6px; }
+#compact-favorites summary { color:var(--accent-dark); }
+.command-row { display:grid; grid-template-columns:minmax(0,1fr) 32px; align-items:stretch; min-width:0; }
+.command-row > button:first-child { text-align:start; white-space:normal; overflow-wrap:anywhere; }
+.compact-results .command-row + .command-row { border-top:1px solid var(--line); }
+:is(.compact-commands,.command-results) .command-row .command-star {
+  display:grid;place-items:center;min-height:30px;min-width:0;padding:0;
+  border:0;background:var(--surface);color:var(--subtle);cursor:pointer;
+}
+.command-star svg { width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linejoin:round; }
+.command-star[aria-pressed=true] svg { color:var(--accent);fill:currentColor; }
+.command-row .command-star:hover { background:var(--hover);color:var(--accent-dark); }
+.command-row .command-star:focus-visible { outline:2px solid var(--accent);outline-offset:-3px; }
+.command-star[aria-busy=true] { cursor:wait; }
+.command-results .command-row .command-star { border:1px solid var(--line);margin-inline-start:2px; }
+html[dir=rtl] .compact-commands .command-row > button:first-child { padding-inline:23px 8px; }
 .compact-results button small { display: block; margin-top: 1px; color: var(--subtle); font-size: 11px; }
 .compact-note { font-size: 12px; color: var(--subtle); }
 .compact-note:empty { display: none; }

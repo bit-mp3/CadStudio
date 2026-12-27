@@ -1273,6 +1273,84 @@ async function readStamp() {
   }
 }
 
+const commandKey = item => item.ductTool ? "duct:" + item.ductTool : item.command;
+let favorites = new Set(), favoriteSaving = false;
+
+async function loadFavorites() {
+  try {
+    favorites = new Set(await api("/api/favorites"));
+    return "";
+  } catch (error) {
+    return error.message;
+  }
+}
+
+function commandRow(item, button) {
+  const row = document.createElement("div"), star = document.createElement("button");
+  row.className = "command-row";
+  star.type = "button";
+  star.className = "command-star";
+  star.dataset.key = commandKey(item);
+  star.setAttribute("aria-label", `Избранное · ${item.label}`);
+  star.setAttribute("aria-pressed", String(favorites.has(star.dataset.key)));
+  star.title = favorites.has(star.dataset.key) ? "Убрать из избранного" : "Добавить в избранное";
+  star.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 14.8 9l6.5.8-4.8 4.5 1.3 6.4-5.8-3.2-5.8 3.2 1.3-6.4-4.8-4.5L9.2 9Z"/></svg>';
+  star.addEventListener("click", () => toggleFavorite(star));
+  row.append(button, star);
+  return row;
+}
+
+function pinnedItems() {
+  const catalog = new Map(compactCommandItems().map(item => [commandKey(item), item]));
+  return Array.from(favorites, key => catalog.get(key)).filter(Boolean);
+}
+
+function refreshPins() {
+  const container = byId("compact-favorites");
+  const pins = pinnedItems();
+  const expanded = container.firstElementChild?.open ?? true;
+  container.replaceChildren();
+  if (pins.length) {
+    const section = compactCommandGroup("Избранное", pins);
+    section.open = expanded;
+    container.append(section);
+  }
+  container.hidden = !pins.length || Boolean(byId("compact-search").value.trim());
+}
+
+async function toggleFavorite(star) {
+  if (favoriteSaving) return;
+  favoriteSaving = true;
+  const key = star.dataset.key;
+  const dialog = byId("commands-dialog").open;
+  const note = byId(dialog ? "command-note" : "compact-note");
+  const scope = star.closest("#compact-favorites, #command-results");
+  const index = scope ? Array.from(scope.querySelectorAll(".command-star")).indexOf(star) : -1;
+  star.setAttribute("aria-busy","true");
+  try {
+    favorites = new Set(await api("/api/favorites",{command:key, active:!favorites.has(key)}));
+    const focused = document.activeElement === star;
+    if (compactMode) refreshPins();
+    if (byId("commands-dialog").open) displayCommands();
+    for (const other of document.querySelectorAll(".command-star")) {
+      const active = favorites.has(other.dataset.key);
+      other.setAttribute("aria-pressed", String(active));
+      other.title = active ? "Убрать из избранного" : "Добавить в избранное";
+    }
+    if (focused && !star.isConnected && scope) {
+      const stars = Array.from(scope.querySelectorAll(".command-star"));
+      (stars.find(item => item.dataset.key === key) || stars[Math.min(index, stars.length-1)]
+        || byId(dialog ? "command-search" : "compact-search")).focus();
+    }
+    note.textContent = "";
+  } catch (error) {
+    note.textContent = error.message;
+  } finally {
+    favoriteSaving = false;
+    star.removeAttribute("aria-busy");
+  }
+}
+
 function searchableCommand(item) {
   const localize = window.studioLanguage.translate;
   return [item.label, item.command, item.group, item.keywords, localize(item.label), localize(item.group)]
@@ -1290,7 +1368,8 @@ function displayCommands() {
   list.replaceChildren();
   let group = "";
   let count = 0;
-  for (const item of commandCatalog || []) {
+  const pinned = search ? [] : pinnedItems().map(item => ({...item,group:"Избранное"}));
+  for (const item of [...pinned, ...compactCommandItems()]) {
     if (!searchableCommand(item).includes(search)) continue;
     if (item.group !== group) {
       group = item.group;
@@ -1304,7 +1383,7 @@ function displayCommands() {
     button.type = "button";
     button.textContent = item.label;
     button.addEventListener("click", () => runCommand(item, button, byId("commands-dialog")));
-    list.append(button);
+    list.append(commandRow(item, button));
   }
   byId("command-note").textContent = count ? "" : "Проверь название команды.";
 }
@@ -1400,6 +1479,9 @@ function openTool(tool) {
 }
 
 async function saveBeforeLeaving() {
+  if (window.ductTools?.prepareClose && !await window.ductTools.prepareClose()) {
+    throw new Error("Есть несохранённые изменения");
+  }
   do {
     if (busy || readingStamp || canceling || window.hybridSheetsBusy?.() || window.ductTools?.busy()) {
       throw new Error("Дождись завершения текущего действия в AutoCAD.");
@@ -1513,7 +1595,7 @@ function compactCommandButton(item, showGroup = false) {
     button.append(group);
   }
   button.addEventListener("click", () => runCommand(item, button));
-  return button;
+  return commandRow(item, button);
 }
 
 function compactCommandGroup(name, items) {
@@ -1552,6 +1634,7 @@ function displayCompactCommands() {
   const search = byId("compact-search").value.trim().toLocaleLowerCase("ru");
   const list = byId("compact-results");
   byId("compact-groups").hidden = Boolean(search);
+  byId("compact-favorites").hidden = Boolean(search) || !byId("compact-favorites").childElementCount;
   list.hidden = !search;
   const words = search.split(/\s+/);
   const results = search ? compactCommandItems().filter(item => {
@@ -1570,11 +1653,13 @@ async function loadCompactCommands() {
   } catch (error) {
     errorNote = error.message;
   }
+  const favoriteError = await loadFavorites();
+  refreshPins();
   makeCompactGroups();
   displayCompactCommands();
   search.disabled = false;
   byId("compact-groups").setAttribute("aria-busy", "false");
-  if (errorNote) byId("compact-note").textContent = errorNote;
+  if (errorNote || favoriteError) byId("compact-note").textContent = errorNote || favoriteError;
 }
 
 function operationResult(text, error = false) {
@@ -1717,8 +1802,10 @@ async function executeOperation(tool) {
 async function openCommands() {
   try {
     commandCatalog = await api("/api/commands");
+    const favoriteError = await loadFavorites();
     byId("command-search").value = "";
     displayCommands();
+    if (favoriteError) byId("command-note").textContent = favoriteError;
     byId("commands-dialog").showModal();
     byId("command-search").focus();
   } catch (error) {

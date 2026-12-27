@@ -14,7 +14,7 @@ Planlayout und Lüftungsplanung in AutoCAD für Windows x64
 
 ![Schriftfeldeditor mit markierter Zelle und Liste der Unterzeichner](../images/de/stamp.png)
 
-Sie möchten den Namen des Prüfers auf zwanzig Blättern ändern? Öffnen Sie **Schriftfelder**, klappen Sie **Blätter** auf und markieren Sie die Blätter. Ändern Sie den Namen in der Vorschau und klicken Sie auf **Auf Blätter anwenden**. **Prüfen Sie vor der Bestätigung die ganze Zeile.** Leere Felder löschen vorhandene Einträge. [Felder für die Sammeländerung auswählen (Russisch)](../commands.md#как-обновить-несколько-штампов)
+Wählen Sie in 1.9.0 die zu ändernden Spalten. Leere Werte werden standardmäßig übersprungen. Vergleichen Sie vor der Bestätigung die alten und neuen Werte. Markieren Sie Befehle als Favoriten. Die Luftwechselberechnung wird lokal je Zeichnung gespeichert. [Felder für die Sammeländerung auswählen (Russisch)](../commands.md#как-обновить-несколько-штампов)
 
 ## Sprache der Oberfläche
 
@@ -139,7 +139,7 @@ Die Multifunktionsleiste enthält 73 Einträge einschließlich der Palettenschal
 
 In Version 1.8.1 passen sich die Werkzeuge der Fenstergröße an. Der Kanalquerschnitt zeigt die Maße an. Für neue Beschriftungen wählt CadStudio je nach Zeichnungsprofil und Schrift eine in Windows installierte Schriftart. Das Paket enthält keine Schriftarten.
 
-Für **CadStudio 1.8.1** ist das vollständige Installationspaket erforderlich. Öffnen Sie in Version 1.7.0 das Update-Center über das Symbol im Windows-Infobereich. Laden Sie bei früheren Versionen das vollständige Paket über den Link oben herunter. Das Symbol im Windows-Infobereich erscheint beim Start des Editors in AutoCAD und bleibt nach dem Schließen von AutoCAD sichtbar. Sie erreichen das Fenster auch über **Start > CadStudio > CadStudio Update-Center**.
+Für **CadStudio 1.9.0** ist das vollständige Installationspaket erforderlich. Öffnen Sie in Version 1.7.0 das Update-Center über das Symbol im Windows-Infobereich. Laden Sie bei früheren Versionen das vollständige Paket über den Link oben herunter. Das Symbol im Windows-Infobereich erscheint beim Start des Editors in AutoCAD und bleibt nach dem Schließen von AutoCAD sichtbar. Sie erreichen das Fenster auch über **Start > CadStudio > CadStudio Update-Center**.
 
 1. CadStudio sucht einmal täglich auf GitHub nach Updates. Zeichnungsdaten werden dabei nicht übertragen. Sie können **Täglich prüfen** deaktivieren und jederzeit auf **Updates suchen** klicken.
 2. Wählen Sie **Blätter und Schriftfelder**, **Lüftung**, **Raumflächen** oder **Sprachen**. Mit **Herunterladen** speichern Sie das gewählte Installationsprogramm für die Offline-Installation. Änderungen an gemeinsamen Komponenten erfordern das Gesamtpaket.

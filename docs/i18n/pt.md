@@ -14,7 +14,7 @@ Apresentação de desenhos e ventilação no AutoCAD para Windows x64
 
 ![Editor de carimbo com célula selecionada e lista de responsáveis](../images/pt/stamp.png)
 
-Precisa alterar o sobrenome de quem fez a revisão em vinte folhas? Abra **Carimbos**, expanda **Folhas** e marque as folhas. Altere o sobrenome na prévia e clique em **Aplicar às folhas**. **Confira toda a linha antes de confirmar.** Campos em branco apagam os valores anteriores. [Campos da edição em lote (russo)](../commands.md#как-обновить-несколько-штампов)
+Na versão 1.9.0, escolha as colunas a alterar. Por padrão, os valores vazios são ignorados. Compare os valores antes de confirmar. Adicione comandos aos favoritos. Os cálculos de ventilação ficam salvos neste computador por desenho. [Campos da edição em lote (russo)](../commands.md#как-обновить-несколько-штампов)
 
 ## Idioma da interface
 
@@ -139,7 +139,7 @@ A faixa de opções tem 73 itens, incluindo o botão da paleta. Na busca da pale
 
 A versão 1.8.1 adapta os controles ao tamanho da janela e mostra a seção do duto com cotas. Para novas anotações, o CadStudio escolhe uma fonte instalada no Windows conforme o perfil do desenho e o sistema de escrita. O instalador não inclui fontes.
 
-O **CadStudio 1.8.1** exige o instalador completo. Na versão 1.7.0, abra a Central de atualizações pela área de notificação do Windows. Nas versões anteriores, baixe o instalador completo pelo link no início da página. O ícone aparece na área de notificação quando você abre o editor no AutoCAD e continua disponível depois que você fecha o AutoCAD. Outra forma de abrir a central é pelo menu **Iniciar > CadStudio > CadStudio Central de atualizações**.
+O **CadStudio 1.9.0** exige o instalador completo. Na versão 1.7.0, abra a Central de atualizações pela área de notificação do Windows. Nas versões anteriores, baixe o instalador completo pelo link no início da página. O ícone aparece na área de notificação quando você abre o editor no AutoCAD e continua disponível depois que você fecha o AutoCAD. Outra forma de abrir a central é pelo menu **Iniciar > CadStudio > CadStudio Central de atualizações**.
 
 1. O CadStudio consulta o GitHub uma vez por dia sem enviar dados dos desenhos. Você pode desativar **Verificar diariamente** e clicar em **Buscar atualizações** quando quiser.
 2. Escolha **Folhas e carimbos**, **Ventilação**, **Áreas dos cômodos** ou **Idiomas**. Clique em **Baixar** para salvar o instalador escolhido e usá-lo sem internet. Se houver mudanças nos componentes compartilhados, use o instalador completo.

@@ -61,13 +61,13 @@ internal sealed class ToolDialog : Window
 
     internal void Open(string name, ToolPresentation tool)
     {
-        if (!_hiddenForReuse && HasStampDraft && _panel.WouldNavigate(name)
+        if (!_hiddenForReuse && HasDraft && _panel.WouldNavigate(name)
             && _panel.PrepareToolChange(ready => { if (ready) OpenDirectly(name, tool); }))
             return;
         OpenDirectly(name, tool);
     }
 
-    private bool HasStampDraft => _name is "frames" or "stamp";
+    private bool HasDraft => _name is "frames" or "stamp" || IsUtility(_name);
 
     private void OpenDirectly(string name, ToolPresentation tool)
     {
@@ -112,7 +112,7 @@ internal sealed class ToolDialog : Window
         if (!_closeDirectly && !Dispatcher.HasShutdownStarted)
         {
             e.Cancel = true;
-            if (!HasStampDraft || !_panel.PrepareToolChange(ready => { if (ready) HideTool(); }))
+            if (!HasDraft || !_panel.PrepareToolChange(ready => { if (ready) HideTool(); }))
                 Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(HideTool));
         }
         base.OnClosing(e);

@@ -15,7 +15,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.8.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
 [assembly: System.Reflection.AssemblyProduct("CadStudio")]
 [assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD")]
 
@@ -68,7 +68,7 @@ internal sealed class CadWindow : Form
             using (var response = await responseTask)
             using (var reader = new StreamReader(response.GetResponseStream())) {
                 var data = Json.Deserialize<Dictionary<string, object>>(await reader.ReadToEndAsync());
-                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.8.1"
+                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.9.0"
                     && Convert.ToInt32(data["ownerPid"]) == processId;
             }
         } catch (WebException) { return false; }
@@ -210,7 +210,8 @@ internal sealed class CadWindow : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (ready && !saved && (target == "frames" || target == "stamp") &&
+        if (ready && !saved && (target == "frames" || target == "stamp" || target == "balance" ||
+            target == "route" || target == "label" || target == "size" || target == "node") &&
             e.CloseReason == CloseReason.UserClosing) {
             e.Cancel = true;
             if (!saving) {

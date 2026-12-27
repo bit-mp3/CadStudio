@@ -14,7 +14,7 @@ async function api(path, body) {
   try { response=await fetch(path,options); }
   catch { throw Error("Открой окно «Вентиляция» заново."); }
   const data=await response.json();
-  if(!response.ok)throw Error(data.error||"Не удалось выполнить действие.");
+  if(!response.ok)throw Object.assign(Error(data.error||"Не удалось выполнить действие."),{code:data.code});
   return data;
 }
 
@@ -38,6 +38,14 @@ const params=new URLSearchParams(location.search);
 document.body.classList.toggle("cad-utility-host",params.get("host")==="1");
 const utilityHost=params.get("host")==="1" ? window.chrome?.webview : null;
 if(utilityHost){
+  if(window.ductTools){
+    utilityHost.addEventListener("message",async({data})=>{
+      if(data?.action!=="prepare-tool-change")return;
+      const ready=await window.ductTools.prepareClose();
+      utilityHost.postMessage({action:ready?"tool-change-ready":"tool-change-blocked",request:data.request});
+    });
+    utilityHost.postMessage({action:"tool-bridge-ready"});
+  }
   window.openOwnedCheck=()=>utilityHost.postMessage({action:"open-tool",tool:"check"});
   window.openOwnedRoom=()=>utilityHost.postMessage({action:"open-tool",tool:"room"});
   window.closeUtility=()=>utilityHost.postMessage({action:"close-tool"});

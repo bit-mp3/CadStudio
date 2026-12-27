@@ -28,6 +28,7 @@ import languages
 import vent_axon
 import room_area
 import air_exchange
+import workspace
 from drawing import TERMS, REGIONS, ANSI_PAPER
 from stamp import FIELDS, GOST_EXTENDED, ISO_PAPER, PAPER, new_stamp, validate
 from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE, FORM_REVISIONS, form_geometry
@@ -53,6 +54,12 @@ UTILITIES = {"check": (560,760), "room": (540,730), "node": (460,785), "route": 
              "label": (472,806), "size": (456,652), "balance": (516,818)}
 if VENT_AXON_ENABLED:
     UTILITIES["axon"] = (974,726)
+
+
+def favorite_keys():
+    rows = json.loads(COMMANDS.read_text(encoding="utf-8-sig"))
+    return {row["command"] for row in rows if row["command"] != "CADSTUDIOOPEN"} | {
+        "duct:" + name for name in UTILITIES}
 
 
 def utility_page(key, tool):
@@ -120,6 +127,7 @@ class Studio:
     def __init__(self, storage, origin):
         self.storage = storage
         self.language_store = storage
+        self.workspace = workspace.Workspace(storage)
         self.origin = origin
         self.host = urlsplit(origin).netloc
         self.key = secrets.token_urlsafe(32)
@@ -175,7 +183,7 @@ class Studio:
         finally:
             self.cad_lock.release()
 
-    def apply_people(self, raw):
+    def apply_people(self, raw, *, preview=False):
         handles, document = raw.get("handles"), raw.get("document")
         requested, fields = raw.get("stamp"), raw.get("fields", [])
         if (not isinstance(document, str) or not document.isascii() or not document.isdecimal()
@@ -186,6 +194,20 @@ class Studio:
                                                       for k in fields)):
             raise ValueError("Проверь выбранные листы и общие поля.")
         options = {}
+        if preview or any(k in raw for k in ("columns", "skipEmpty", "review")):
+            columns, skip = raw.get("columns"), raw.get("skipEmpty")
+            if (not isinstance(columns, list) or not (columns or fields)
+                    or any(not isinstance(k, str) or k not in autocad.SIGNER_COLUMNS for k in columns)
+                    or len(set(columns)) != len(columns) or type(skip) is not bool):
+                raise ValueError("Выберите графы для замены.")
+            if preview:
+                options["preview"] = True
+            else:
+                digest = raw.get("review")
+                if not isinstance(digest, str) or len(digest) != 64:
+                    raise ValueError("Сначала проверьте изменения.")
+                options["review"] = digest
+            options.update(columns=columns, skip_empty=skip)
         if "targets" in raw:
             targets = raw["targets"]
             if (not isinstance(targets, dict) or set(targets) != set(handles)
@@ -302,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.8.1", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "1.9.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -322,6 +344,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ready":True})
         if url.path == "/api/state":
             return self.send_json(app.public_state(all_forms=True))
+        if url.path == "/api/favorites":
+            try:
+                return self.send_json(app.workspace.favorites(favorite_keys()))
+            except ValueError as error:
+                return self.send_json({"error": str(error)}, 409)
         if url.path == "/api/commands":
             commands = json.loads(COMMANDS.read_text(encoding="utf-8"))
             return self.send_json([command for command in commands if command["command"] != "CADSTUDIOOPEN"])
@@ -367,12 +394,15 @@ class Handler(BaseHTTPRequestHandler):
     def _post(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= MAX_POST:
+            limit = 1_000_000 if self.path in ("/api/ventilation/balance-save", "/api/ventilation/balance-import") else MAX_POST
+            if not 0 < length <= limit:
                 raise ValueError("Размер данных превышает допустимый.")
             raw = json.loads(self.rfile.read(length))
             if not isinstance(raw, dict):
                 raise ValueError("Формат данных не распознан.")
             app = self.server.app
+            if self.path == "/api/favorites":
+                return self.send_json(app.workspace.favorites(favorite_keys(), raw))
             if self.path == "/api/language":
                 try:
                     return self.send_json(languages.preference(app.language_store, raw))
@@ -391,7 +421,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.read_cad(lambda: room_area.capture(raw.get("document")),timeout=0))
             if self.path == "/api/ventilation/balance":
                 return self.send_json(air_exchange.preview(raw))
+            if self.path == "/api/ventilation/balance-open":
+                ref = None
+                if raw.get("manual") is not True:
+                    try:
+                        ref = app.read_cad(workspace.active_drawing, timeout=0)
+                    except (autocad.CadError, autocad.CadBusy):
+                        raise
+                    except Exception as error:
+                        raise ValueError("Не удалось прочитать параметры текущего листа AutoCAD.") from error
+                return self.send_json(app.workspace.open(ref, raw.get("previous")))
+            if self.path == "/api/ventilation/balance-recent":
+                return self.send_json(app.workspace.recent(raw.get("binding"), raw.get("source")))
+            if self.path == "/api/ventilation/balance-import":
+                data = workspace.check_balance(raw.get("data"))
+                for profile in data["sets"].values():
+                    for row in profile["rows"]:
+                        row["sources"] = []
+                return self.send_json({"data": data})
+            if self.path == "/api/ventilation/balance-save":
+                return self.send_json(app.workspace.save(raw))
             if self.path == "/api/ventilation/living-area":
+                if "binding" in raw:
+                    return self.send_json(app.read_cad(lambda: app.workspace.area(raw, air_exchange.read_area), timeout=0))
                 return self.send_json(app.read_cad(lambda: air_exchange.read_area(raw.get("document")),timeout=0))
             if self.path == "/api/room/preview":
                 return self.send_json(room_area.preview(raw))
@@ -401,6 +453,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(app.save(raw))
             if self.path == "/api/place":
                 return self.send_json(app.apply_to_cad(raw))
+            if self.path == "/api/book/people/preview":
+                return self.send_json(app.apply_people(raw, preview=True))
             if self.path == "/api/book/people":
                 return self.send_json(app.apply_people(raw))
             if self.path == "/api/ventilation/check-layers":
@@ -488,6 +542,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"error": "Действие отсутствует."}, 404)
         except autocad.CadBusy as error:
             return self.send_json({"error": str(error), "code": "cad_busy"}, 409)
+        except workspace.Conflict as error:
+            return self.send_json({"error": str(error), "code": "conflict"}, 409)
         except (ValueError, autocad.CadError) as error:
             return self.send_json({"error": str(error)}, 409)
 

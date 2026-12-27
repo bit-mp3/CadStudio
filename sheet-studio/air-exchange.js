@@ -54,14 +54,37 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
         <div class="bal-scroll"><table><thead><tr><th>№</th><th>м²</th><th>3 × S</th><th>Выт.</th><th>Расч.</th><th>Клап.</th></tr></thead><tbody id="bal-list"></tbody></table></div>
       </details>
     </div>
+    <details id="bal-restore">
+      <summary>Резервная копия и восстановление</summary>
+      <div class="bal-checks">
+        <button type="button" id="bal-backup">Скачать JSON</button>
+        <button type="button" id="bal-import">Открыть JSON</button>
+      </div>
+      <input id="bal-load-file" type="file" accept=".json" aria-label="Открыть JSON" hidden>
+      <label id="bal-recent-row" hidden>Другие расчёты<select id="bal-recent"></select></label>
+      <p id="bal-restore-note" role="status"></p>
+      <button type="button" id="bal-replace" hidden>Заменить текущий расчёт</button>
+    </details>
     <details>
       <summary>Условия расчёта воздухообмена</summary>
       <p>Одна кухня на квартиру. Для учебного случая менее 20 м² общей площади на человека используем 3 м³/ч на м² жилой площади. Из двух расходов берём больший. Клапаны по 75 м³/ч, минимум по одному в каждой жилой комнате. Места установки проверь на плане.</p>
       <p>В здании этажи одинаковые. Один стояк на квартиру каждого этажа. Приложения В и Г, таблица 4.1. Для спутника от 1 до 1,5 м/с, сборного канала от 2 до 2,5, шахты и решётки от 0,5 до 1. Потери давления не рассчитаны.</p>
-      <p>В первом примере санузлы раздельные, во втором совмещённые. Два набора независимы. Изменения хранятся до закрытия окна. Выгрузи ведомость в CSV.</p>
+      <p>Расчёты сохраняются на этом компьютере отдельно для каждого DWG. Для передачи ведомости используйте CSV.</p>
     </details>`;
   id("body").prepend(box);
   const el=k=>document.getElementById("bal-"+k);
+  box.insertAdjacentHTML("beforebegin",`
+    <div id="bal-draft" hidden>
+      <div><strong id="bal-file" translate="no" dir="auto"></strong>
+        <span id="bal-state" role="status" aria-live="polite"></span></div>
+      <button id="bal-retry" type="button" hidden>Повторить</button>
+      <button id="bal-manual" type="button" hidden>Без DWG</button>
+      <button id="bal-open" type="button" title="Загрузить расчёт активного чертежа">Активный DWG</button>
+    </div>
+    <div id="bal-unsaved" hidden>
+      <button type="button" id="bal-rescue">Скачать JSON</button>
+      <button type="button" id="bal-drop">Закрыть без сохранения</button>
+    </div>`);
   const footer=id("cancel").parentElement;
   footer.insertAdjacentHTML("beforeend",'<button id="bal-export" hidden>CSV</button><button class="vent-primary" id="bal-apply" hidden>В сечение</button>');
   const types="1А 2А 3А 2Б 1Б 3Б".split(" ");
@@ -70,16 +93,197 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
     return {floors:"16",index:0,rows:areas.map((a,i)=>({...fresh(),area:number(a),
       type:types[i],rooms:types[i][0],wc:combined?"0":"1"}))};
   }
-  const sets={
+  const defaults=()=>({
     custom:{floors:"1",index:0,rows:[fresh()]},
     pdf:sample([17.5,32,49.5,31,18,51],false),
     dwg:sample([18,30,46,34.5,17,48],true)
-  };
+  });
+  let sets=defaults();
   const fields=["area","stove","bath","wc","rooms"];
   const active=()=>sets[el("profile").value];
   const flat=()=>active().rows[active().index];
   let ticket=0,timer,result,open=false,pending=false;
-  const history={custom:[],pdf:[],dwg:[]};
+  let history={custom:[],pdf:[],dwg:[]};
+  let binding, loading=false, dirty=false, saving, conflict=false, discard=false, dropping=false, restore;
+  const snapshot=()=>({profile:el("profile").value,sets});
+  const draftState=(text,error=false)=>{
+    el("state").textContent=text;
+    el("state").classList.toggle("bal-error",error);
+    el("retry").hidden=!error||conflict;
+    el("manual").hidden=!error||Boolean(binding);
+    el("unsaved").hidden=!open||!error||!dirty;
+    el("open").textContent=discard?"Заменить мои правки":conflict?"Загрузить сохранённое":"Активный DWG";
+  };
+  const savedLabel=()=>binding.temporary?"Сохранено локально для нового чертежа":"Сохранено на этом компьютере";
+  function flush(){
+    if(saving)return saving;
+    if(!binding||!dirty)return Promise.resolve(true);
+    if(conflict)return Promise.resolve(false);
+    saving=(async()=>{
+      try{
+        draftState("Сохраняем изменения…");
+        while(dirty){
+          dirty=false;
+          const res=await api("/api/ventilation/balance-save",{
+            binding:binding.binding,revision:binding.revision,
+            data:snapshot()
+          });
+          if(!Number.isInteger(res.revision))throw Error("Есть несохранённые изменения");
+          binding.revision=res.revision;
+        }
+        draftState(savedLabel());
+        return true;
+      }catch(e){
+        dirty=true;
+        conflict=e.code==="conflict";
+        draftState(e.message,true);
+        return false;
+      }finally{saving=undefined;}
+    })();
+    return saving;
+  }
+  function changed(){
+    dirty=true;
+    discard=dropping=false;
+    el("drop").textContent="Закрыть без сохранения";
+    resetRestore();
+    if(conflict)draftState("Расчёт изменён в другом окне. Сохраните CSV перед загрузкой.",true);
+    else void flush();
+  }
+  async function connect(replace=false,manual=false){
+    if(loading||pending)return;
+    loading=true;
+    sync(pending);
+    try{
+      if(!replace && !await flush())return;
+      draftState("Загрузка…");
+      const current=await api("/api/ventilation/balance-open",{previous:binding?.binding,manual});
+      if(!current.binding)throw Error("Откройте расчёт заново.");
+      if(!replace&&current.binding===binding?.binding&&current.revision===binding.revision){
+        draftState(binding.revision?savedLabel():"Автосохранение включено");
+        load(false);
+        return;
+      }
+      if(replace && current.binding!==binding?.binding)throw Error("Чертёж сменился. Вернитесь к исходному DWG.");
+      binding=current;
+      discard=dirty=conflict=false;
+      sets=current.data?.sets||defaults();
+      el("profile").value=current.data?.profile||"custom";
+      history={custom:[],pdf:[],dwg:[]};
+      resetRestore();
+      el("restore").open=false;
+      el("recent-row").hidden=true;
+      el("file").translate=Boolean(!current.drawing);
+      el("file").textContent=current.drawing||"Черновик без DWG";
+      el("file").title=current.drawing;
+      el("duct").replaceChildren();
+      el("details").open=false;
+      load(false);
+      draftState(current.revision?savedLabel():"Автосохранение включено");
+    }catch(e){
+      draftState(e.message,true);
+    }finally{
+      loading=false;
+      sync(pending);
+    }
+  }
+  el("open").onclick=()=>{
+    if(conflict&&!discard){
+      discard=true;
+      draftState("Несохранённые правки будут потеряны. Нажмите ещё раз для загрузки.",true);
+      return;
+    }
+    void connect(discard);
+  };
+  el("retry").onclick=()=>dirty?flush():connect();
+  el("manual").onclick=()=>connect(false,true);
+  el("drop").onclick=()=>{
+    if(!dirty||saving||loading)return;
+    if(!dropping){
+      dropping=true;
+      el("drop").textContent="Подтвердить выход без сохранения";
+      return;
+    }
+    dirty=discard=conflict=dropping=false;
+    binding=undefined;
+    el("unsaved").hidden=true;
+    id("close").click();
+  };
+  el("backup").onclick=el("rescue").onclick=()=>{
+    const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:"application/json"}));
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="CadStudio-Air.json";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+  };
+  function resetRestore(){
+    restore=undefined;
+    el("restore-note").textContent="";
+    el("replace").hidden=true;
+    el("recent").selectedIndex=0;
+  }
+  function offer(data,current){
+    if(!data||current!==binding||!open)return;
+    restore=data;
+    el("restore-note").textContent="Заменятся все три набора. Привязки к контурам не переносятся.";
+    el("replace").hidden=false;
+  }
+  el("import").onclick=()=>el("load-file").click();
+  el("load-file").onchange=async()=>{
+    const file=el("load-file").files[0],current=binding;
+    if(!file)return;
+    resetRestore();
+    el("load-file").value="";
+    try{
+      if(file.size>950000)throw Error();
+      const data=JSON.parse(await file.text());
+      const result=await api("/api/ventilation/balance-import",{data});
+      offer(result.data,current);
+    }catch{el("restore-note").textContent="Проверьте данные расчёта воздухообмена.";}
+  };
+  el("restore").ontoggle=async()=>{
+    const current=binding;
+    resetRestore();
+    if(!el("restore").open||!current)return;
+    try{
+      const list=await api("/api/ventilation/balance-recent",{binding:current.binding});
+      if(current!==binding)return;
+      el("recent").replaceChildren(new Option("…", ""),...list.map(row=>{
+        const opt=new Option((row.name||"DWG")+" · "+row.time,row.id);
+        opt.translate=false;
+        return opt;
+      }));
+      el("recent-row").hidden=!list.length;
+    }catch(e){el("restore-note").textContent=e.message;}
+  };
+  el("recent").onchange=async()=>{
+    const current=binding,source=el("recent").value;
+    restore=undefined;
+    el("restore-note").textContent="";
+    el("replace").hidden=true;
+    if(!source)return;
+    try{
+      const result=await api("/api/ventilation/balance-recent",{binding:current.binding,source});
+      if(source===el("recent").value)offer(result.data,current);
+    }catch(e){el("restore-note").textContent=e.message;}
+  };
+  el("replace").onclick=()=>{
+    if(!restore||conflict||loading)return;
+    sets=restore.sets;
+    el("profile").value=restore.profile;
+    history={custom:[],pdf:[],dwg:[]};
+    el("restore").open=false;
+    load();
+  };
+  window.addEventListener("pagehide",()=>void flush());
+  window.addEventListener("beforeunload",event=>{
+    if(dirty||saving){
+      event.preventDefault();
+      event.returnValue="";
+    }
+  });
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)void flush();});
   const stack=()=>history[el("profile").value];
   function save(){
     const items=stack();
@@ -88,20 +292,23 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
   }
   function sync(busy){
     pending=busy;
+    box.disabled=busy||loading||!binding;
+    el("open").disabled=el("manual").disabled=el("retry").disabled=busy||loading;
+    busy=busy||loading||!binding;
     el("undo").disabled=!stack().length;
     el("remove").disabled=active().rows.length===1;
     el("add").disabled=el("copy").disabled=active().rows.length>=100;
     el("apply").disabled=busy||!result?.ducts[el("duct").selectedIndex]?.size;
     el("export").disabled=busy||!result;
   }
-  function load(){
+  function load(persist=true){
     const a=active();
     el("flat").replaceChildren(...a.rows.map((r,i)=>new Option("№ "+(i+1)+(r.type?" · "+r.type:""),i)));
     el("flat").value=a.index;
     el("floors").value=a.floors;
     for(const k of fields)el(k).value=flat()[k];
     el("boost").checked=flat().boost;
-    refresh();
+    refresh(persist);
   }
   function choose(){
     const d=result?.ducts[el("duct").selectedIndex];
@@ -144,7 +351,8 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
     const text=v.trim().replace(",",".");
     return (k==="area"?/^(?:\d+(?:\.\d*)?|\.\d+)$/:/^\d+$/).test(text)?Number(text):null;
   }
-  function refresh(){
+  function refresh(persist=true){
+    if(persist)changed();
     const current=++ticket;
     clearTimeout(timer);
     result=null;
@@ -174,7 +382,7 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
       }catch(e){if(current===ticket&&open)status(e.message,true);}
     },100);
   }
-  el("profile").onchange=load;
+  el("profile").onchange=()=>load();
   el("flat").onchange=()=>{active().index=Number(el("flat").value);load();};
   for(const k of [...fields,"floors","boost"]){
     el(k).oninput=()=>{
@@ -209,20 +417,20 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
     ++ticket;clearTimeout(timer);
     lock(true);
     try{
-      const cad=await api("/api/cad");
-      const data=await api("/api/ventilation/living-area",{document:cad.document});
-      if(data.document!==cad.document||!(data.area>0))throw Error("Проверь контур комнаты.");
-      const handles=data.handles.slice().sort().join(",");
+      const data=await api("/api/ventilation/living-area",{document:binding.document,binding:binding.binding});
+      if(!open||row!==flat())return;
+      if(data.document!==binding.document||!(data.area>0))throw Error("Проверь контур комнаты.");
+      const handles=data.source;
+      if(!handles)throw Error("Проверь контур комнаты.");
       for(const item of active().rows){
         if(!add&&item===row)continue;
-        if(item.sources.some(s=>s.doc!==data.document))throw Error("В расчёте есть комнаты другого DWG.");
-        if(item.sources.some(s=>s.key===handles))throw Error("Эта комната уже учтена.");
+        if(item.sources.includes(handles))throw Error("Эта комната уже учтена.");
       }
       if(add&&row.sources.length>=30)throw Error("В квартире уже учтено 30 комнат.");
       save();
       row.area=number(old+data.area,6);
       row.boost=false;
-      row.sources=[...(add?row.sources:[]),{doc:data.document,key:handles}];
+      row.sources=[...(add?row.sources:[]),handles];
       row.rooms=String(Math.max(parse("rooms",row.rooms)||1,row.sources.length));
       load();
     }catch(e){status(e.message,true);}
@@ -248,11 +456,13 @@ window.airExchange = function({id,api,status,utility,number,lock,apply}) {
     link.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));
     link.download="Воздухообмен квартир.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
   };
-  return {sync,show(value){
+  return {sync,flush,show(value){
     open=value;
-    box.hidden=el("export").hidden=el("apply").hidden=!value;
+    el("unsaved").hidden=!value||!dirty;
+    box.hidden=el("draft").hidden=el("export").hidden=el("apply").hidden=!value;
     ++ticket;clearTimeout(timer);
-    if(value)load();
+    if(value)void connect();
+    else void flush();
   }};
 };
 
