@@ -29,6 +29,8 @@ import vent_axon
 import room_area
 import air_exchange
 import workspace
+import sheet_plot
+import sheet_release
 from drawing import TERMS, REGIONS, ANSI_PAPER
 from stamp import FIELDS, GOST_EXTENDED, ISO_PAPER, PAPER, new_stamp, validate
 from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE, FORM_REVISIONS, form_geometry
@@ -43,7 +45,7 @@ ASSETS.update({"/language.js":("language.js","text/javascript"),"/language.css":
 # Keep plan guides and their block checks available while the diagram UI is paused.
 VENT_AXON_ENABLED = False
 VENT_SCRIPTS = (("vent-axon",) if VENT_AXON_ENABLED else ()) + ("air-exchange", "vent-blocks", "ventilation")
-HYBRID = ("hybrid", "hybrid-templates", "hybrid-sheets", *VENT_SCRIPTS)
+HYBRID = ("hybrid", "hybrid-templates", "hybrid-sheets", "release", *VENT_SCRIPTS)
 for section in HYBRID:
     for extension, mime in (("js", "text/javascript"), ("css", "text/css")):
         filename = f"{section}.{extension}"
@@ -128,6 +130,7 @@ class Studio:
         self.storage = storage
         self.language_store = storage
         self.workspace = workspace.Workspace(storage)
+        self.print_jobs = sheet_plot.Jobs()
         self.origin = origin
         self.host = urlsplit(origin).netloc
         self.key = secrets.token_urlsafe(32)
@@ -279,9 +282,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def respond(self, code, body, mime):
+    def respond(self, code, body, mime, *, sheet_count=None):
         self.send_response(code)
-        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Content-Type", mime + ("; charset=utf-8" if mime.startswith("text/") or mime == "application/json" else ""))
+        if sheet_count is not None:
+            self.send_header("X-Sheet-Count", str(sheet_count))
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -324,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "1.9.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "2.0.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
@@ -395,12 +400,30 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
             limit = 1_000_000 if self.path in ("/api/ventilation/balance-save", "/api/ventilation/balance-import") else MAX_POST
+            if self.path in ("/api/release/import", "/api/release/preview"):
+                limit = 3_500_000
             if not 0 < length <= limit:
                 raise ValueError("Размер данных превышает допустимый.")
             raw = json.loads(self.rfile.read(length))
             if not isinstance(raw, dict):
                 raise ValueError("Формат данных не распознан.")
             app = self.server.app
+            if self.path.startswith("/api/release/") and hasattr(app, "print_jobs"):
+                action = self.path[len("/api/release/"):]
+                if action in ("progress", "cancel", "accept"):
+                    return self.send_json(app.print_jobs.control(app.storage, raw, action))
+                try:
+                    if action == "print":
+                        result, mime, count = app.read_cad(lambda: app.print_jobs.run(app, raw), timeout=0)
+                        return self.respond(200, result, mime, sheet_count=count)
+                    result = app.read_cad(lambda: sheet_release.perform(app, action, raw), timeout=0)
+                except (ValueError, autocad.CadError):
+                    raise
+                except Exception as error:
+                    raise autocad.CadError("Не удалось выполнить операцию. Проверьте чертежи и обновите комплект.") from error
+                if action == "export":
+                    return self.respond(200, result, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                return self.send_json(result)
             if self.path == "/api/favorites":
                 return self.send_json(app.workspace.favorites(favorite_keys(), raw))
             if self.path == "/api/language":

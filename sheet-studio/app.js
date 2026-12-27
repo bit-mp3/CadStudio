@@ -10,7 +10,7 @@ const dialogContent = frameDialog ? (query.get("tab") === "stamp" ? "stamp" : "f
 const nativeHost = query.get("host") === "1" ? window.chrome?.webview : null;
 const sheetTools = {
   CSTSHEETNEW: "frames", CSTSHEETFRAME: "frames", CSTSHEETFORMAT: "frames", CSTSHEETSTAMP: "stamp",
-  CADSTUDIOBOOK: "book", CSTSHEETNUMBER: "book",
+  CADSTUDIOBOOK: "book", CSTSHEETNUMBER: "book", CSTSHEETBOOK: "release",
 };
 const formatGroup = "Оформление";
 const compactGroupOrder = [formatGroup, "Вентиляция", "Аннотации", "Редактирование", "Утилиты", "Сведения и расчёты",
@@ -20,6 +20,7 @@ const compactShortcuts = [
   {command: "CSTSHEETSTAMP", label: "Штампы", keywords: "поля штампа основная надпись"},
   {command: "CADSTUDIOBOOK", label: "Ведомость листов", keywords: "общие данные"},
   {command: "CSTSHEETNUMBER", label: "Нумератор листов", keywords: "нумерация листов"},
+  {command: "CSTSHEETBOOK", label: "Выпуск комплекта", keywords: "PDF Excel XLSX проверка печать ведомость публикация"},
 ].map(item => ({...item, group: formatGroup}));
 const peopleFields = {role: ["Должность", 30], name: ["Фамилия", 40], signature: ["Подпись", 16], date: ["Дата", 20]};
 const revisionLabels = ["Изм.", "Кол. уч.", "Лист", "№ док.", "Подп.", "Дата"];
@@ -1442,7 +1443,7 @@ async function runCommand(item, button, dialog) {
     finally{button.disabled=false;}
     return;
   }
-  const tool = compactMode && Object.hasOwn(sheetTools, item.command) ? sheetTools[item.command] : null;
+  const tool = (compactMode || item.command === "CSTSHEETBOOK") && Object.hasOwn(sheetTools, item.command) ? sheetTools[item.command] : null;
   if (tool || Object.hasOwn(visualTools, item.command)) {
     dialog?.close();
     await openTool(tool || item.command);
@@ -1475,10 +1476,15 @@ function openTool(tool) {
     showCompactEditor(true);
     return;
   }
+  if (tool === "release") return window.openRelease();
   return tool === "book" ? openBook() : openOperation(tool);
 }
 
 async function saveBeforeLeaving() {
+  if (window.releaseCanClose && !window.releaseCanClose()) {
+    throw new Error("Дождись завершения текущего действия в AutoCAD.");
+  }
+  if (dialogMode && query.get("view") === "release") return;
   if (window.ductTools?.prepareClose && !await window.ductTools.prepareClose()) {
     throw new Error("Есть несохранённые изменения");
   }
@@ -1925,7 +1931,8 @@ async function start() {
   const tool = query.get("tool");
   const openVisualTool = tool && Object.hasOwn(visualTools, tool);
   const openBookTool = compactMode && query.get("view") === "book";
-  const initialCad = openVisualTool || openBookTool ? null : getCad();
+  const openReleaseTool = compactMode && query.get("view") === "release";
+  const initialCad = openVisualTool || openBookTool || openReleaseTool ? null : getCad();
   if (!nativeHost || frameDialog) {
     state = await api("/api/state");
     cadCancelAvailable = state.cadCancel === true;
@@ -1964,6 +1971,7 @@ async function start() {
   });
   if (!compactMode) byId("pin-window").addEventListener("click", pinWindow);
   byId("open-book").addEventListener("click", openBookFromEditor);
+  byId("open-release").addEventListener("click", () => openTool("release"));
   byId("close-book").addEventListener("click", () => byId("book-dialog").close());
   byId("refresh-book").addEventListener("click", () => refreshBook(bookSession));
   byId("book-dialog").addEventListener("close", () => {
@@ -2063,6 +2071,7 @@ async function start() {
   }
   if (openVisualTool) await openOperation(tool);
   else if (openBookTool) await openBook();
+  else if (openReleaseTool) await window.openRelease();
   else await initialCad;
   if (window.ductTools && !dialogMode) {
     if (!compactMode) {

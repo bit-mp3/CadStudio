@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.ComponentModel;
 
-[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyProduct("CadStudio")]
 [assembly: AssemblyTitle("CadStudio Update Center")]
 

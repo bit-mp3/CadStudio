@@ -92,6 +92,9 @@ namespace CadStudio
         // Entries follow Languages above. The source string is also the fallback.
         private static readonly Dictionary<string, string[]> Messages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            { "Выпуск комплекта", new[] { "Publish sheets", "Plansatz ausgeben", "Publicar planos",
+                "Publier les feuilles", "Publicar folhas", "图纸发布", "शीट प्रकाशित करें",
+                "نشر الأوراق", "শিট প্রকাশ", "شیٹس شائع کریں" } },
             { "Листы и штампы", new[]
                 { "Sheets and title blocks",
                   "Blätter und Schriftfelder",

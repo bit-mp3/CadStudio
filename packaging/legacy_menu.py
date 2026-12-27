@@ -93,6 +93,7 @@ _BRIDGE = r'''
     (defun c:CADSTUDIOFRAMES () (cadstudio-open "frames"))
     (defun c:CADSTUDIOSTAMP () (cadstudio-open "stamp"))
     (defun c:CADSTUDIOBOOK () (cadstudio-open "book"))
+    (defun c:CADSTUDIOISSUE () (cadstudio-open "release"))
     (if (findfile (strcat @BASE@ "legacy/Bridge.lsp"))
       (load (strcat @BASE@ "legacy/Bridge.lsp"))
       (prompt "\nНе найден файл Bridge.lsp. Переустановите CadStudio."))))

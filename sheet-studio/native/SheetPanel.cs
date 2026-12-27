@@ -359,6 +359,7 @@ internal sealed class SheetPanel : Grid, IDisposable
             "frames" => "&view=frames",
             "stamp" => "&view=frames&tab=stamp",
             "book" => "&view=book",
+            "release" => "&view=release",
             "" => "",
             _ => "&tool=" + Uri.EscapeDataString(destination)
         };

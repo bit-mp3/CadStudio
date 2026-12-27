@@ -15,7 +15,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("1.9.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.0.0.0")]
 [assembly: System.Reflection.AssemblyProduct("CadStudio")]
 [assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD")]
 
@@ -47,6 +47,7 @@ internal sealed class CadWindow : Form
             case "frames": return Dialog + "&view=frames";
             case "stamp": return Dialog + "&view=frames&tab=stamp";
             case "book": return Dialog + "&view=book";
+            case "release": return Dialog + "&view=release";
             case "room": case "check": case "size": case "node": case "balance": case "route": case "label":
                 return Origin + "/utility?host=1&tool=" + tool;
             case "CSTMULTIROTATE": case "CSTMULTISCALE": case "CSTMULTIMIRROR": case "CSTMULTIOFFSET":
@@ -68,7 +69,7 @@ internal sealed class CadWindow : Form
             using (var response = await responseTask)
             using (var reader = new StreamReader(response.GetResponseStream())) {
                 var data = Json.Deserialize<Dictionary<string, object>>(await reader.ReadToEndAsync());
-                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "1.9.0"
+                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "2.0.0"
                     && Convert.ToInt32(data["ownerPid"]) == processId;
             }
         } catch (WebException) { return false; }
@@ -112,6 +113,7 @@ internal sealed class CadWindow : Form
             case "frames": Text = "Форматки"; size = new Size(555, 585); break;
             case "stamp": Text = "Штампы"; size = new Size(705, 650); break;
             case "book": Text = "Ведомость листов"; size = new Size(670, 520); break;
+            case "release": Text = "Выпуск комплекта"; size = new Size(990, 680); break;
             case "room": Text = "Площадь комнаты"; size = new Size(540, 730); break;
             case "check": Text = "Проверка трасс"; size = new Size(560, 760); break;
             case "CSTMULTIROTATE": Text = "Мультиповорот"; break;
@@ -210,7 +212,7 @@ internal sealed class CadWindow : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (ready && !saved && (target == "frames" || target == "stamp" || target == "balance" ||
+        if (ready && !saved && (target == "frames" || target == "stamp" || target == "balance" || target == "release" ||
             target == "route" || target == "label" || target == "size" || target == "node") &&
             e.CloseReason == CloseReason.UserClosing) {
             e.Cancel = true;
@@ -245,7 +247,7 @@ internal sealed class CadWindow : Form
 
     static bool Check()
     {
-        foreach (string tool in new [] { "palette", "frames", "stamp", "book", "room", "check", "size", "node",
+        foreach (string tool in new [] { "palette", "frames", "stamp", "book", "release", "room", "check", "size", "node",
             "balance", "route", "label", "CSTMULTIROTATE", "CSTMULTISCALE", "CSTMULTIMIRROR",
             "CSTMULTIOFFSET", "CSTSETZ", "CADSTUDIOLENGTH", "CSTTOTALAREA" }) {
             string url = Route(tool);

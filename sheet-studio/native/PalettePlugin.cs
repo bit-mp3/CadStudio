@@ -41,6 +41,9 @@ public sealed class PalettePlugin : IExtensionApplication
     [CommandMethod("CADSTUDIOBOOK", CommandFlags.Session)]
     public static void ShowBook() => TryShow("book");
 
+    [CommandMethod("CADSTUDIOISSUE", CommandFlags.Session)]
+    public static void ShowRelease() => TryShow("release");
+
     [LispFunction("CadStudioShowTool")]
     public static ResultBuffer? ShowTool(ResultBuffer? args)
     {

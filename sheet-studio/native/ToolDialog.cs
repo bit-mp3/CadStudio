@@ -67,7 +67,7 @@ internal sealed class ToolDialog : Window
         OpenDirectly(name, tool);
     }
 
-    private bool HasDraft => _name is "frames" or "stamp" || IsUtility(_name);
+    private bool HasDraft => _name is "frames" or "stamp" or "release" || IsUtility(_name);
 
     private void OpenDirectly(string name, ToolPresentation tool)
     {
@@ -190,6 +190,7 @@ internal sealed class ToolDialog : Window
         "frames" => new("Форматки", 555, 585),
         "stamp" => new("Штампы", 705, 650),
         "book" => new("Ведомость листов", 670, 520),
+        "release" => new("Выпуск комплекта", 990, 680),
         "room" => new("Площадь комнаты", 540, 730),
         "check" => new("Проверка трасс", 560, 760),
         "balance" or "size" or "route" or "node" or "label" => new("Вентиляция", 520, 800),

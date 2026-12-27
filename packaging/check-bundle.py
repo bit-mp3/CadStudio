@@ -21,6 +21,9 @@ def imports():
     import autocad, gost_font, pythoncom, pywintypes, win32api, win32process, win32gui, win32event
     import win32com.client
     import server, room_area, vent_commands, build_ribbon, ribbon_map
+    import sheet_excel, sheet_plot, sheet_register, sheet_release
+    from pypdf import PdfReader, PdfWriter
+    assert PdfReader and PdfWriter and sheet_plot.MAX_PAGES == 100
     assert sys.flags.isolated
     assert all(Path(p).resolve().is_relative_to(Path(sys.executable).resolve().parents[1]) for p in sys.path)
     calls=[]

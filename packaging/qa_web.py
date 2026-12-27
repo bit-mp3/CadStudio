@@ -130,6 +130,11 @@ def check(page, base, out, store):
     assert not problems, problems[:5]
     visit(balance,516,818)
     other = page.context.new_page()
+    conflicts = []
+    def conflict_response(response):
+        if response.status == 409:
+            conflicts.append(response.url)
+    page.on("response", conflict_response)
     try:
         other.goto(base+balance,wait_until="networkidle")
         other.fill("#bal-area","23")
@@ -152,7 +157,69 @@ def check(page, base, out, store):
         expect(q("#bal-area")).to_have_value("30")
     finally:
         other.close()
+        page.remove_listener("response", conflict_response)
+    assert conflicts == [base + "/api/ventilation/balance-save"] * 2, conflicts
+    assert len(problems) == 2 and all("409" in message for message in problems), problems
+    problems.clear()
     print("Two windows: stale writer rejected, explicit reload/discard OK")
+
+    store.write("language",{"language":"ru"})
+    issue = "/?compact=1&dialog=1&view=release"
+    for width,height in [(303,590),(995,675)]:
+        visit(issue,width,height)
+        expect(q("#rel-rows tr")).to_have_count(3)
+        assert q("#release-dialog").evaluate("e=> e.scrollWidth<=e.clientWidth+1")
+        if width>700:
+            snap("release","#release-dialog")
+        q("#rel-problems").check()
+        expect(q("#rel-rows tr")).to_have_count(1)
+        expect(q("#rel-count")).to_contain_text("1 / 1")
+        q("#rel-problems").uncheck()
+        q("#rel-all").uncheck()
+        expect(q("#rel-create")).to_be_disabled()
+        q("#rel-all").check()
+        q("[data-mode=register]").click()
+        q("#rel-plan").click()
+        expect(q("#rel-diff tbody tr")).to_have_count(3)
+        q("#rel-back").click()
+    import sheet_excel
+    import base64
+    q("[data-mode=excel]").click()
+    with page.expect_download() as downloading:
+        q("#rel-export").click()
+    exported = downloading.value.path().read_bytes()
+    rows = sheet_excel.read(base64.b64encode(exported).decode())
+    rows[0]["title"]="Общие данные. Изменение 1"
+    rows[1]["total"]="3"
+    file = sheet_excel.workbook(sheet_excel.COLS,[(row,[]) for row in reversed(rows)])
+    q("#rel-file-picker").set_input_files({"name":"import.xlsx","mimeType":"application/octet-stream","buffer":file})
+    expect(q("#rel-diff tbody tr")).to_have_count(2)
+    snap("excel-review","#release-dialog")
+    q("#rel-apply").click()
+    expect(q("#rel-rows button").first).to_have_text("Общие данные. Изменение 1")
+    q("[data-mode=print]").click()
+    q("#rel-create").click()
+    with page.expect_download(timeout=6000) as downloading:
+        q("#rel-apply").click()
+    from pypdf import PdfReader
+    assert len(PdfReader(downloading.value.path()).pages)==3
+    q("#rel-accept").click()
+    expect(q("#rel-result")).to_contain_text("Выпущено листов 3")
+    q("#rel-changed").check()
+    q("#rel-create").click()
+    q("#rel-apply").click()
+    expect(q("#rel-result")).to_contain_text("изменений нет")
+    print("Release UI: 303/995, review, XLSX round trip, PDF receipt and unchanged pages OK")
+    for language in ("en","ar","de"):
+        store.write("language",{"language":language})
+        visit(issue,360,660)
+        expect(q("#rel-rows tr")).to_have_count(3)
+        assert q("#rel-title").inner_text() != "Выпуск комплекта"
+        assert q("#release-dialog").evaluate("e=> e.scrollWidth<=e.clientWidth+1"), language
+        assert q("#rel-rows button").first.inner_text() == "Общие данные. Изменение 1"
+    store.write("language",{"language":"ru"})
+    print("Release localization, protected DWG text and RTL OK")
+    assert not problems, problems[:3]
 
 
 def main():

@@ -1006,6 +1006,36 @@ def _bulk_changes(table, form, stamp, fields, *, columns=tuple(SIGNER_COLUMNS),
     return changes
 
 
+def require_plain_cell(table, row, col):
+    """GetText can hide a formula or a field behind its displayed value."""
+    message = "Ячейка содержит поле, формулу, блок или защищена. Автоматическая замена отменена."
+    try:
+        if "%<" in table.GetText(row, col):
+            raise CadError(message)
+        if not hasattr(table, "_oleobj_") and not hasattr(table, "GetContentType"):
+            return
+        if not table.IsContentEditable(row, col) or table.GetContentType(row, col) not in (0, 1):
+            raise CadError(message)
+        if table.IsEmpty(row, col):
+            return
+        if table.GetFieldId(row, col) or table.GetHasFormula(row, col, 0):
+            raise CadError(message)
+        # Older COM table interfaces have no NumContents. Probe a second
+        # content item, which is invalid on ordinary single-value cells.
+        try:
+            more = table.GetTextString(row, col, 1)
+        except Exception as error:
+            if getattr(error, "hresult", None) in REJECTED_CALLS:
+                raise
+        else:
+            if more not in ("", None):
+                raise CadError(message)
+    except CadError:
+        raise
+    except Exception as error:
+        raise CadError("AutoCAD не подтвердил, что в ячейке обычный текст. Проверьте таблицу.") from error
+
+
 def _bulk_size(table):
     return ([table.GetRowHeight(row) for row in range(table.Rows)],
             [table.GetColumnWidth(col) for col in range(table.Columns)])
@@ -1064,6 +1094,9 @@ def _check_bulk_document(doc, expected):
 def _bulk_write(doc, plans, expected):
     written = []
     _check_bulk_document(doc, expected)
+    for table, _, changes in plans:
+        for r, c, _, _ in changes:
+            require_plain_cell(table, r, c)
     try:
         doc.StartUndoMark()
     except Exception as error:
@@ -1236,14 +1269,14 @@ def stamp_number_changes(layouts, handles, first, *, fonts=None):
     return changes
 
 
-def insert_register(expected, layout_target=None, *, stamp=None):
-    with document() as doc:
+def insert_register(expected, layout_target=None, *, stamp=None, linked=None, existing=None, source=None):
+    with (document() if source is None else contextlib.nullcontext(source)) as doc:
         layout = doc.ActiveLayout
         if doc.ReadOnly or layout.ModelType or expected != str(doc.HWND):
             raise CadError("Открой лист текущего чертежа для вставки ведомости.")
         if layout_target is not None and layout_target != f"{doc.HWND}:{layout.Handle}":
             raise CadError("Текущий лист изменился. Нажми «Обновить» в ведомости и проверь лист вставки.")
-        rows = [row for row in register_rows(doc) if row["stamp"]]
+        rows = linked if linked is not None else [row for row in register_rows(doc) if row["stamp"]]
         if not rows:
             raise CadError("На листах чертежа нет поддерживаемых штампов.")
         stamp = stamp or new_stamp()
@@ -1263,16 +1296,31 @@ def insert_register(expected, layout_target=None, *, stamp=None):
                 layout, width, height, stamp.get("bottom_margin", 5), True, stamp_height,
                 gost=stamp.get("standard") == "gost", stamp=stamp)
             right, top = width - right_margin, height - top_margin
+        excluded = None
+        if existing is not None:
+            excluded = existing.ObjectID
+            x, y = existing.InsertionPoint[:2]
+            if x < left - .05 or y > top + .05:
+                raise CadError("Таблица смещена за рамку. Проверьте положение ведомости.")
+            left, top = x, y
         table_height = len(rows) * 7 + 16
         available = min(stamp_width, right - left)
         if available < stamp_width - .01 or table_height > top - bottom - stamp_height:
             raise CadError("Ведомость не помещается на этом листе. Выбери больший формат.")
-        if table_at_stamp_area(layout.Block, left, top, available, table_height):
+        if table_at_stamp_area(layout.Block, left, top, available, table_height, exclude_id=excluded):
             raise CadError("Вверху слева уже есть таблица. Выбери свободный лист.")
         doc.StartUndoMark()
         table = None
         try:
             table = layout.Block.AddTable(xyz(left, top), len(rows) + 2, 3, 7, 40)
+            if linked is not None:
+                if existing is not None:
+                    table.Layer = existing.Layer
+                    if table.Layer != existing.Layer:
+                        raise CadError("Не удалось сохранить слой ведомости.")
+                layer = doc.Layers.Item(table.Layer)
+                if layer.Lock or layer.Freeze or not layer.LayerOn or not layer.Plottable or not table.Visible:
+                    raise CadError("Для ведомости нужен видимый печатаемый слой без блокировки.")
             table.RegenerateTableSuppressed = True
             table.TitleSuppressed = False
             table.HeaderSuppressed = False
@@ -1287,6 +1335,9 @@ def insert_register(expected, layout_target=None, *, stamp=None):
             for i, row in enumerate(rows, 2):
                 table.SetText(i, 0, row["number"])
                 table.SetText(i, 1, row["name"])
+                if row.get("note"):
+                    table.SetText(i, 2, row["note"])
+                    fonts.set_cell(table, i, 2, row["note"], base)
                 fonts.set_cell(table, i, 0, row["number"], base)
                 fonts.set_cell(table, i, 1, row["name"], base)
             table.RegenerateTableSuppressed = False
@@ -1297,8 +1348,25 @@ def insert_register(expected, layout_target=None, *, stamp=None):
                     or low[1] < bottom + stamp_height - .05):
                 raise CadError("После переноса строк ведомость не помещается над штампом. Сократи названия или выбери больший лист.")
             if table_at_stamp_area(layout.Block, low[0], high[1], high[0] - low[0], high[1] - low[1],
-                                   exclude_id=table.ObjectID):
+                                   exclude_id=table.ObjectID, second_exclusion=excluded):
                 raise CadError("После переноса строк ведомость перекрывает другую таблицу. Выбери свободный лист.")
+            if linked is not None:
+                import sheet_register
+                sheet_register.attach(doc, table, rows)
+                _check_bulk_document(doc, expected)
+                if existing is not None:
+                    old = sheet_register.inspect(existing)
+                    if not old or old["damaged"] or any(
+                            row["note"] != next((r["note"] for r in rows if r["handle"] == row["handle"]), "")
+                            for row in old["rows"]):
+                        raise CadError(sheet_register.STALE)
+                    # Delete is the last operation. A late COM failure must not
+                    # remove the only remaining copy of a verified schedule.
+                    table = None
+                    try:
+                        existing.Delete()
+                    except Exception as error:
+                        raise CadError("Проверьте ведомости на листе. AutoCAD не подтвердил удаление предыдущей таблицы.") from error
             return len(rows)
         except BaseException as error:
             if table is not None:
@@ -1310,9 +1378,10 @@ def insert_register(expected, layout_target=None, *, stamp=None):
             doc.EndUndoMark()
 
 
-def table_at_stamp_area(block, left, top, width, height, *, exclude_id=None):
+def table_at_stamp_area(block, left, top, width, height, *, exclude_id=None, second_exclusion=None):
     for item in entities(block):
-        if item.ObjectName == "AcDbTable" and (exclude_id is None or item.ObjectID != exclude_id):
+        if (item.ObjectName == "AcDbTable" and (exclude_id is None or item.ObjectID != exclude_id)
+                and (second_exclusion is None or item.ObjectID != second_exclusion)):
             low, high = item.GetBoundingBox()
             if low[0] < left + width and high[0] > left and low[1] < top and high[1] > top - height:
                 return True

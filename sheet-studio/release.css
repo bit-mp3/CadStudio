@@ -1,0 +1,91 @@
+#release-dialog[open] {
+  display:flex; flex-direction:column; gap:0; width:min(990px,96vw); height:min(675px,94vh);
+  max-width:none; max-height:96vh; padding:0; overflow:auto; overscroll-behavior:contain;
+  background:var(--surface); color:var(--ink); font-size:14px; line-height:1.4;
+  font-variant-numeric:tabular-nums; scrollbar-width:thin;
+}
+body.tool-dialog-mode #release-dialog[open] {
+  width:100%; height:100%; max-height:100%; margin:0; border:0; border-radius:0;
+}
+#release-dialog :is(h2,h3,p) {margin:0; overflow-wrap:anywhere}
+#release-dialog h2 {font-size:20px; font-weight:650; letter-spacing:-.25px}
+#release-dialog h3 {padding:10px 16px; font-size:16px}
+#release-dialog :is(button,input,select) {min-width:0; max-width:100%; font-size:14px}
+#release-dialog :is(button.primary,button.secondary,select) {padding:6px 12px; min-height:34px}
+#release-dialog select {border:1px solid var(--control-line); border-radius:4px; background:white; color:inherit}
+#release-dialog .rel-head,#release-dialog .rel-tools,#release-dialog .rel-options-row,
+#release-dialog footer,#release-dialog .rel-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#release-dialog .rel-head {padding:13px 16px; border-bottom:1px solid var(--line)}
+#release-dialog .rel-head > div {flex:1 1 184px;min-width:0}
+#rel-file,#rel-empty,#release-dialog .rel-options p,#rel-result {font-size:13px;color:var(--subtle)}
+#rel-content,#rel-review {display:flex;flex-direction:column;min-height:0;flex:1 0 360px}
+#release-dialog .rel-tools {gap:10px 18px;padding:12px 16px;align-items:flex-end;background:var(--page)}
+#release-dialog .rel-tools label {display:grid;min-width:0;gap:4px;font-size:13px;font-weight:600}
+#release-dialog label.rel-check {display:flex;align-items:center;gap:8px;min-height:34px;cursor:pointer;font-size:14px;font-weight:400}
+#release-dialog input[type=checkbox] {margin:0; width:17px;height:17px;flex:none;cursor:pointer}
+#rel-count {margin-inline-start:auto;line-height:34px;font-weight:600;color:var(--accent-dark)}
+#rel-scroll,#rel-diff {
+  overflow:auto;min-height:96px;flex:1 1 120px;border-block:1px solid var(--line);scrollbar-width:thin;
+  scroll-padding-top:42px;overscroll-behavior:contain;
+}
+#release-dialog table {width:100%;border-spacing:0;text-align:start;font-size:14px}
+#release-dialog :is(td,th) {padding:10px 12px;vertical-align:middle;border-bottom:1px solid #e1e6ee;text-align:start;overflow-wrap:anywhere}
+#release-dialog th {position:sticky;top:0;z-index:1;font-size:13px;color:var(--subtle);background:#f9fafc;font-weight:600}
+#release-dialog td:first-child,#release-dialog th:first-child {padding-inline-start:16px}
+#release-dialog table.rel-sheets :is(th,td):first-child {width:46px;line-height:0}
+#release-dialog .rel-sheets td:nth-child(2) {width:9%;font-weight:600}
+#release-dialog .rel-sheets td:nth-child(3) {width:43%}
+#release-dialog .rel-sheets td:nth-child(4) {width:12%}
+#release-dialog .rel-sheets td:nth-child(5) {color:#116049;font-size:13px}
+#release-dialog .rel-sheets td span {display:block}
+#release-dialog .rel-sheets small {display:block;font-size:12px;color:var(--subtle);margin-top:2px;white-space:pre-line}
+#rel-rows button {min-height:25px;border:0;padding:0;background:transparent;text-align:start;font-weight:600;color:var(--accent-dark);overflow-wrap:anywhere}
+#rel-rows button:hover {text-decoration:underline;text-underline-offset:3px}
+#rel-rows tr:has(input:checked) {background:#f5f9ff}
+#rel-rows tr:hover {background:#e8f1fc}
+#rel-empty {padding:20px;text-align:center}
+#release-dialog .rel-error {color:var(--alert);font-weight:600}
+#release-dialog .rel-warning {color:#845207}
+#release-dialog .rel-modes {display:flex;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:0 16px}
+#release-dialog .rel-modes button {font-weight:600;min-height:42px;padding:6px;border:0;border-bottom:3px solid transparent;color:var(--subtle);background:none}
+#release-dialog .rel-modes button:hover {background:var(--hover)}
+#release-dialog .rel-modes button[aria-pressed=true] {border-color:var(--accent);color:var(--accent-dark)}
+#release-dialog .rel-options {padding:12px 16px}
+#release-dialog .rel-options p {margin-top:7px}
+#release-dialog .rel-options-row {gap:10px 18px}
+#release-dialog .rel-options-row select {width:auto}
+#release-dialog .rel-options-row > label {max-width:100%}
+#release-dialog .rel-options-row button.primary {margin-inline-start:auto}
+#release-dialog .rel-actions {padding:12px 16px;justify-content:flex-end}
+#rel-diff td {white-space:pre-line}
+#rel-diff tbody tr:nth-child(even) {background:#f7f9fc}
+#rel-clear-label {padding:8px 16px 0}
+#release-dialog footer {padding:10px 16px;border-top:1px solid var(--line);background:var(--page)}
+#rel-result {flex:1 1 180px;min-height:18px}
+#rel-location {overflow-wrap:anywhere}
+@media (max-width:640px) {
+  #release-dialog :is(.rel-head,.rel-tools,.rel-options,footer,.rel-actions,.rel-modes) {padding-inline:10px;gap:6px}
+  #release-dialog .rel-tools label:not(.rel-check) {flex:1 1 110px}
+  #release-dialog .rel-options-row {gap:6px}
+  #release-dialog .rel-modes button {min-height:36px;font-size:13px;padding:5px 3px}
+  #release-dialog .rel-options-row :is(button,select) {flex-grow:1}
+  #release-dialog :is(button.primary,button.secondary,select) {padding:6px 8px;font-size:13px}
+  #rel-content,#rel-review {flex:1 0 auto}
+  #rel-scroll,#rel-diff {min-height:175px;max-height:54vh;flex:1 0 200px}
+  #release-dialog .rel-sheets {display:block}
+  #release-dialog .rel-sheets :is(thead,tbody) {display:block}
+  #release-dialog .rel-sheets thead {position:sticky;top:0;z-index:1;background:var(--page)}
+  #release-dialog .rel-sheets tr {display:grid;grid-template-columns:34px 46px 1fr;align-items:start;padding:7px 8px;border-bottom:1px solid var(--line)}
+  #release-dialog .rel-sheets :is(th,td):nth-child(n) {width:auto;padding:2px;border:0}
+  #release-dialog .rel-sheets th {position:static;background:none}
+  #release-dialog .rel-sheets th:nth-child(n+4) {display:none}
+  #release-dialog .rel-sheets td:nth-child(4) {grid-column:2;grid-row:2;font-size:12px;color:var(--subtle)}
+  #release-dialog .rel-sheets td:nth-child(5) {grid-column:3;grid-row:2}
+  #rel-diff :is(td,th) {padding:7px;min-width:65px;font-size:13px}
+  #rel-count {line-height:22px;font-size:13px}
+}
+@media (max-width:365px) {
+  #release-dialog .rel-head > div {flex-basis:100%}
+  #release-dialog .rel-head button {flex-grow:1}
+  #release-dialog .rel-sheets tr {grid-template-columns:26px 35px minmax(0,1fr)}
+}

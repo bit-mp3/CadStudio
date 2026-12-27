@@ -13,7 +13,7 @@ import modules
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "sheet-studio"
-VER = "1.9.0"
+VER = "2.0.0"
 RELEASES = {
     "2012":"R18.2", "2013":"R19.0", "2014":"R19.1", "2015":"R20.0",
     "2016":"R20.1", "2017":"R21.0", "2018":"R22.0", "2019":"R23.0",
@@ -24,14 +24,17 @@ PYTHON = ("https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.
           "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38")
 PYWIN = ("https://files.pythonhosted.org/packages/ba/db/36a78e3403099d31d9746d13fdcde5accc43c1155f375a34d15983a479a7/pywin32-312-cp313-cp313-win_amd64.whl",
          "c53e878d15a1c44788082bfe712a905433473aa38f86375b7cf8b45e3acbaaf9")
+PYPDF = ("https://files.pythonhosted.org/packages/3f/4b/77e8ad4ac42c9d93600f40541a50e9feb3a61d2bbee2d76f659346072051/pypdf-6.21.4-py3-none-any.whl",
+         "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c")
 DLLS = ("CadStudio.Palette.dll", "Microsoft.Web.WebView2.Core.dll",
         "Microsoft.Web.WebView2.Wpf.dll", "WebView2Loader.dll")
 APP_FILES = """drawing.py drawing.js drawing-terms.json air_exchange.py autocad.py gost_font.py build_ribbon.py ribbon_map.py axon_selection.py duct_path.py geometry_tools.py
 room_area.py room_geometry.py server.py workspace.py stamp.py stamp_forms.py tgv_axis.lin tgv_axon.py
+sheet_excel.py sheet_release.py sheet_plot.py sheet_register.py
 tgv_layers.py tgv_path.py tgv_reference.py tgv_shade.py tgv_style.py vent_axon.py
 vent_rules.py vent_scan.py vent_review.py vent_commands.py vent_blocks.py vent_import.py vent_import.lsp vent_symbols.py vent_window.py ventilation.py index.html app.js style.css
 vent-window.js languages.py language.js language.css lang-air.json lang-systems.json lang-sheets.json lang-commands.json lang-ui.json""".split()
-for page in ("hybrid","hybrid-sheets","hybrid-templates","ventilation","vent-blocks","vent-check","room-area","air-exchange","vent-axon"):
+for page in ("hybrid","hybrid-sheets","hybrid-templates","release","ventilation","vent-blocks","vent-check","room-area","air-exchange","vent-axon"):
     APP_FILES.extend([page+".js",page+".css"])
 
 
@@ -70,6 +73,10 @@ def embed(cache, runtime):
                 src.extract(name,runtime)
             elif ".dist-info/licenses/" in name:
                 src.extract(name,runtime)
+    with ZipFile(download(cache, PYPDF)) as src:
+        for name in src.namelist():
+            if (name.startswith("pypdf/") and name.endswith(".py")) or ".dist-info/licenses/" in name:
+                src.extract(name, runtime)
     # Isolated search path. Do not load site-packages or PYTHONPATH from the machine.
     (runtime/"python313._pth").write_text("python313.zip\n.\nwin32\nwin32/lib\n../app\n",encoding="ascii")
 
@@ -97,7 +104,7 @@ def manifest():
                               ModuleName=folder+DLLS[0],AppType=".Net",Version=VER,
                               LoadOnCommandInvocation="True",**common)
         commands=ET.SubElement(entry,"Commands",GroupName="CADSTUDIOPALETTE")
-        for cmd in ("CADSTUDIOPALETTE","CADSTUDIOFRAMES","CADSTUDIOSTAMP","CADSTUDIOBOOK"):
+        for cmd in ("CADSTUDIOPALETTE","CADSTUDIOFRAMES","CADSTUDIOSTAMP","CADSTUDIOBOOK","CADSTUDIOISSUE"):
             ET.SubElement(commands,"Command",Global=cmd,Local=cmd)
     ET.indent(package)
     return ET.tostring(package,encoding="utf-8",xml_declaration=True)

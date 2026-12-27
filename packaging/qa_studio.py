@@ -18,6 +18,9 @@ class DemoHandler(server.Handler):
     def do_POST(self):
         if self.path not in {
             "/api/language", "/api/favorites", "/api/save", "/api/book/people/preview", "/api/book/people",
+            "/api/release/list", "/api/release/preview", "/api/release/import", "/api/release/export",
+            "/api/release/register-preview", "/api/release/locate", "/api/release/print",
+            "/api/release/cancel", "/api/release/progress", "/api/release/accept",
             "/api/ventilation/balance", "/api/ventilation/balance-save", "/api/ventilation/balance-open",
             "/api/ventilation/balance-recent", "/api/ventilation/balance-import",
             "/api/ventilation/designs", "/api/ventilation/blocks", "/api/ventilation/context",
@@ -32,13 +35,34 @@ def fixture(http, path):
     doc = test.doc
     doc.Name = "Корпус 2. ОВ.dwg"
     doc.FullName = "C:\\QA\\" + doc.Name
-    doc.Application = SimpleNamespace(ActiveDocument=doc)
-    doc.GetVariable = lambda key: {"DWGTITLED":1, "FINGERPRINTGUID":"{51BD3419-FD95-4113-A825-483B4E7E1F05}"}[key]
+    doc.Application = SimpleNamespace(ActiveDocument=doc, Documents=[doc])
+    variables = {"DWGTITLED":1, "FINGERPRINTGUID":"{51BD3419-FD95-4113-A825-483B4E7E1F05}",
+                 "CMDNAMES":"", "BACKGROUNDPLOT":2}
+    doc.GetVariable = variables.__getitem__
+    doc.SetVariable = variables.__setitem__
+    def fake_plot(name):
+        from test_sheet_plot import make
+        return bool(Path(name).write_bytes(make()))
+    doc.Plot = SimpleNamespace(PlotToFile=fake_plot)
     doc.Layouts = doc.Layouts[:3]
     for i, layout in enumerate(doc.Layouts):
         layout.Name = ["01 Общие данные", "02 План этажа", "03 Схема В1"][i]
         sheet = layout.Block.Item(0)
         sheet.Handle = "F" + str(i)
+        layout.GetPaperSize = lambda: (420, 297)
+        layout.ConfigName = "DWG To PDF.pc3"
+        layout.PlotType, layout.PlotOrigin, layout.StyleSheet = 4, (0,0), ""
+        layout.PlotWithLineweights, layout.UseStandardScale = True, False
+        layout.GetWindowToPlot = lambda: ((0,0),(420,297))
+        layout.GetCustomScale = lambda: (1,1)
+        layout.PaperUnits, layout.PlotRotation = 1, 0
+        fields = autocad.table_fields(i+3)
+        for field, text in (("title", ["Общие данные", "План этажа", "Схема В1"][i]),
+                            ("total", "3" if i != 1 else "4"), ("code","ОВ-02")):
+            at = fields[field]
+            sheet.text[at["r"], at["c"]] = at.get("prefix", "") + text
+        items = [sheet, SimpleNamespace(ObjectName="AcDbBlockReference", Name="SHEET_STUDIO_FRAME_A3")]
+        layout.Block = SimpleNamespace(Count=len(items), Item=items.__getitem__)
         row = 3 if i == 2 else 5
         sheet.text[row,2] = "Смирнов"
         sheet.text[row+1,2] = "Иванова"
