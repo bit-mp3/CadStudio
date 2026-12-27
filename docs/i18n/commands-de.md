@@ -2,7 +2,7 @@
 
 # [CadStudio](./de.md) · Befehlsübersicht
 
-Die Suche in der Palette akzeptiert deutsche und russische Namen sowie Befehlscodes. Im Menüband stehen die russischen Namen der letzten Spalte. Die direkte Befehlseingabe kann Rückfragen in der Befehlszeile auslösen.
+Suchen Sie nach übersetzter oder russischer Bezeichnung oder nach dem Befehlscode. Das Menüband verwendet russische Namen. Manche Befehle erwarten eine Eingabe in der Befehlszeile.
 
 ## Fenster öffnen
 
@@ -12,6 +12,9 @@ Die Suche in der Palette akzeptiert deutsche und russische Namen sowie Befehlsco
 | Zeichnungsrahmen | `CADSTUDIOFRAMES` |
 | Schriftfeldeditor | `CADSTUDIOSTAMP` |
 | Blattliste | `CADSTUDIOBOOK` |
+| Plansatz ausgeben | `CADSTUDIOISSUE` |
+
+Mit `CADSTUDIOISSUE` prüfen Sie die Pläne offener Zeichnungen auf Lücken, doppelte Nummern und Ploteinstellungen. Prüfen Sie die Vorschau des verknüpften Planverzeichnisses. Hinweise bleiben erhalten. `CSTSHEETBOOK` öffnet weiterhin den AutoCAD-Dialog `PUBLISH`.
 
 ## Palettenwerkzeuge
 
@@ -24,111 +27,118 @@ Die Suche in der Palette akzeptiert deutsche und russische Namen sowie Befehlsco
 | Lüftung | Lüftungsblock und Schacht |
 | Lüftung | Kanalbeschriftung |
 | Lüftung | Trassenprüfung |
+| Gestaltung | Plansatz ausgeben |
+| Projekt | Fachmodell |
+| Lüftung | Axonometrie |
+| Lüftung | Druckverlust und Stückliste |
+| Wasser und Abwasser | Wasserversorgung |
+| Wasser und Abwasser | Entwässerung |
+| Heizung | Wärmeverluste und Heizkörper |
 
 ## Beschriftung
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Kopie mit Nummerierung | `CSTNUMBERCOPY` | Копирование с нумерацией |
-| Entlang Linie bemaßen | `CSTDIMBYLINE` | Размеры вдоль линии |
-| Maße teilen | `CSTDIMBREAK` | Разбивка размеров |
-| Maße ausrichten | `CSTDIMJUSTIF` | Выравнивание размеров |
-| Text schnell kopieren | `CSTTEXTTRANSFER` | Быстрая копия текста |
-| Überschriebene Maße | `CSTDIMOVERRIDES` | Ручные размеры |
-| Text zentrieren | `CSTCENTERTEXT` | Текст по центру |
-| Formatierung löschen | `CSTSTRIPMTEXT` | Очистка форматирования |
-| Text ergänzen | `CSTADDTEXT` | Добавить текст |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Kopie mit Nummerierung | `CSTNUMBERCOPY` |
+| Entlang Linie bemaßen | `CSTDIMBYLINE` |
+| Maße teilen | `CSTDIMBREAK` |
+| Maße ausrichten | `CSTDIMJUSTIF` |
+| Text schnell kopieren | `CSTTEXTTRANSFER` |
+| Überschriebene Maße | `CSTDIMOVERRIDES` |
+| Text zentrieren | `CSTCENTERTEXT` |
+| Formatierung löschen | `CSTSTRIPMTEXT` |
+| Text ergänzen | `CSTADDTEXT` |
 
 ## Gestaltung
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Zeichnungsrahmen | `CSTSHEETFRAME` | Форматки |
-| Schriftfelder | `CSTSHEETSTAMP` | Штампы |
-| Allgemeine Angaben | `CADSTUDIOBOOK` | Общие данные |
-| Blattnummerierung | `CSTSHEETNUMBER` | Нумератор листов |
-| Tabellen | `CSTTABLES` | Таблицы |
-| Tabelle aus Linien | `CSTTABLEBUILD` | Собрать таблицу |
-| Multiführung erstellen | `CSTLEADERBUILD` | Собрать мультивыноску |
-| Tabellen sortieren | `CSTTABLESORT` | Сортировка таблиц |
-| Standards | `CSTSTANDARDS` | Стандарты |
-| Hinweise | `CSTNOTES` | Примечания |
-| Vorlagen für Entwurfsplanung | `CSTDOCS` | Шаблоны. Стадия П |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Zeichnungsrahmen | `CSTSHEETFRAME` |
+| Schriftfelder | `CSTSHEETSTAMP` |
+| Allgemeine Angaben | `CADSTUDIOBOOK` |
+| Blattnummerierung | `CSTSHEETNUMBER` |
+| Tabellen | `CSTTABLES` |
+| Tabelle aus Linien | `CSTTABLEBUILD` |
+| Multiführung erstellen | `CSTLEADERBUILD` |
+| Tabellen sortieren | `CSTTABLESORT` |
+| Standards | `CSTSTANDARDS` |
+| Hinweise | `CSTNOTES` |
+| Vorlagen für Entwurfsplanung | `CSTDOCS` |
 
 ## Bearbeiten
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Mehrfach kopieren | `CSTMULTICOPY` | Мультикопирование |
-| Einzeln skalieren | `CSTMULTISCALE` | Мультимасштаб |
-| Einzeln drehen | `CSTMULTIROTATE` | Мультиповорот |
-| Einzeln spiegeln | `CSTMULTIMIRROR` | Мультизеркало |
-| Mehrfach versetzen | `CSTMULTIOFFSET` | Мультисмещение |
-| 3D- in LW-Polylinie | `CSTPLINE3D` | Преобразовать 3D полилинию в LW |
-| Doppelte Scheitel entfernen | `CSTPLDUP` | Убрать совпадающие вершины |
-| Kollineare Scheitel entfernen | `CSTPLCOLLINEAR` | Убрать вершины на прямой |
-| An Polylinienscheiteln platzieren | `CSTPLOBJECT` | Объект в вершинах полилинии |
-| Bogen in Linie | `CSTPLSTRAIGHT` | Заменить дугу прямой |
-| Linie in Bogen | `CSTPLARC` | Заменить прямую дугой |
-| Scheitel hinzufügen | `CSTPLADD` | Добавить вершину |
-| Rechteck über drei Punkte | `CSTPLRECT` | Прямоугольник по трём точкам |
-| Alle Bögen in Linien | `CSTPLFLAT` | Заменить все дуги прямыми |
-| Mittellinie | `CSTPLMID` | Средняя линия |
-| Scheitel verschieben | `CSTPLMOVE` | Переместить вершину |
-| An Schnittpunkten teilen | `CSTPLSPLIT` | Разделить в пересечениях |
-| Objekte an Schnittpunkten | `CSTPLCROSS` | Объекты в пересечениях |
-| Viereck über Punkte | `CSTPLQUAD` | Четырёхугольник по точкам |
-| Böschungsschraffur | `CSTSLOPE` | Штриховка откосов |
-| Höhe festlegen | `CSTSETZ` | Задать высоту |
-| Blöcke ersetzen | `CSTBLKREPLACE` | Замена блоков |
-| Attributdrehung | `CSTATTRROTATE` | Угол поворота атрибутов |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Mehrfach kopieren | `CSTMULTICOPY` |
+| Einzeln skalieren | `CSTMULTISCALE` |
+| Einzeln drehen | `CSTMULTIROTATE` |
+| Einzeln spiegeln | `CSTMULTIMIRROR` |
+| Mehrfach versetzen | `CSTMULTIOFFSET` |
+| 3D- in LW-Polylinie | `CSTPLINE3D` |
+| Doppelte Scheitel entfernen | `CSTPLDUP` |
+| Kollineare Scheitel entfernen | `CSTPLCOLLINEAR` |
+| An Polylinienscheiteln platzieren | `CSTPLOBJECT` |
+| Bogen in Linie | `CSTPLSTRAIGHT` |
+| Linie in Bogen | `CSTPLARC` |
+| Scheitel hinzufügen | `CSTPLADD` |
+| Rechteck über drei Punkte | `CSTPLRECT` |
+| Alle Bögen in Linien | `CSTPLFLAT` |
+| Mittellinie | `CSTPLMID` |
+| Scheitel verschieben | `CSTPLMOVE` |
+| An Schnittpunkten teilen | `CSTPLSPLIT` |
+| Objekte an Schnittpunkten | `CSTPLCROSS` |
+| Viereck über Punkte | `CSTPLQUAD` |
+| Böschungsschraffur | `CSTSLOPE` |
+| Höhe festlegen | `CSTSETZ` |
+| Blöcke ersetzen | `CSTBLKREPLACE` |
+| Attributdrehung | `CSTATTRROTATE` |
 
 ## Werkzeuge
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Nummerierung | `CSTNUMBERING` | Нумерация |
-| Kreuzende Objekte wählen | `CSTSELECTCROSS` | Выбрать пересекаемые |
-| Automatische Layer | `CSTLAYERAUTO` | Автослои |
-| Reihenfolge nach Layer | `CADSTUDIOLAYERORDER` | Порядок по слою |
-| Revit-Pläne verbinden | `CSTMERGELAYOUTS` | Объединение листов Revit |
-| Ähnliche auswählen | `CSTSELSIM` | Выбор по образцу |
-| Maßstäbe bereinigen | `CSTREMOVESCALES` | Очистить масштабы |
-| Blattmanager | `CSTLAYOUTMANAGER` | Менеджер листов |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Nummerierung | `CSTNUMBERING` |
+| Kreuzende Objekte wählen | `CSTSELECTCROSS` |
+| Automatische Layer | `CSTLAYERAUTO` |
+| Reihenfolge nach Layer | `CADSTUDIOLAYERORDER` |
+| Revit-Pläne verbinden | `CSTMERGELAYOUTS` |
+| Ähnliche auswählen | `CSTSELSIM` |
+| Maßstäbe bereinigen | `CSTREMOVESCALES` |
+| Blattmanager | `CSTLAYOUTMANAGER` |
 
 ## Messen und Berechnen
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Gesamtlänge | `CADSTUDIOLENGTH` | Сумма длин |
-| Gesamtfläche | `CSTTOTALAREA` | Сумма площадей |
-| Bewehrung | `CSTARTMASS` | Арматура |
-| Bewehrungsmatten | `CSTMESHMASS` | Сетки |
-| Rechner | `CSTCALC` | Калькулятор |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Gesamtlänge | `CADSTUDIOLENGTH` |
+| Gesamtfläche | `CSTTOTALAREA` |
+| Bewehrung | `CSTARTMASS` |
+| Bewehrungsmatten | `CSTMESHMASS` |
+| Rechner | `CSTCALC` |
 
 ## Bauteile
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Bauteil einfügen | `CSTPRODUCTINSERT` | Вставить изделие |
-| Stücklisten | `CSTSPDSSPEC` | Спецификации |
-| DWG-Bibliothek | `CSTDWGBASE` | База DWG |
-| Positionsnummern | `CSTPRPOSITION` | Позиция изделий |
-| Bauteile in Tabelle | `CSTPRTOTABLE` | Изделия в таблицу |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Bauteil einfügen | `CSTPRODUCTINSERT` |
+| Stücklisten | `CSTSPDSSPEC` |
+| DWG-Bibliothek | `CSTDWGBASE` |
+| Positionsnummern | `CSTPRPOSITION` |
+| Bauteile in Tabelle | `CSTPRTOTABLE` |
 
 ## Zeichnungen
 
-| Name in der Palette | Befehl | Russisches Menüband |
-| --- | --- | --- |
-| Zeichnungspalette | `CADSTUDIOOPEN` | Панель чертежей |
-| Neues Blatt | `CSTSHEETNEW` | Новый лист |
-| Blattformat ändern | `CSTSHEETFORMAT` | Сменить формат |
-| Ansichtsfenster | `CSTSHEETVIEW` | Видовой экран |
-| Blatt als PDF | `CSTSHEETPDF` | PDF листа |
-| Plansatz als PDF | `CSTSHEETBOOK` | Комплект в PDF |
-| Rasterachse | `CSTSPDSAXIS` | Координационная ось |
-| Höhenkote | `CSTSPDSLEVEL` | Отметка уровня |
-| Führungslinie | `CSTSPDSLEADER` | Выноска |
-| Schnittmarke | `CSTSPDSSECTION` | Обозначить разрез |
-| Symbolmaßstab | `CSTSPDSSCALE` | Масштаб обозначений |
-| Zellen nummerieren | `CSTTABLENUM` | Нумерация ячеек |
+| Name in der Palette | Befehl |
+| --- | --- |
+| Zeichnungspalette | `CADSTUDIOOPEN` |
+| Neues Blatt | `CSTSHEETNEW` |
+| Blattformat ändern | `CSTSHEETFORMAT` |
+| Ansichtsfenster | `CSTSHEETVIEW` |
+| Blatt als PDF | `CSTSHEETPDF` |
+| Plansatz als PDF | `CSTSHEETBOOK` |
+| Rasterachse | `CSTSPDSAXIS` |
+| Höhenkote | `CSTSPDSLEVEL` |
+| Führungslinie | `CSTSPDSLEADER` |
+| Schnittmarke | `CSTSPDSSECTION` |
+| Symbolmaßstab | `CSTSPDSSCALE` |
+| Zellen nummerieren | `CSTTABLENUM` |

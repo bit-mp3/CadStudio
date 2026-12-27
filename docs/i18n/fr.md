@@ -4,52 +4,55 @@
 
 # CadStudio
 
-Mise en page et ventilation dans AutoCAD sous Windows x64
+Plans et réseaux techniques pour AutoCAD et nanoCAD 25 sous Windows x64
 
 ### [Télécharger CadStudio pour Windows](https://github.com/bit-mp3/CadStudio/releases/latest/download/CadStudio-Setup-x64.exe)
 
-[Guide des commandes](./commands-fr.md) · [Versions](https://github.com/bit-mp3/CadStudio/releases)
+[Guide des commandes](./commands-fr.md) · [Versions](https://github.com/bit-mp3/CadStudio/releases) · [Guide illustré · PDF](https://github.com/bit-mp3/CadStudio/releases/download/v3.0.0/CadStudio-3.0.0-Guide-FR.pdf)
 
 </div>
 
-![Éditeur de cartouche avec cellule sélectionnée et liste des signataires](../images/fr/stamp.png)
+CadStudio 3.0 réunit ventilation, alimentation en eau, évacuation et chauffage dans un même modèle. Repérez les conflits, transférez les débits d’air vers le calcul du chauffage et exportez une nomenclature commune. nanoCAD 25 dispose désormais de sa propre palette.
 
-Avec la version 1.9.0, choisissez les colonnes à modifier. Les valeurs vides sont ignorées par défaut. Comparez les valeurs avant de confirmer. Ajoutez vos commandes aux favoris. Le calcul de ventilation est enregistré localement pour chaque dessin. [Choisir les champs à modifier en série (russe)](../commands.md#как-обновить-несколько-штампов)
+> Les captures montrent les sources actualisées et des exemples traduits. Quelques libellés restent en russe dans les installateurs 3.0.0 d’origine. Les textes saisis dans votre DWG sont conservés.
+
+![Modèle technique · Conflits](../images/fr/model.png)
+
+**Projet → Modèle technique → Exemple**
+
+Sous Projet, ouvrez Modèle technique puis Exemple. Passez du plan à l’axonométrie. Masquez un des quatre réseaux pour suivre le passage des conduites dans les deux locaux.
+
+Sélectionnez le troisième conflit. Le dégagement est de 13,98 mm pour un minimum de 50 mm. Les deux premières paires se chevauchent. Pour les canalisations, ajoutez au rayon l’épaisseur de paroi et d’isolant.
 
 ## Langue de l’interface
 
-Depuis CadStudio 1.6, vous avez le choix entre 11 langues au premier démarrage. Pour en changer, utilisez le sélecteur à côté du champ de recherche de la palette. Le titre natif de la palette s’actualise au redémarrage d’AutoCAD.
+Cliquez sur le globe près de la recherche pour choisir parmi 11 langues. Redémarrez AutoCAD pour actualiser le titre de la palette.
 
-Le bouton en forme de globe permet de changer de langue en cours de travail. Le choix est enregistré sur ce poste pour votre compte Windows et fonctionne hors ligne. Recherchez le nom traduit, le nom russe ou le code de commande AutoCAD. Les cartouches, les noms de calques et les noms de blocs du DWG restent intacts.
+Le choix est enregistré sur ce poste pour votre compte Windows et fonctionne hors ligne. Recherchez le nom traduit, le nom russe ou le code de commande AutoCAD. Les cartouches, les noms de calques et les noms de blocs du DWG restent intacts.
+
+![Langue de l’interface](../images/fr/languages.png)
 
 Le programme d’installation propose le russe, l’anglais, l’allemand, l’espagnol, le français, le portugais du Brésil et l’arabe. Le ruban AutoCAD (CUIX) et les invites AutoLISP restent en russe. Certains messages peuvent apparaître en anglais ou en russe.
-
-## Norme et langue du plan
-
-Dans **Cadres** ou **Cartouches**, choisissez séparément la **Norme de dessin** et la **Langue du plan**. Vous pouvez par exemple associer un format américain (ANSI A-E) à des libellés en français. Les libellés prédéfinis tels que « Conçu par » et « Vérifié par » s’affichent dans la langue choisie dans l’aperçu et dans le DWG. Les noms et les textes saisis restent inchangés.
-
-Pour un nouveau brouillon vierge, le modèle par défaut dépend de la langue de l’interface. Le russe sélectionne SPDS, le chinois un modèle inspiré de GB/T et les autres langues le modèle international ISO. Le Brésil et les États-Unis ont leurs propres réglages de papier. Plusieurs pays partagent le modèle ISO. Vérifiez que le modèle répond aux exigences du projet. [Normes et sources (en russe)](../drawing-standards.md)
-
-À partir d’AutoCAD 2021, la traduction des en-têtes des tableaux AutoLISP intégrés nécessite le mode Unicode (`LISPSYS` réglé sur `1` ou `2`).
 
 ## Compatibilité
 
 Un même programme d’installation couvre l’édition complète d’AutoCAD sous Windows 10 et 11 x64. Vérifiez d’abord que votre version d’AutoCAD fonctionne sur votre système.
 
-| AutoCAD | Ouvrir CadStudio |
+| CAD | Ouvrir CadStudio |
 | --- | --- |
-| 2015-2027 | Une bibliothèque est installée pour chaque version. Ouvrez un DWG et sélectionnez l’onglet **Чертежи** du ruban. |
-| 2012-2014 | AutoLISP ouvre l’éditeur au-dessus du dessin. Si l’onglet manque, chargez `Start.lsp` manuellement. |
-| 2010-2011 | Chargez `Start.lsp` manuellement pour activer la palette et le ruban. |
-| 2007-2009 | Le chargement manuel donne accès à la palette et aux commandes. Ces versions n’ont pas d’onglet **Чертежи**. |
-
-Pour AutoCAD 2027, nous avons testé la connexion et les commandes dans Core Console. Pour 2007-2026, nous avons vérifié la sélection des fichiers et les composants sans lancer AutoCAD. L’installation complète et l’ouverture des fenêtres dans AutoCAD restent à valider. [Résultats par version (russe)](../build.md#проверки)
+| AutoCAD 2015-2027 | L’installateur choisit la bibliothèque adaptée. Ouvrez un DWG et saisissez `CADSTUDIOPALETTE`. |
+| AutoCAD 2012-2014 | AutoLISP ouvre l’éditeur au-dessus du dessin. Si l’onglet manque, chargez `Start.lsp` manuellement. |
+| AutoCAD 2010-2011 | Chargez `Start.lsp` manuellement pour activer la palette et le ruban. |
+| AutoCAD 2007-2009 | Chargez `Start.lsp` manuellement pour accéder à la palette et aux commandes. Ces versions n’ont pas d’onglet CadStudio. |
+| nanoCAD 25 x64 | Ouvrez un DWG dans une seule instance de nanoCAD 25 x64. Lancez **CadStudio nanoCAD** depuis le menu Démarrer de Windows. Sélectionnez les objets et relisez-les après modification. La palette nécessite .NET Framework 4.8. |
 
 AutoCAD 2007-2024 nécessite .NET Framework 4.8. Pour les textes russes dans AutoCAD 2007-2020, la page de codes système doit être Windows-1251.
 
 AutoCAD LT, macOS, les navigateurs, Windows 32 bits et les versions d’AutoCAD antérieures à 2007 ne sont pas pris en charge. [Interfaces Autodesk](https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-LT-Customization/files/GUID-E6429154-36DF-4D84-8ABC-9FCA15B66158.htm)
 
 ## Installation
+
+Passez directement de 1.8.1 à 3.0.0 avec l’installateur complet. Le noyau commun a changé. Enregistrez votre travail et fermez les applications de CAO et la palette. Pour une installation manuelle, quittez aussi CadStudio dans la zone de notification. Les quatre modules nécessitent un noyau compatible.
 
 1. Enregistrez vos dessins, fermez AutoCAD et téléchargez [CadStudio-Setup-x64.exe](https://github.com/bit-mp3/CadStudio/releases/latest/download/CadStudio-Setup-x64.exe). Le fichier ne porte pas de signature numérique. Comparez sa somme de contrôle à la valeur [SHA-256](https://github.com/bit-mp3/CadStudio/releases/latest/download/SHA256.txt) publiée avant de l’exécuter.
 2. Lancez l’EXE et cliquez sur Installer. Vous devez disposer des droits d’administrateur et de [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Python est fourni. CadStudio ne requiert ni compte ni abonnement.
@@ -65,6 +68,118 @@ Saisissez `APPLOAD`, collez ce chemin dans la boîte de dialogue et cliquez sur 
 
 Le dossier est aussi accessible via CadStudio dans le menu Démarrer de Windows. Le chargeur est prévu pour 2007-2020. Si une commande est inconnue dans un autre DWG, répétez le chargement pour ce dessin. Conservez les réglages de sécurité globaux.
 
+### nanoCAD 25 x64
+
+Les réglages et l’historique sont distincts de ceux d’AutoCAD. Transférez les calculs par JSON et relisez la géométrie pour lier un autre DWG. Préparez axes et blocs dans le dessin. AutoLISP, le ruban AutoCAD, le tracé par points et les bibliothèques de blocs DWG externes sont indisponibles.
+
+![nanoCAD 25 · Alimentation en eau](../images/fr/nano-water.png)
+
+## Nouveautés depuis la version 1.8.1
+
+### 3.0 · Modèle technique
+
+Vérifiez l’affectation des terminaux. Dans Locaux, sélectionnez le séjour et cliquez sur Utiliser le débit. Passer de 45 à 120 m³/h porte la charge totale de 2 173,05 à 3 278,55 W et le nombre d’éléments de 18 à 27. Contrôlez l’air neuf et la récupération de chaleur.
+
+![Utiliser le débit](../images/fr/model-review.png)
+
+Chaque dessin conserve ses dix dernières versions. Une restauration crée une nouvelle version. Insérez le tableau récapitulatif dans le DWG ou exportez un classeur Excel de sept feuilles. Enregistrez une copie indépendante au format JSON.
+
+Le contrôle couvre les tronçons droits et les corps de radiateur. Vérifiez séparément murs, structures, raccords et branchements de chauffage. Affectez manuellement les points situés en limite de local.
+
+### 3.0 · CADBereit
+
+Exportez le modèle exact en `.ap` ou une copie avec plans et axonométries. Vérifiez la position des réductions et les cotes du fil d’eau avant validation. Importez `report.json` dans un nouveau modèle ou actualisez les seuls débits après contrôle de la géométrie et des sections.
+
+![CADBereit · AP](../images/fr/model-cadbereit.png)
+
+Dans S1, le diamètre du tronçon N3-N4 passe de 160 à 180 mm. Le déplacement de la transition à 450 mm du té ne concerne que la copie exportée.
+
+### 2.3 · Déperditions et radiateurs
+
+Délimitez chaque local. Vérifiez parois, fenêtres, températures et coefficients de transmission. Comparez les déperditions par transmission et ventilation à la puissance et au nombre d’éléments des radiateurs.
+
+Vérifiez les dégagements et les pertes de charge des branches en parallèle. Placez les radiateurs dans le DWG et exportez le rapport Excel à six feuilles.
+
+| Déperditions et radiateurs | Murs et fenêtres |
+| --- | --- |
+| ![Déperditions et radiateurs](../images/fr/heating.png) | ![Murs et fenêtres](../images/fr/heat-wall.png) |
+
+Avant l’import du débit d’air, il faut 11 éléments dans le séjour et 7 dans le bureau. Vérifiez le total de 18 éléments au-dessus du plan.
+
+### 2.2 · Alimentation en eau
+
+Pour V1, T3 et T4, vérifiez l’arrivée, les niveaux, le nombre d’appareils, les débits de calcul, les diamètres intérieurs et les pertes. Relevez le débit et la hauteur manométrique nécessaires.
+
+Comparez le point de fonctionnement à la courbe de pompe. Collez les données depuis Excel ou chargez un CSV ou TSV. Validez les conditions d’usage et la courbe du fabricant.
+
+| Alimentation en eau | Courbe de pompe |
+| --- | --- |
+| ![Alimentation en eau](../images/fr/water.png) | ![Courbe de pompe](../images/fr/pump-curve.png) |
+
+Pour un débit de 1,872 m³/h, la hauteur requise dans cet exemple est de 14,552 m. La courbe indique 19,58 m. Vérifiez l’écart de 5,028 m.
+
+### 2.2 · Évacuation
+
+Pour K1 et K2, contrôlez pentes, fils d’eau, remplissage, vitesses et dénivelés. Vérifiez les chutes séparément. Placez les blocs de raccordement et tracez les fils d’eau en 3D selon les pentes prévues. Contrôlez l’axonométrie.
+
+| Évacuation | Axonométrie |
+| --- | --- |
+| ![Évacuation](../images/fr/drain.png) | ![Évacuation · Axonométrie](../images/fr/drain-axon.png) |
+
+Suivez le raccordement de la douche de N9 (+3.194 m) à N1 (+0.000 m). Les flèches indiquent le sens de l’écoulement vers la chute.
+
+### 2.1 · Pertes de charge et quantités
+
+Lisez les axes sélectionnés. Indiquez le raccordement et les débits aux bouches, puis choisissez des conduits ronds ou rectangulaires. Suivez la branche critique et contrôlez vitesses, pertes de charge linéaires et singulières et écarts de pression.
+
+![Axonométrie](../images/fr/axon.png)
+
+Vérifiez l’axonométrie, les longueurs, les surfaces, les coudes et les tés. Exportez la nomenclature vers Excel ou insérez-la dans le dessin.
+
+| Pertes de charge et quantités | Nomenclature |
+| --- | --- |
+| ![Pertes de charge et quantités](../images/fr/network.png) | ![Nomenclature](../images/fr/network-spec.png) |
+
+Suivez le parcours le plus défavorisé de N1 à N8. Sélectionnez un tronçon pour le repérer sur le schéma et vérifier sa perte de charge.
+
+### 2.0 · Publier les feuilles
+
+Lancez `CADSTUDIOISSUE` pour détecter les numéros manquants, les doublons et les défauts de tracé dans les dessins ouverts. Vérifiez l’aperçu du sommaire lié. Les notes des feuilles sont conservées. `CSTSHEETBOOK` ouvre toujours la fenêtre `PUBLISH` d’AutoCAD.
+
+![Publier les feuilles](../images/fr/release.png)
+
+Exportez les cartouches du DWG actif en XLSX. Modifiez deux cellules, rechargez le classeur et vérifiez chaque ligne avant de valider.
+
+![Vérifier les modifications · Excel](../images/fr/excel-review.png)
+
+Créez un PDF avec signets ou plusieurs PDF dans un ZIP. Après validation du premier jeu, comparez les nouveaux tracés pour ne publier que les feuilles modifiées. Définissez le format et le traceur PDF de chaque feuille. Limite de 100 feuilles et 96 Mo par lot.
+
+### 1.9 · Cartouches
+
+Sélectionnez plusieurs feuilles et cochez uniquement les colonnes à modifier. Pour remplacer un nom, laissez les signatures et dates décochées. Comparez les valeurs avant validation. Les champs vides sont ignorés par défaut et tout effacement exige confirmation.
+
+![Cartouches · Vérifier les modifications](../images/fr/compare-stamps.png)
+
+Marquez une commande d’une étoile pour la retrouver dans toutes les langues. Les brouillons de ventilation des logements sont enregistrés par DWG. Rouvrez le dessin ou transférez le brouillon en JSON. Résolvez les conflits avant de remplacer une révision.
+
+![Ventilation des logements](../images/fr/air-draft.png)
+
+### 3.0.0 · Contrôles
+
+Si AutoCAD est occupé, la palette retente la connexion sans rejouer les modifications. Elle vérifie dessin et présentation à chaque changement d’onglet. Les polices intégrées provoquent moins de faux écarts. La dernière modification est conservée à la fermeture.
+
+La version 3.0.0 a réussi 599 tests automatisés. Les réglages ont été conservés et les 348 fichiers installés correspondent au paquet. Les essais dans AutoCAD 2027 et nanoCAD 25 ont couvert calculs, cartouches, listes, Excel, impression, enregistrement et réouverture. Pour les versions antérieures d’AutoCAD, la sélection des composants a été vérifiée.
+
+> Travaillez sur une copie du DWG. Une unité doit correspondre à un millimètre. Utilisez des réseaux ramifiés sans boucle. Les calculs sont préliminaires. Vérifiez données, matériel et résultats avant publication.
+
+## Norme et langue du plan
+
+Dans **Cadres** ou **Cartouches**, choisissez séparément la **Norme de dessin** et la **Langue du plan**. Vous pouvez par exemple associer un format américain (ANSI A-E) à des libellés en français. Les libellés prédéfinis tels que « Conçu par » et « Vérifié par » s’affichent dans la langue choisie dans l’aperçu et dans le DWG. Les noms et les textes saisis restent inchangés.
+
+Pour un nouveau brouillon vierge, le modèle par défaut dépend de la langue de l’interface. Le russe sélectionne SPDS, le chinois un modèle inspiré de GB/T et les autres langues le modèle international ISO. Le Brésil et les États-Unis ont leurs propres réglages de papier. Plusieurs pays partagent le modèle ISO. Vérifiez que le modèle répond aux exigences du projet.
+
+À partir d’AutoCAD 2021, la traduction des en-têtes des tableaux AutoLISP intégrés nécessite le mode Unicode (`LISPSYS` réglé sur `1` ou `2`).
+
 ## Créer une première feuille
 
 <img src="../images/fr/palette.png" align="right" width="270" alt="Palette de recherche des commandes">
@@ -79,7 +194,7 @@ Recherchez une partie du nom de la commande, par exemple **Numérotation**. Si A
 
 <br clear="right">
 
-[Préparer une feuille (russe)](../commands.md#лист-с-рамкой) · [Éditeur de cartouche (russe)](../commands.md#редактор-штампа)
+![Éditeur de cartouche avec cellule sélectionnée et liste des signataires](../images/fr/stamp.png)
 
 | Cadres | Liste des feuilles |
 | --- | --- |
@@ -101,7 +216,7 @@ Choisissez le style **Détaillé**, ouvrez **Sorties** et cliquez sur un numéro
 | --- | --- |
 | ![Cinq symboles de ventilation](../images/fr/nodes.png) | ![Bloc du dessin associé à la troisième sortie](../images/fr/outlets.png) |
 
-Pour un bloc stocké dans un fichier distinct, ouvrez **Éléments** et choisissez **Fichier DWG**. [Exemple avec trois blocs (russe)](../../sheet-studio/Вентиляция.md#как-поставить-разные-блоки-на-одной-трассе)
+Pour un bloc stocké dans un fichier distinct, ouvrez **Éléments** et choisissez **Fichier DWG**.
 
 ### Contrôler un tracé
 
@@ -111,7 +226,7 @@ La liste indique les écarts, les superpositions et les raccordements à des alt
 
 ![Écart de 12 mm dans les résultats](../images/fr/check.png)
 
-Le contrôle préserve la géométrie. Vérifiez les altitudes et les réservations dans les murs. Relancez le contrôle après toute modification. [Limites du contrôle (russe)](../../sheet-studio/Вентиляция.md#проверка-трасс)
+Le contrôle préserve la géométrie. Vérifiez les altitudes et les réservations dans les murs. Relancez le contrôle après toute modification.
 
 ### Relevés et dimensionnement
 
@@ -119,31 +234,27 @@ Le contrôle préserve la géométrie. Vérifiez les altitudes et les réservati
 | --- | --- | --- |
 | ![Deux contours d’une pièce](../images/fr/area.png) | ![Tableau des débits par logement](../images/fr/air.png) | ![Paramètres du tracé](../images/fr/route.png) |
 
-Le débit et la vitesse permettent de préestimer la section. [Axonométrie · Pertes de charge et quantités](../ventilation-network.md)
+Le débit et la vitesse permettent de préestimer la section.
 
-[Créer une gaine à partir d’une polyligne (russe)](../commands.md#от-полилинии-до-воздуховода) · [Guide de ventilation (russe)](../../sheet-studio/Вентиляция.md)
+![Dimensionnement de gaine](../images/fr/section.png)
 
 ## Aperçu des outils
 
-Le ruban comporte 73 entrées, dont le bouton de la palette. La recherche dans la palette donne accès à sept autres outils de ventilation et de mesure. [Guide des commandes](./commands-fr.md)
+[Guide des commandes](./commands-fr.md) · Recherchez le nom traduit, le nom russe ou le code. Le ruban AutoCAD affiche les noms russes. Certaines commandes demandent une saisie en ligne de commande.
 
 - **Annotation et mise en page**. Copier avec numérotation, coter, aligner du texte et créer des cadres, cartouches, tableaux et listes.
 - **Édition et utilitaires**. Modifier des polylignes, remplacer des blocs, transformer des sélections et gérer les calques, les présentations et l’ordre de tracé.
 - **Calculs, produits et dessins**. Additionner les longueurs et les surfaces, calculer les armatures et les treillis, gérer les repères et les nomenclatures, ajouter des axes, niveaux, lignes de repère et fenêtres, puis imprimer en PDF.
 
-[Catalogue personnel (russe)](../../sheet-studio/catalog/README.md)
-
 ## Mise à jour et désinstallation
 
 ### Centre de mise à jour
 
-La version 1.8.1 adapte les outils à la taille de la fenêtre et ajoute une coupe cotée de la gaine. Pour les nouvelles annotations, le logiciel choisit une police installée sous Windows selon le profil du dessin et l’écriture. Les polices sont fournies séparément.
-
-**CadStudio 1.9.0** nécessite le programme d’installation complet. Dans la version 1.7.0, ouvrez le Centre de mise à jour depuis la zone de notification de Windows. Pour les versions antérieures, téléchargez le programme complet via le lien en haut de page. L’icône apparaît dans la zone de notification au lancement de l’éditeur dans AutoCAD. Elle reste accessible après la fermeture d’AutoCAD. Vous pouvez aussi passer par **Démarrer > CadStudio > CadStudio Centre de mise à jour**.
+![CadStudio 1.8.1 → 3.0.0](../images/fr/updates.png)
 
 1. CadStudio interroge GitHub une fois par jour sans transmettre de données de vos dessins. Vous pouvez désactiver **Vérifier chaque jour** et cliquer à tout moment sur **Vérifier les mises à jour**.
 2. Choisissez **Feuilles et cartouches**, **Ventilation**, **Surfaces des pièces** ou **Langues**. Cliquez sur **Télécharger** pour enregistrer le programme d’installation du composant choisi et l’utiliser hors ligne. Si un composant commun change, utilisez la version complète.
-3. Enregistrez vos dessins, fermez AutoCAD et cliquez sur **Installer**. Accordez les droits d’administrateur demandés par Windows et confirmez l’installation.
+3. Enregistrez vos dessins, fermez AutoCAD, nanoCAD et la palette et cliquez sur **Installer**. Accordez les droits d’administrateur demandés par Windows et confirmez l’installation.
 
 CadStudio vérifie la signature RSA du manifeste et la somme de contrôle SHA-256 de chaque paquet. Les fichiers EXE ne portent pas de signature Authenticode.
 
@@ -151,12 +262,12 @@ CadStudio vérifie la signature RSA du manifeste et la somme de contrôle SHA-25
 
 Si vous utilisez `1.1.2`, le programme peut proposer de déplacer l’ancien dossier dans une sauvegarde. Confirmez pour continuer. Si deux copies sont détectées, déplacez la copie superflue hors de `ApplicationPlugins`.
 
-Les paramètres et les brouillons sont dans `%LOCALAPPDATA%\SheetStudio`. L’éditeur utilise le port local 8766. Si une autre instance l’occupe, enregistrez votre travail dans celle-ci et fermez-la.
+Les paramètres et les brouillons sont séparés. AutoCAD utilise `%LOCALAPPDATA%\SheetStudio` et le port local 8766. nanoCAD utilise `%LOCALAPPDATA%\SheetStudio\nanoCAD` et le port 8767. Si le port est occupé, enregistrez votre travail dans l’autre instance et fermez-la.
 
-Fermez AutoCAD et désinstallez CadStudio depuis les applications installées de Windows. Si vous avez chargé le ruban manuellement, déchargez-le avec `CUIUNLOAD`.
+Si vous avez chargé le ruban AutoCAD manuellement, déchargez-le avec `CUIUNLOAD`. Enregistrez les dessins, fermez AutoCAD, nanoCAD et la palette. Quittez CadStudio depuis la zone de notification, puis désinstallez-le dans les paramètres de Windows.
 
 ## Aide
 
-[Compiler les sources (russe)](../build.md) · [Signaler un problème](https://github.com/bit-mp3/CadStudio/issues/new)
+[Signaler un problème](https://github.com/bit-mp3/CadStudio/issues/new)
 
-Précisez la version d’AutoCAD, le numéro de mise à jour et l’étape à laquelle survient le problème. Retirez les dessins de production et les données personnelles des exemples.
+Précisez la version d’AutoCAD ou de nanoCAD, le numéro de mise à jour et l’étape à laquelle survient le problème. Retirez les dessins de production et les données personnelles des exemples.

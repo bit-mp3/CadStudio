@@ -2,7 +2,7 @@
 
 # [CadStudio](./zh.md) · 命令参考
 
-在面板中可按中文名称、俄语名称或命令代码搜索。功能区仍显示最后一列中的俄语名称。在 AutoCAD 中直接输入代码时，可能会提示您在命令行输入参数。
+可按中文名称、俄文原名或命令代码搜索。AutoCAD 功能区保留俄文名称。部分命令需要在命令行继续输入。
 
 ## 打开窗口
 
@@ -12,6 +12,9 @@
 | 图框 | `CADSTUDIOFRAMES` |
 | 标题栏编辑器 | `CADSTUDIOSTAMP` |
 | 图纸目录 | `CADSTUDIOBOOK` |
+| 图纸发布 | `CADSTUDIOISSUE` |
+
+运行 `CADSTUDIOISSUE`，检查已打开图纸中的缺号、重号和打印设置。更新关联目录前先预览，原图纸备注会保留。`CSTSHEETBOOK` 仍打开 AutoCAD 自带的 `PUBLISH` 对话框。
 
 ## 面板工具
 
@@ -24,111 +27,118 @@
 | 通风 | 通风模块和竖井 |
 | 通风 | 风管标注 |
 | 通风 | 管线检查 |
+| 图纸设置 | 图纸发布 |
+| 项目 | 机电模型 |
+| 通风 | 轴测图 |
+| 通风 | 风管阻力和材料表 |
+| 给排水 | 给水 |
+| 给排水 | 排水 |
+| 采暖 | 热损失与散热器 |
 
 ## 注释
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 递增复制 | `CSTNUMBERCOPY` | Копирование с нумерацией |
-| 沿线标注 | `CSTDIMBYLINE` | Размеры вдоль линии |
-| 拆分标注 | `CSTDIMBREAK` | Разбивка размеров |
-| 对齐标注 | `CSTDIMJUSTIF` | Выравнивание размеров |
-| 快速复制文字 | `CSTTEXTTRANSFER` | Быстрая копия текста |
-| 替代标注值 | `CSTDIMOVERRIDES` | Ручные размеры |
-| 文字居中 | `CSTCENTERTEXT` | Текст по центру |
-| 清除格式 | `CSTSTRIPMTEXT` | Очистка форматирования |
-| 添加文字 | `CSTADDTEXT` | Добавить текст |
+| 面板名称 | 命令 |
+| --- | --- |
+| 递增复制 | `CSTNUMBERCOPY` |
+| 沿线标注 | `CSTDIMBYLINE` |
+| 拆分标注 | `CSTDIMBREAK` |
+| 对齐标注 | `CSTDIMJUSTIF` |
+| 快速复制文字 | `CSTTEXTTRANSFER` |
+| 替代标注值 | `CSTDIMOVERRIDES` |
+| 文字居中 | `CSTCENTERTEXT` |
+| 清除格式 | `CSTSTRIPMTEXT` |
+| 添加文字 | `CSTADDTEXT` |
 
 ## 图纸设置
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 图框 | `CSTSHEETFRAME` | Форматки |
-| 标题栏 | `CSTSHEETSTAMP` | Штампы |
-| 总说明及明细表 | `CADSTUDIOBOOK` | Общие данные |
-| 图纸编号 | `CSTSHEETNUMBER` | Нумератор листов |
-| 表格 | `CSTTABLES` | Таблицы |
-| 从线创建表格 | `CSTTABLEBUILD` | Собрать таблицу |
-| 创建多重引线 | `CSTLEADERBUILD` | Собрать мультивыноску |
-| 表格排序 | `CSTTABLESORT` | Сортировка таблиц |
-| 标准 | `CSTSTANDARDS` | Стандарты |
-| 注释 | `CSTNOTES` | Примечания |
-| 设计阶段模板 | `CSTDOCS` | Шаблоны. Стадия П |
+| 面板名称 | 命令 |
+| --- | --- |
+| 图框 | `CSTSHEETFRAME` |
+| 标题栏 | `CSTSHEETSTAMP` |
+| 总说明及明细表 | `CADSTUDIOBOOK` |
+| 图纸编号 | `CSTSHEETNUMBER` |
+| 表格 | `CSTTABLES` |
+| 从线创建表格 | `CSTTABLEBUILD` |
+| 创建多重引线 | `CSTLEADERBUILD` |
+| 表格排序 | `CSTTABLESORT` |
+| 标准 | `CSTSTANDARDS` |
+| 注释 | `CSTNOTES` |
+| 设计阶段模板 | `CSTDOCS` |
 
 ## 编辑
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 多重复制 | `CSTMULTICOPY` | Мультикопирование |
-| 分别缩放 | `CSTMULTISCALE` | Мультимасштаб |
-| 分别旋转 | `CSTMULTIROTATE` | Мультиповорот |
-| 分别镜像 | `CSTMULTIMIRROR` | Мультизеркало |
-| 多重偏移 | `CSTMULTIOFFSET` | Мультисмещение |
-| 三维多段线转轻量多段线 | `CSTPLINE3D` | Преобразовать 3D полилинию в LW |
-| 删除重复顶点 | `CSTPLDUP` | Убрать совпадающие вершины |
-| 删除共线顶点 | `CSTPLCOLLINEAR` | Убрать вершины на прямой |
-| 放置于多段线顶点 | `CSTPLOBJECT` | Объект в вершинах полилинии |
-| 圆弧转直线 | `CSTPLSTRAIGHT` | Заменить дугу прямой |
-| 直线转圆弧 | `CSTPLARC` | Заменить прямую дугой |
-| 添加顶点 | `CSTPLADD` | Добавить вершину |
-| 三点矩形 | `CSTPLRECT` | Прямоугольник по трём точкам |
-| 所有圆弧转直线 | `CSTPLFLAT` | Заменить все дуги прямыми |
-| 中线 | `CSTPLMID` | Средняя линия |
-| 移动顶点 | `CSTPLMOVE` | Переместить вершину |
-| 在交点处分割 | `CSTPLSPLIT` | Разделить в пересечениях |
-| 交点处放置对象 | `CSTPLCROSS` | Объекты в пересечениях |
-| 按点绘制四边形 | `CSTPLQUAD` | Четырёхугольник по точкам |
-| 边坡填充 | `CSTSLOPE` | Штриховка откосов |
-| 设置标高 | `CSTSETZ` | Задать высоту |
-| 替换块 | `CSTBLKREPLACE` | Замена блоков |
-| 属性旋转角度 | `CSTATTRROTATE` | Угол поворота атрибутов |
+| 面板名称 | 命令 |
+| --- | --- |
+| 多重复制 | `CSTMULTICOPY` |
+| 分别缩放 | `CSTMULTISCALE` |
+| 分别旋转 | `CSTMULTIROTATE` |
+| 分别镜像 | `CSTMULTIMIRROR` |
+| 多重偏移 | `CSTMULTIOFFSET` |
+| 三维多段线转轻量多段线 | `CSTPLINE3D` |
+| 删除重复顶点 | `CSTPLDUP` |
+| 删除共线顶点 | `CSTPLCOLLINEAR` |
+| 放置于多段线顶点 | `CSTPLOBJECT` |
+| 圆弧转直线 | `CSTPLSTRAIGHT` |
+| 直线转圆弧 | `CSTPLARC` |
+| 添加顶点 | `CSTPLADD` |
+| 三点矩形 | `CSTPLRECT` |
+| 所有圆弧转直线 | `CSTPLFLAT` |
+| 中线 | `CSTPLMID` |
+| 移动顶点 | `CSTPLMOVE` |
+| 在交点处分割 | `CSTPLSPLIT` |
+| 交点处放置对象 | `CSTPLCROSS` |
+| 按点绘制四边形 | `CSTPLQUAD` |
+| 边坡填充 | `CSTSLOPE` |
+| 设置标高 | `CSTSETZ` |
+| 替换块 | `CSTBLKREPLACE` |
+| 属性旋转角度 | `CSTATTRROTATE` |
 
 ## 实用工具
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 编号 | `CSTNUMBERING` | Нумерация |
-| 选择相交对象 | `CSTSELECTCROSS` | Выбрать пересекаемые |
-| 自动图层 | `CSTLAYERAUTO` | Автослои |
-| 按图层排序 | `CADSTUDIOLAYERORDER` | Порядок по слою |
-| 合并 Revit 图纸 | `CSTMERGELAYOUTS` | Объединение листов Revit |
-| 选择类似对象 | `CSTSELSIM` | Выбор по образцу |
-| 清理比例 | `CSTREMOVESCALES` | Очистить масштабы |
-| 图纸管理器 | `CSTLAYOUTMANAGER` | Менеджер листов |
+| 面板名称 | 命令 |
+| --- | --- |
+| 编号 | `CSTNUMBERING` |
+| 选择相交对象 | `CSTSELECTCROSS` |
+| 自动图层 | `CSTLAYERAUTO` |
+| 按图层排序 | `CADSTUDIOLAYERORDER` |
+| 合并 Revit 图纸 | `CSTMERGELAYOUTS` |
+| 选择类似对象 | `CSTSELSIM` |
+| 清理比例 | `CSTREMOVESCALES` |
+| 图纸管理器 | `CSTLAYOUTMANAGER` |
 
 ## 测量与计算
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 总长度 | `CADSTUDIOLENGTH` | Сумма длин |
-| 总面积 | `CSTTOTALAREA` | Сумма площадей |
-| 钢筋 | `CSTARTMASS` | Арматура |
-| 钢筋网 | `CSTMESHMASS` | Сетки |
-| 计算器 | `CSTCALC` | Калькулятор |
+| 面板名称 | 命令 |
+| --- | --- |
+| 总长度 | `CADSTUDIOLENGTH` |
+| 总面积 | `CSTTOTALAREA` |
+| 钢筋 | `CSTARTMASS` |
+| 钢筋网 | `CSTMESHMASS` |
+| 计算器 | `CSTCALC` |
 
 ## 构件
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 插入产品 | `CSTPRODUCTINSERT` | Вставить изделие |
-| 材料明细表 | `CSTSPDSSPEC` | Спецификации |
-| DWG 库 | `CSTDWGBASE` | База DWG |
-| 零件编号 | `CSTPRPOSITION` | Позиция изделий |
-| 产品写入表格 | `CSTPRTOTABLE` | Изделия в таблицу |
+| 面板名称 | 命令 |
+| --- | --- |
+| 插入产品 | `CSTPRODUCTINSERT` |
+| 材料明细表 | `CSTSPDSSPEC` |
+| DWG 库 | `CSTDWGBASE` |
+| 零件编号 | `CSTPRPOSITION` |
+| 产品写入表格 | `CSTPRTOTABLE` |
 
 ## 图纸
 
-| 面板名称 | 命令 | 俄语功能区 |
-| --- | --- | --- |
-| 图纸面板 | `CADSTUDIOOPEN` | Панель чертежей |
-| 新建图纸 | `CSTSHEETNEW` | Новый лист |
-| 更改图幅 | `CSTSHEETFORMAT` | Сменить формат |
-| 视口 | `CSTSHEETVIEW` | Видовой экран |
-| 图纸转 PDF | `CSTSHEETPDF` | PDF листа |
-| 图纸集转 PDF | `CSTSHEETBOOK` | Комплект в PDF |
-| 定位轴线 | `CSTSPDSAXIS` | Координационная ось |
-| 标高符号 | `CSTSPDSLEVEL` | Отметка уровня |
-| 引线 | `CSTSPDSLEADER` | Выноска |
-| 剖面标记 | `CSTSPDSSECTION` | Обозначить разрез |
-| 符号比例 | `CSTSPDSSCALE` | Масштаб обозначений |
-| 单元格编号 | `CSTTABLENUM` | Нумерация ячеек |
+| 面板名称 | 命令 |
+| --- | --- |
+| 图纸面板 | `CADSTUDIOOPEN` |
+| 新建图纸 | `CSTSHEETNEW` |
+| 更改图幅 | `CSTSHEETFORMAT` |
+| 视口 | `CSTSHEETVIEW` |
+| 图纸转 PDF | `CSTSHEETPDF` |
+| 图纸集转 PDF | `CSTSHEETBOOK` |
+| 定位轴线 | `CSTSPDSAXIS` |
+| 标高符号 | `CSTSPDSLEVEL` |
+| 引线 | `CSTSPDSLEADER` |
+| 剖面标记 | `CSTSPDSSECTION` |
+| 符号比例 | `CSTSPDSSCALE` |
+| 单元格编号 | `CSTTABLENUM` |
