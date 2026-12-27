@@ -347,8 +347,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; style-src 'self'; script-src 'self'; "
                          "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-        self.end_headers()
-        self.wfile.write(body)
+        # A WebView navigation can cancel an in-flight preview. Only ignore
+        # disconnects on the response socket, never storage or CAD failures.
+        try:
+            self.end_headers()
+            self.wfile.write(body)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            self.close_connection = True
 
     def send_json(self, payload, code=200):
         if code>=400 and isinstance(payload,dict) and isinstance(payload.get("error"),str):
