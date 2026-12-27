@@ -13,7 +13,7 @@ import modules
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "sheet-studio"
-VER = "2.3.0"
+VER = "3.0.0"
 RELEASES = {
     "2012":"R18.2", "2013":"R19.0", "2014":"R19.1", "2015":"R20.0",
     "2016":"R20.1", "2017":"R21.0", "2018":"R22.0", "2019":"R23.0",
@@ -34,6 +34,8 @@ sheet_excel.py sheet_release.py sheet_plot.py sheet_register.py
 network.js network.css network_model.py network_cad.py network_store.py
 services.js services.css pipe_model.py service_excel.py service_cad.py service_shape.py pumps.py
 heat.js heat.css heat_model.py heat_cad.py heat_excel.py
+model.js model.css model-add.js model-add.css model-scene.js model_store.py engineering.py coordination.py model_excel.py cadbereit.py
+nano_pick.py nano.js nano.css
 tgv_layers.py tgv_path.py tgv_reference.py tgv_shade.py tgv_style.py vent_axon.py
 vent_rules.py vent_scan.py vent_review.py vent_commands.py vent_blocks.py vent_import.py vent_import.lsp vent_symbols.py vent_window.py ventilation.py index.html app.js style.css
 vent-window.js languages.py language.js language.css lang-air.json lang-systems.json lang-sheets.json lang-commands.json lang-ui.json""".split()

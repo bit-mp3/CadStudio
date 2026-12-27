@@ -144,7 +144,7 @@ def _boundaries(doc):
     if layer is None or layer.Name != ROOM_LAYER:
         raise CadError("Нет слоя чистовых границ. Выбери замкнутую полилинию или отрезки.")
     space = doc.ModelSpace
-    sets = getattr(doc, "SelectionSets", None)
+    sets = autocad.native_sets(doc)
     if sets is not None and not getattr(layer, "Freeze",False):
         import pythoncom
         import pywintypes
@@ -199,7 +199,7 @@ def _boundary_for_text(doc, point):
 
 def _snapshot(doc, expected, handles=None, *, pinned=False):
     units = _check(doc, expected)
-    n = len(handles) if pinned and isinstance(handles,list) else doc.PickfirstSelectionSet.Count
+    n = len(handles) if pinned and isinstance(handles,list) else autocad.selection(doc).Count
     if not 1 <= n <= 1024:
         raise CadError("Выдели в модели границу комнаты или четыре пересекающиеся оси.")
     if pinned:

@@ -1,0 +1,23 @@
+#pin-window,#review-cancel,#room-cancel,#vent-cancel,#vent-start,
+#vent-sources button[data-src="file"],[data-cancel-cad]{display:none!important}
+#vent-sources{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nano-pick{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.nano-pick button,#network-root .nano-pick button,#vent-panel .nano-pick button,
+#review-controls .nano-pick button,#room-body .nano-pick button{
+  display:inline-flex;align-items:center;justify-content:center;min-height:30px;
+  font:600 12px/1.3 "Segoe UI",sans-serif;background:#f0f6ff;color:#144683;
+  border:1px solid #aac3e3;border-radius:4px;padding:5px 9px;white-space:normal;
+  overflow-wrap:anywhere;cursor:pointer;min-width:28px;max-width:100%;
+}
+.nano-pick button.nano-clear{flex:0 0 30px!important;padding:3px!important;font-size:17px!important}
+.nano-pick [hidden]{display:none!important}
+.nano-pick button:enabled:hover{background:#dcecff!important;border-color:#1c59a5!important}
+.nano-pick button:focus-visible{outline:2px solid #144683;outline-offset:2px}
+.nano-pick button:disabled{opacity:.68;cursor:progress}
+.nano-note{flex:1 0 100%;max-width:400px;white-space:normal;color:#4d596b;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.nano-error{color:#a12716}
+#vent-body>.nano-pick,#room-body>.nano-pick,#review-controls>.nano-pick{margin:4px 0 8px;grid-column:1/-1}
+#operation-dialog .nano-pick{margin-bottom:5px}
+#network-root .net-head .net-tools{min-width:0}
+#vent-panel.ax-window #vent-body>.nano-pick{grid-column:1/-1}
+@media (max-width:420px){#network-root .net-head .nano-pick{flex:1 0 100%}}

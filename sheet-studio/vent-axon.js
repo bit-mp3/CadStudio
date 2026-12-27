@@ -272,8 +272,10 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
     try{
       const {document}=await api("/api/cad");
       if(request.base&&request.base.document!==document)throw Error("Текущий DWG сменился. Считай план заново.");
+      if(window.studioNano)status("Укажите точку в nanoCAD. Esc отменяет вставку.");
       const result=await api("/api/ventilation/axon-insert",{...request,document,air:air()});
       if(!result.started)throw Error("Не удалось начать вставку схемы.");
+      if(window.studioNano)return status("Блок вставлен.");
       status("Укажи точку вставки в модели. Жёлтая точка на схеме показывает привязку. Esc отменяет вставку.");
     }catch(e){status(e.message,true);}
     finally{setBusy(false);}

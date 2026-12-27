@@ -32,6 +32,8 @@ import workspace
 import sheet_plot
 import sheet_release
 import network_store
+import model_store
+import nano_pick
 from drawing import TERMS, REGIONS, ANSI_PAPER
 from stamp import FIELDS, GOST_EXTENDED, ISO_PAPER, PAPER, new_stamp, validate
 from stamp_forms import FORM_FIELDS, FORM_FIELD_LABELS, FORM_LABELS, FORM_PEOPLE, FORM_REVISIONS, form_geometry
@@ -57,24 +59,54 @@ UTILITIES = {"check": (560,760), "room": (540,730), "node": (460,785), "route": 
 if VENT_AXON_ENABLED:
     UTILITIES["axon"] = (974,726)
 UTILITIES["network"] = (1080,770)
+UTILITIES["model"] = (1180,820)
+ASSETS["/model-scene.js"]=("model-scene.js","text/javascript")
+for name in ("model","model-add"):
+    ASSETS.update({f"/{name}.js":(name+".js","text/javascript"),f"/{name}.css":(name+".css","text/css")})
 SERVICES={"water":"Водоснабжение","drain":"Канализация","heat":"Отопление"}
 UTILITIES.update({name:(1130,810) for name in SERVICES})
 ASSETS.update({"/services.js":("services.js","text/javascript"),"/services.css":("services.css","text/css")})
 ASSETS.update({"/heat.js":("heat.js","text/javascript"),"/heat.css":("heat.css","text/css")})
 ASSETS.update({"/network.js":("network.js","text/javascript"),"/network.css":("network.css","text/css")})
+ASSETS.update({"/nano.js":("nano.js","text/javascript"),"/nano.css":("nano.css","text/css")})
+
+NANO_COMMANDS=geometry_tools.EDIT_TOOLS|geometry_tools.MEASURE_TOOLS|{
+    "CSTSHEETFRAME","CSTSHEETSTAMP","CADSTUDIOBOOK","CSTSHEETNUMBER","CSTSHEETBOOK"}
+NANO_TOOLS={"check","room","size","balance","axon","network","water","drain","heat","model","route","node","label"}
+NANO_EXCLUDED={"/api/command","/api/cad/cancel","/api/window/pin","/api/ventilation/block-import"}
+
+
+def enabled_tool(name):
+    return name in UTILITIES and (not autocad.is_nano() or name in NANO_TOOLS)
+
+
+def catalog():
+    rows=json.loads(COMMANDS.read_text(encoding="utf-8-sig"))
+    return [row for row in rows if row["command"]!="CADSTUDIOOPEN"
+            and (not autocad.is_nano() or row["command"] in NANO_COMMANDS)]
+
+
+def host_page(html):
+    if autocad.is_nano():
+        names=" ".join(sorted(NANO_TOOLS))
+        html=html.replace("<head>",f'<head><meta name="nano-tools" content="{names}">'
+                                  '<script defer src="/nano.js"></script>',1)
+        html=html.replace("</head>",'<link rel="stylesheet" href="/nano.css"></head>',1)
+    return html.encode()
 
 
 def favorite_keys():
-    rows = json.loads(COMMANDS.read_text(encoding="utf-8-sig"))
-    return {row["command"] for row in rows if row["command"] != "CADSTUDIOOPEN"} | {
-        "duct:" + name for name in UTILITIES}
+    return {row["command"] for row in catalog()} | {"duct:" + name for name in UTILITIES if enabled_tool(name)}
 
 
 def utility_page(key, tool):
     if tool not in UTILITIES:
         tool = "node"
     title = {"check":"Проверка трасс","room":"Площадь комнаты","axon":"Аксонометрия"}.get(tool,"Вентиляция")
-    if tool=="heat":
+    if tool=="model":
+        title="Инженерная модель"
+        css,js,content=["network","model-add","model"],["model-add","model-scene","model"],'<main id="model-root"></main>'
+    elif tool=="heat":
         title=SERVICES[tool]
         css,js,content=["network","services","heat"],["heat"],'<main id="network-root"></main>'
     elif tool in SERVICES:
@@ -90,18 +122,21 @@ def utility_page(key, tool):
     else:
         css, js = reversed(VENT_SCRIPTS), VENT_SCRIPTS
         content = '<button id="open-vent">Открыть вентиляцию</button>'
+    if tool in (*SERVICES,"network"):
+        css.append("model-add")
+        js.insert(0,"model-add")
     assets = "".join(f'<link rel="stylesheet" href="/{item}.css">' for item in ["style",*css,"language"])
     assets += "".join(f'<script defer src="/{item}.js"></script>' for item in ["language",*js,"vent-window"])
-    return (f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>{title}</title>'
+    return host_page(f'<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>{title}</title>'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="local-token" content="{key}">{assets}</head>'
-            f'<body class="vent-window">{content}</body></html>').encode()
+            f'<body class="vent-window">{content}</body></html>')
 
 
 def utility_request(app, raw):
     """Only allow local tool names. Handoffs stay in memory and expire after a minute."""
     tool = raw.get("tool")
-    if not isinstance(tool,str) or tool not in UTILITIES:
+    if not isinstance(tool,str) or not enabled_tool(tool):
         raise ValueError("Выбери инструмент.")
     ticket = secrets.token_urlsafe(16)
     with app.cad_lock:
@@ -109,7 +144,7 @@ def utility_request(app, raw):
         pending = {key:value for key,value in getattr(app,"handoffs",{}).items() if now-value[0]<60}
         if len(pending)>=12:
             raise ValueError("Слишком много открывающихся окон. Подожди минуту.")
-        pending[ticket] = now, {"last":raw.get("last") if tool in ("axon","network","heat") else None,
+        pending[ticket] = now, {"last":raw.get("last") if tool in ("axon","network","heat","model") else None,
                                 "air": "supply" if raw.get("air")=="supply" else "exhaust"}
         app.handoffs = pending
     open_window(app.origin+"/utility?"+urlencode({"tool":tool,"ticket":ticket}))
@@ -147,6 +182,8 @@ class Studio:
         self.workspace = workspace.Workspace(storage)
         self.print_jobs = sheet_plot.Jobs()
         self.networks = network_store.Networks(storage)
+        self.models = model_store.Models(storage)
+        self.nano_picks = nano_pick.Tickets()
         self.origin = origin
         self.host = urlsplit(origin).netloc
         self.key = secrets.token_urlsafe(32)
@@ -169,7 +206,7 @@ class Studio:
                 "placementPdfSetup": True,
                 "nextSheetFromPrevious": True,
                 "chooseInheritedPeople": True,
-                "cadCancel": True,
+                "cadCancel": not autocad.is_nano(), "cadHost": autocad.CAD_HOST,
                 "papers": {"gost": PAPER, "iso": ISO_PAPER, "ansi": ANSI_PAPER, "extended": GOST_EXTENDED},
                 "forms": {
                     "labels": {3: "Форма 3. Рабочие чертежи", **FORM_LABELS},
@@ -314,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def send_json(self, payload, code=200):
+        if code>=400 and isinstance(payload,dict) and isinstance(payload.get("error"),str):
+            payload=dict(payload,error=autocad.host_text(payload["error"]))
         self.respond(code, json.dumps(payload, ensure_ascii=False).encode(), "application/json")
 
     def allowed_host(self):
@@ -332,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/utility":
             from urllib.parse import parse_qs
             tool = parse_qs(url.query).get("tool",[""])[0]
-            if tool not in UTILITIES:
+            if not enabled_tool(tool):
                 return self.send_json({},404)
             return self.respond(200,utility_page(app.key,tool),"text/html")
         if url.path == "/":
@@ -340,14 +379,16 @@ class Handler(BaseHTTPRequestHandler):
             page = page.replace("<!--STAMP_ASSETS-->", "\n".join(
                 f'<link rel="stylesheet" href="/{part}.css"><script defer src="/{part}.js"></script>'
                 for part in HYBRID))
-            return self.respond(200, page.encode(), "text/html")
+            return self.respond(200, host_page(page), "text/html")
         if url.path in ASSETS:
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "2.3.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "3.0.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
-                                   "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
+                                   "nextSheetFromPrevious": True, "cadCancel": not autocad.is_nano(), "stampRibbon": not autocad.is_nano(),
+                                   "cadHost":autocad.CAD_HOST, "interactivePath":not autocad.is_nano(),
+                                   "externalBlocks":not autocad.is_nano(),
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,
                                    "ventRoundMarks": True, "ventAxon": VENT_AXON_ENABLED, "ventSystems":True, "roomArea":True,
                                    "ventGuides":True, "airExchange":True, "roomThermal":True})
@@ -371,8 +412,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:
                 return self.send_json({"error": str(error)}, 409)
         if url.path == "/api/commands":
-            commands = json.loads(COMMANDS.read_text(encoding="utf-8"))
-            return self.send_json([command for command in commands if command["command"] != "CADSTUDIOOPEN"])
+            return self.send_json(catalog())
         if url.path == "/api/cad":
             try:
                 return self.send_json(app.read_cad(autocad.status, timeout=0))
@@ -410,6 +450,11 @@ class Handler(BaseHTTPRequestHandler):
             code = languages.current(app.language_store) or "ru"
             stamp = {"drawing_locale": code, "drawing_profile": {"ru": "ru", "zh": "cn"}.get(code, "iso")}
         with drawing_context(stamp):
+            if autocad.is_nano():
+                if self.path in NANO_EXCLUDED:
+                    return self.send_json({"error":"Эта команда недоступна в nanoCAD."},409)
+                with app.nano_picks.use(self.headers.get("X-Cad-Selection")):
+                    return self._post()
             return self._post()
 
     def _post(self):
@@ -420,12 +465,35 @@ class Handler(BaseHTTPRequestHandler):
                 limit = 3_500_000
             if self.path.startswith("/api/network/"):
                 limit = 400_000
+            if self.path.startswith("/api/model/"):
+                limit = 5_000_000
             if not 0 < length <= limit:
                 raise ValueError("Размер данных превышает допустимый.")
-            raw = json.loads(self.rfile.read(length))
+            try:
+                raw = json.loads(self.rfile.read(length))
+            except RecursionError as error:
+                raise ValueError("Слишком много уровней вложенности в JSON.") from error
             if not isinstance(raw, dict):
                 raise ValueError("Формат данных не распознан.")
             app = self.server.app
+            if self.path == "/api/nano/select" and autocad.is_nano():
+                selected=app.read_cad(lambda:nano_pick.on_screen(raw.get("document")),timeout=0)
+                return self.send_json(app.nano_picks.add(selected))
+            if self.path.startswith("/api/model/"):
+                action=self.path[len("/api/model/"):]
+                if action not in model_store.ACTIONS:
+                    return self.send_json({"error":"Действие отсутствует."},404)
+                try:
+                    result=app.models.request(app,action,raw)
+                except (ValueError,autocad.CadError,workspace.Conflict):
+                    raise
+                except Exception as error:
+                    raise autocad.CadError("Проверьте состав модели и активный DWG.") from error
+                if isinstance(result,bytes):
+                    mime=("text/plain" if action=="ap" else
+                          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                    return self.respond(200,result,mime)
+                return self.send_json(result)
             if self.path.startswith("/api/network/"):
                 try:
                     result = app.networks.request(app,self.path[len("/api/network/"):],raw)
@@ -635,7 +703,7 @@ def pin_window(enabled):
     return {"enabled": enabled}
 
 
-def live_autocad(pid):
+def live_cad(pid, image):
     """Query the image and liveness on one handle, without access to process memory."""
     import ctypes
     from ctypes import wintypes
@@ -654,12 +722,16 @@ def live_autocad(pid):
             path = ctypes.create_unicode_buffer(32768)
             length = wintypes.DWORD(len(path))
             return (bool(query(int(owner), 0, path, ctypes.byref(length)))
-                    and Path(path.value).name.casefold() == "acad.exe"
+                    and Path(path.value).name.casefold() == image
                     and win32event.WaitForSingleObject(owner, 0) == win32event.WAIT_TIMEOUT)
         finally:
             owner.Close()
     except win32api.error:
         return False
+
+
+def live_autocad(pid):
+    return live_cad(pid,"acad.exe")
 
 
 def start_packaged_tray(pid):
@@ -698,13 +770,26 @@ def watch_owner(server, pid):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int)
+    parser.add_argument("--host-cad", choices=("autocad","nanocad"),default="autocad")
     parser.add_argument("--owner-pid", type=int)
     parser.add_argument("--data", type=Path,
                         default=Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SheetStudio")
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--tool")
     args = parser.parse_args()
+    if args.host_cad=="nanocad":
+        if not args.owner_pid or args.owner_pid<=0 or not live_cad(args.owner_pid,"ncad.exe"):
+            parser.error("Укажите PID работающего nanoCAD.")
+        if args.port not in (None,8767):
+            parser.error("Для nanoCAD используется отдельный порт 8767.")
+        args.data=args.data/"nanoCAD"
+        args.port=8767
+    elif args.port is None:
+        args.port=8765
+    elif args.port==8767:
+        parser.error("Порт 8767 зарезервирован для nanoCAD.")
+    autocad.CAD_HOST=args.host_cad
     url = f"http://127.0.0.1:{args.port}"
     entry = url + ("/?" + urlencode({"tool": args.tool}) if args.tool else "/")
     try:
@@ -712,7 +797,9 @@ def main():
     except OSError:
         if args.open:
             with urlopen(url + "/health", timeout=1) as response:
-                if json.load(response).get("app") == "sheet-studio":
+                info=json.load(response)
+                if (info.get("app")=="sheet-studio" and info.get("cadHost")==args.host_cad
+                        and info.get("ownerPid")==args.owner_pid):
                     open_window(entry)
                     return
         raise
@@ -724,8 +811,9 @@ def main():
     with server:
         if args.owner_pid is not None:
             watch_owner(server, args.owner_pid)
-            threading.Thread(target=start_packaged_tray, args=(args.owner_pid,),
-                             name="CadStudioTray", daemon=True).start()
+            if not autocad.is_nano():
+                threading.Thread(target=start_packaged_tray, args=(args.owner_pid,),
+                                 name="CadStudioTray", daemon=True).start()
         server.serve_forever()
 
 

@@ -66,7 +66,10 @@ window.studioLanguage = (() => {
     const prev=cache?.[attr];
     const raw=prev && prev.rendered===rendered ? prev.raw : rendered;
     if(!raw || !/[А-Яа-яЁё]/.test(raw)) return;
-    const text=translate(raw,air);
+    let text=translate(raw,air);
+    if(window.studioNano && raw.includes("AutoCAD") && (attr || /^(Команды|Объекты|Передаём|Открой|Ждём|AutoCAD|Укажи|Вставка|В AutoCAD|Выдел|Выбери|Считай|Проверь|Снять|Дождис)/.test(raw.trim()))){
+      text=text.replaceAll("AutoCAD","nanoCAD");
+    }
     const next=text===raw ? raw : raw.match(/^\s*/)[0]+text+raw.match(/\s*$/)[0];
     if(next===rendered) return;
     if(!cache) catalogue.set(node,{});
@@ -114,8 +117,8 @@ window.studioLanguage = (() => {
     document.documentElement.lang=code;
     document.documentElement.dir=rtl(code) ? "rtl" : "ltr";
     observer.disconnect();
-    if(code!=="ru" || old && old!=="ru") render(document.documentElement);
-    if(code!=="ru") observer.observe(document.documentElement,{
+    if(window.studioNano || code!=="ru" || old && old!=="ru") render(document.documentElement);
+    if(window.studioNano || code!=="ru") observer.observe(document.documentElement,{
       subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attributes
     });
     if(trigger) {

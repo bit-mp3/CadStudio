@@ -150,8 +150,62 @@ def _placement(layer_handle, name=None, degrees=None):
             f'(*error* nil)) (entlast) "{name or ""}" (cdr (assoc 2 (entget (handent "{layer_handle}")))))\n')
 
 
+def nano_insert(doc,expected,air,angle,*,shape=None,block=None,scale=1.,verify=None):
+    """Direct COM placement. Only the point prompt may wait for the user."""
+    import service_cad
+    import nano_pick
+
+    def check():
+        units=ventilation._check_document(doc,expected)
+        _check_plane(doc)
+        identity=nano_pick._identity(doc)
+        layer=ventilation._layer(doc)
+        if block is not None:
+            vent_blocks._selected(doc,block)
+        if shape is not None:
+            vent_blocks.check_references(doc,shape.get("blockRefs",()))
+        return units,identity,layer,tuple(doc.GetVariable("UCSXDIR"))
+
+    if not autocad.is_nano() or (block is None)==(shape is None):
+        raise CadError("Для вставки выберите один блок или схему.")
+    tgv_layers.system(air)
+    before=check()
+    point=service_cad.pick(doc)
+    if check()!=before:
+        raise CadError("Чертёж или система координат изменились. Повторите вставку.")
+    if verify:
+        verify()
+    units,_,_,x=before
+    rotation=(math.radians(angle)+math.atan2(x[1],x[0]))%math.tau
+    with service_cad.changes(doc) as made:
+        axes=bool(shape and (shape.get("axes") or shape.get("axis_arcs")))
+        layers=tgv_layers.ensure(doc,made,air,axes=axes)
+        if shape is not None:
+            name,created=_define(doc,shape,units,layers)
+            if created is not None:
+                made.append(created)
+        else:
+            name=vent_blocks._selected(doc,block).Name
+        if check()!=before:
+            raise CadError("Модель изменилась во время вставки.")
+        obj=doc.ModelSpace.InsertBlock(autocad.array(point),name,scale,scale,scale,rotation)
+        made.append(obj)
+        obj.Layer=layers.outline
+        if (obj.Layer!=layers.outline or obj.Name!=name or not obj.Visible
+                or obj.OwnerID!=doc.ModelSpace.ObjectID or not service_cad.close(point,obj.InsertionPoint)
+                or abs(math.remainder(obj.Rotation-rotation,math.tau))>1e-8
+                or any(abs(v-scale)>1e-8 for v in (obj.XScaleFactor,obj.YScaleFactor,obj.ZScaleFactor))
+                or check()!=before):
+            raise CadError("nanoCAD не подтвердил точку, угол, масштаб или слой вставки.")
+        return obj.Handle
+
+
 def queue_shape(doc, expected, shape, air="exhaust", *, guides=False):
     """Queue insertion only after all definition and document checks succeeded."""
+    if autocad.is_nano():
+        if shape is None:
+            raise CadError("Начертите ось полилинией в nanoCAD и нажмите «Считать оси».")
+        return nano_insert(doc,expected,air,shape["angle"],shape=shape)
     units = ventilation._check_document(doc, expected)
     layer = ventilation._layer(doc)
     _check_plane(doc)

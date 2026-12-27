@@ -257,7 +257,7 @@ def _guide_frame(doc, handle):
 
 def _unit_handles(doc, starts):
     """Only ask for named inserts. Never enumerate the entire ModelSpace."""
-    sets = getattr(doc, "SelectionSets", None)
+    sets = autocad.native_sets(doc)
     if sets is None:
         return []
     import pythoncom
@@ -384,7 +384,7 @@ def connected_axes(doc, selected, axes, snapshot):
 def read(doc, expected, handles=None, *, pinned=False):
     """Snapshot the current selection, optionally retaining the preview's pick order."""
     units = ventilation._check_document(doc,expected)
-    n = len(handles) if pinned and isinstance(handles,list) else doc.PickfirstSelectionSet.Count
+    n = len(handles) if pinned and isinstance(handles,list) else autocad.selection(doc).Count
     if not 1 <= n <= MAX_OBJECTS:
         raise CadError("Выдели оси, готовые трассы или блоки разводки.")
     if handles is not None and (not isinstance(handles,list) or len(handles)!=n

@@ -9,7 +9,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.ComponentModel;
 
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
 [assembly: AssemblyProduct("CadStudio")]
 [assembly: AssemblyTitle("CadStudio Update Center")]
 
@@ -199,9 +199,13 @@ namespace CadStudio
         {
             try
             {
-                var processes = Process.GetProcessesByName("acad");
-                foreach (var item in processes) item.Dispose();
-                return processes.Length != 0;
+                foreach (var name in new[] { "acad", "nCad", "CadStudio.Window" })
+                {
+                    var processes = Process.GetProcessesByName(name);
+                    foreach (var item in processes) item.Dispose();
+                    if (processes.Length != 0) return true;
+                }
+                return false;
             }
             catch (Exception) { return true; }
         }

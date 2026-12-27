@@ -28,7 +28,7 @@ window.createVentBlocks=({dialog,id,api,air,update,shapePath,measure})=>{
   function readChoice(){
     const saved=read()[key],v=defaults();
     if(!saved)return v;
-    if(["stock","drawing","file"].includes(saved.source))v.source=saved.source;
+    if(["stock","drawing","file"].includes(saved.source)&&!(window.studioNano&&saved.source==="file"))v.source=saved.source;
     if(Number.isInteger(saved.design)&&labels[saved.design])v.design=saved.design;
     if(typeof saved.name==="string")v.name=saved.name;
     if(typeof saved.scale==="string")v.scale=saved.scale;

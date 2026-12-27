@@ -101,13 +101,13 @@ es.Current=Ya está instalada esta versión del módulo o una más reciente.
 fr.Current=Cette version du module ou une version plus récente est déjà installée.
 pt.Current=Esta versão do módulo ou uma mais recente já está instalada.
 ar.Current=هذا الإصدار أو إصدار أحدث من الوحدة مثبت بالفعل.
-ru.CloseAutoCAD=Не удалось подтвердить, что AutoCAD закрыт. Сохраните чертежи и закройте все окна AutoCAD.
-en.CloseAutoCAD=Could not confirm AutoCAD has closed. Save your drawings and close all AutoCAD windows.
-de.CloseAutoCAD=AutoCAD ist möglicherweise noch geöffnet. Speichern Sie die Zeichnungen und schließen Sie alle AutoCAD-Fenster.
-es.CloseAutoCAD=No se confirmó el cierre de AutoCAD. Guarde los dibujos y cierre todas las ventanas de AutoCAD.
-fr.CloseAutoCAD=Impossible de confirmer la fermeture d’AutoCAD. Enregistrez les dessins et fermez toutes les fenêtres AutoCAD.
-pt.CloseAutoCAD=Não foi possível confirmar o fechamento do AutoCAD. Salve os desenhos e feche todas as janelas do AutoCAD.
-ar.CloseAutoCAD=تعذر تأكيد إغلاق AutoCAD. احفظ الرسومات وأغلق كل نوافذ AutoCAD.
+ru.CloseAutoCAD=Сохраните чертежи и закройте AutoCAD, nanoCAD и палитру CadStudio.
+en.CloseAutoCAD=Save your drawings and close AutoCAD, nanoCAD and the CadStudio palette.
+de.CloseAutoCAD=Speichern Sie die Zeichnungen und schließen Sie AutoCAD, nanoCAD und die CadStudio-Palette.
+es.CloseAutoCAD=Guarde los dibujos y cierre AutoCAD, nanoCAD y la paleta de CadStudio.
+fr.CloseAutoCAD=Enregistrez vos dessins et fermez AutoCAD, nanoCAD et la palette CadStudio.
+pt.CloseAutoCAD=Salve os desenhos e feche o AutoCAD, o nanoCAD e a paleta do CadStudio.
+ar.CloseAutoCAD=احفظ الرسومات وأغلق AutoCAD وnanoCAD ولوحة CadStudio.
 ru.Failed=Не удалось проверить установленные файлы. Повторите установку.
 en.Failed=Installed files could not be verified. Run Setup again.
 de.Failed=Die installierten Dateien konnten nicht geprüft werden. Wiederholen Sie die Installation.
@@ -154,7 +154,7 @@ begin
   try
     locator := CreateOleObject('WbemScripting.SWbemLocator');
     wmi := locator.ConnectServer('.', 'root\CIMV2');
-    procs := wmi.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name="acad.exe"');
+    procs := wmi.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name="acad.exe" OR Name="nCad.exe" OR Name="CadStudio.Window.exe"');
     Result := procs.Count = 0;
   except
     Log('AutoCAD process status unavailable. Module update blocked.');

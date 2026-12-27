@@ -119,6 +119,7 @@ window.openNetwork=async function openHeating(handoff={}){
   }
   function sync(){
     const stale=busy||!session||dirty;
+    window.modelTools?.sync(stale||conflict||window.studioNano?.stale(session),busy);
     for(const k of ["demo","capture","rectangle","load","close"])by(k).disabled=busy;
     for(const k of ["copy","report","spec","one","all"])by(k).disabled=stale;
     by("spec").disabled=stale||!result?.ready;
@@ -128,13 +129,14 @@ window.openNetwork=async function openHeating(handoff={}){
     by("solve").disabled=busy;
     by("room").disabled=busy;
     by("walls").disabled=stale;
-    by("insert").disabled=stale||!session?.bound||!result?.ready||conflict;
+    by("insert").disabled=stale||!session?.bound||!result?.ready||conflict||!!window.studioNano?.stale(session);
     by("insert").title=!session?.bound?tr("Для вставки считайте контуры DWG."):!result?.ready?tr("Проверьте размещение приборов."):"";
     by("list").inert=by("map").inert=stale;
     for(const button of tabButtons())button.disabled=stale;
     panel.classList.toggle("net-stale",dirty);
     panel.setAttribute("aria-busy",String(busy));
   }
+  if(window.studioNano)window.addEventListener("cad-selection-change",sync);
   function roomMenu(){
     by("room").replaceChildren(...result.rooms.map((r,i)=>{
       const option=el("option",(i+1)+" · "+r.name);
@@ -718,6 +720,7 @@ window.openNetwork=async function openHeating(handoff={}){
   by("copy").onclick=()=>send("copy");
   by("report").onclick=()=>send("xlsx","report");
   by("spec").onclick=()=>send("xlsx","spec");
+  window.modelTools?.mount("heat",open,payload,status);
   if(handoff.last)await open({origin:"selection",last:handoff.last});
   else await open({origin:"example"});
 };

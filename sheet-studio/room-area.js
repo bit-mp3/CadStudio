@@ -80,6 +80,7 @@ window.openRoomArea = function openRoomArea() {
     </footer>`;
 
   const el = key => document.getElementById("room-" + key);
+  window.studioNano?.mount(el("body"),()=>read());
   for (const field of root.querySelectorAll("input,select")) {
     field.name = field.id;
     field.autocomplete = "off";
@@ -383,5 +384,17 @@ window.openRoomArea = function openRoomArea() {
   el("read").onclick = read;
   el("insert").onclick = insert;
   el("close").onclick = () => { if (!busy) { invalidate(); window.closeUtility(); } };
-  read();
+  if(window.studioNano){
+    const reset=()=>{
+      if(!root.isConnected){
+        window.removeEventListener("cad-selection-change",reset);
+        return;
+      }
+      if(busy)return;
+      invalidate();base=null;placed=false;
+      sync();clear(prompt);status(prompt);
+    };
+    window.addEventListener("cad-selection-change",reset);
+    reset();
+  }else read();
 };

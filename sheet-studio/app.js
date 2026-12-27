@@ -92,6 +92,7 @@ const visualTools = {
 
 async function api(path, body, signal) {
   const headers = {"X-Local-Token": localKey};
+  if(body!==undefined && window.studioNano?.ticket)headers["X-Cad-Selection"]=window.studioNano.ticket;
   const options = {headers, signal};
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -1425,7 +1426,7 @@ if (nativeHost && dialogMode) {
 function openUtility(tool) {
   if (nativeHost && !dialogMode) {
     if (query.get("utilityHost") === "1") return openTool(tool);
-    if (["check","axon","network","water","drain","heat"].includes(tool)) return api("/api/window/utility", {tool});
+    if (["check","axon","network","water","drain","heat","model"].includes(tool)) return api("/api/window/utility", {tool});
     // The 1.1 palette only accepts sheet tools. Stay inside its WebView until it is updated.
     window.openOwnedRoom = openPaletteRoom;
     return tool === "room" ? openPaletteRoom() : window.ductTools.open(tool);
@@ -1443,7 +1444,7 @@ async function runCommand(item, button, dialog) {
     finally{button.disabled=false;}
     return;
   }
-  const tool = (compactMode || item.command === "CSTSHEETBOOK") && Object.hasOwn(sheetTools, item.command) ? sheetTools[item.command] : null;
+  const tool = (compactMode || window.studioNano || item.command === "CSTSHEETBOOK") && Object.hasOwn(sheetTools, item.command) ? sheetTools[item.command] : null;
   if (tool || Object.hasOwn(visualTools, item.command)) {
     dialog?.close();
     await openTool(tool || item.command);
@@ -1714,7 +1715,18 @@ async function captureSelection({measure = true} = {}) {
   }
 }
 
+if(window.studioNano)window.addEventListener("cad-selection-change",()=>{
+  if(!operation||!byId("operation-dialog").open)return;
+  clearTimeout(measureTimer);
+  selectionOwner=null;
+  selectionHandles=[];
+  byId("operation-selection").textContent="Считайте выделение заново.";
+  byId("execute-operation").disabled=true;
+  operationResult("");
+});
+
 async function openOperation(code) {
+  window.studioNano?.mount(byId("operation-selection").parentElement,()=>captureSelection());
   clearTimeout(measureTimer);
   selectionOwner = null;
   selectionHandles = [];
@@ -1773,6 +1785,7 @@ function scheduleMeasure(tool) {
 }
 
 async function executeOperation(tool) {
+  if(window.studioNano?.busy)return;
   if (canceling || !currentOperation(tool) || tool.running || !selectionHandles.length) return;
   clearTimeout(measureTimer);
   const options = {handles: selectionHandles};

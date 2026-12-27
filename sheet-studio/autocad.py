@@ -1,4 +1,4 @@
-"""Use the open AutoCAD document through its Windows ActiveX interface."""
+"""Use the active document of a single, explicitly selected Windows ActiveX host."""
 
 import contextlib
 import hashlib
@@ -84,6 +84,30 @@ def cad_call(operation, *, property_name=None):
 
 # A side-by-side installation can register a different version under the unqualified ProgID.
 OWNER_PID = None
+CAD_HOST = "autocad"
+_last_nano = None
+
+
+def is_nano():
+    return CAD_HOST=="nanocad"
+
+
+def host_text(message):
+    return message.replace("AutoCAD","nanoCAD") if is_nano() else message
+
+
+def native_sets(doc):
+    """SelectionSet.Select may reset the implied selection. Only AutoCAD can restore it via LISP."""
+    return None if is_nano() else getattr(doc,"SelectionSets",None)
+
+
+def selection(doc):
+    if is_nano():
+        from nano_pick import picked
+        return picked(doc)
+    return doc.PickfirstSelectionSet
+
+
 _APP_VERSIONS = ("26.0", "25.1", "25.0", "24.3", "24.2", "24.1", "24.0", "23.1",
                  "23.0", "22.0", "21.0", "20.1", "20.0", "19.1", "19.0", "18.2",
                  "18.1", "18.0", "17.2", "17.1", "17.0")
@@ -91,11 +115,18 @@ _last_progid = None
 
 
 def _find_application(get_active, pid_for_window, com_error):
-    """Only attach to a running instance. Never start a different AutoCAD version."""
-    global _last_progid
-    prefix = "AutoCAD.Application"
-    candidates = [_last_progid, prefix] + [prefix + "." + ver for ver in _APP_VERSIONS]
-    candidates += [prefix + "." + ver.split(".")[0] for ver in _APP_VERSIONS]
+    """Only attach to the chosen running host. Never fall back to another CAD product."""
+    global _last_progid,_last_nano
+    if is_nano():
+        if type(OWNER_PID) is not int or OWNER_PID<=0:
+            raise CadError("Запустите палитру nanoCAD из меню «Пуск».")
+        candidates=[_last_nano,"nanoCAD.Application.25.0","nanoCAD.Application"]
+    elif CAD_HOST=="autocad":
+        prefix = "AutoCAD.Application"
+        candidates = [_last_progid, prefix] + [prefix + "." + ver for ver in _APP_VERSIONS]
+        candidates += [prefix + "." + ver.split(".")[0] for ver in _APP_VERSIONS]
+    else:
+        raise CadError("Неизвестная платформа САПР.")
     wrong_owner = False
     for progid in dict.fromkeys(candidates):
         if not progid:
@@ -109,11 +140,21 @@ def _find_application(get_active, pid_for_window, com_error):
             if error.hresult not in (OBJECT_NOT_RUNNING, -2147221005, -2147221164):
                 raise
             continue
-        _last_progid = progid
+        if is_nano():
+            _last_nano=progid
+        else:
+            _last_progid = progid
         return app
     if wrong_owner:
-        raise CadError("Редактор открыт в другом экземпляре AutoCAD. Оставь один экземпляр и открой палитру заново.")
-    raise CadError("Открой AutoCAD, затем открой чертёж.")
+        raise CadError(host_text("Редактор открыт в другом экземпляре AutoCAD. Оставь один экземпляр и открой палитру заново."))
+    raise CadError(host_text("Открой AutoCAD, затем открой чертёж."))
+
+
+def check_document(app,doc,pid_for_window):
+    """nanoCAD exposes separate document windows. A zero or changed HWND is not a valid binding."""
+    hwnd=cad_read(lambda:int(doc.HWND))
+    if not hwnd or pid_for_window(hwnd)!=OWNER_PID or cad_read(lambda:int(app.ActiveDocument.HWND))!=hwnd:
+        raise CadError("Окно документа nanoCAD изменилось. Считайте чертёж повторно.")
 
 
 @contextlib.contextmanager
@@ -133,10 +174,12 @@ def document(*, require_idle=True):
                                     pywintypes.com_error)
         except pywintypes.com_error as error:
             if error.hresult == OBJECT_NOT_RUNNING:
-                raise CadError("Открой AutoCAD, затем открой чертёж.") from error
-            raise CadError("Не удалось подключиться к AutoCAD.") from error
+                raise CadError(host_text("Открой AutoCAD, затем открой чертёж.")) from error
+            raise CadError(host_text("Не удалось подключиться к AutoCAD.")) from error
         try:
             doc = cad_read(lambda: app.ActiveDocument)
+            if is_nano() and doc is not None:
+                check_document(app,doc,lambda hwnd:win32process.GetWindowThreadProcessId(hwnd)[1])
             if require_idle and doc is not None and cad_read(lambda: doc.GetVariable("CMDNAMES")):
                 raise CadBusy("Заверши текущую команду AutoCAD и повтори.")
         except pywintypes.com_error as error:
@@ -306,6 +349,8 @@ def cancel_foreground_command(expected):
 
 
 def cancel_command(expected):
+    if is_nano():
+        raise CadBusy("В nanoCAD завершите команду клавишей Esc.")
     try:
         expected, info = command_state(expected)
     except CadBusy:
@@ -336,6 +381,8 @@ def refresh_paper_display(doc):
 
 
 def post_command(doc, value):
+    if is_nano():
+        raise CadError("Передача команд AutoCAD в nanoCAD отключена.")
     # Older releases only expose SendCommand. Never retry a call already made.
     try:
         send = doc.PostCommand
@@ -345,6 +392,8 @@ def post_command(doc, value):
 
 
 def run_command(command, expected):
+    if is_nano():
+        raise CadError("Эта команда доступна только в AutoCAD.")
     from build_ribbon import BUILTINS, NATIVE_ROUTES, PICKERS
     from ribbon_map import ITEMS
 
@@ -394,7 +443,42 @@ def get_item(collection, name):
         return None
 
 
+NANO_PDF=("Встроенный PDF-принтер","Built-in PDF printer")
+
+
+def nano_media(width,height):
+    """Names used by nanoCAD's own PDF device. Paper size is rechecked on the actual device."""
+    sizes={"ISO "+key:size for key,size in ISO_PAPER.items()}
+    sizes.update({f"{key}x{n}":size for key,formats in GOST_EXTENDED.items() for n,size in formats.items()})
+    for label,mm in sizes.items():
+        if max(abs(x-y) for x,y in zip(mm,sorted((width,height))))<=.01:
+            return label+("_L" if width>height else "")
+    return None
+
+
+def configure_nano_pdf(layout,width,height):
+    devices={str(name).casefold():name for name in cad_read(lambda:layout.GetPlotDeviceNames()) or ()}
+    driver=next((devices[key.casefold()] for key in NANO_PDF if key.casefold() in devices),None)
+    if driver is None:
+        raise CadError("В nanoCAD не найден встроенный принтер PDF. Настройте лист вручную.")
+    media=nano_media(width,height)
+    if not media:
+        raise CadError("Для этого формата задайте параметры листа в nanoCAD вручную.")
+    cad_call(lambda:setattr(layout,"ConfigName",driver),property_name="ConfigName")
+    cad_call(lambda:layout.RefreshPlotDeviceInfo())
+    if layout.ConfigName!=driver or media not in (cad_read(lambda:layout.GetCanonicalMediaNames()) or ()):
+        raise CadError("Встроенный принтер PDF в nanoCAD не поддерживает выбранный размер.")
+    layout.CanonicalMediaName=media
+    layout.PaperUnits=1
+    layout.PlotRotation=0
+    if max(abs(a-b) for a,b in zip(dimensions(layout),(width,height)))>.01:
+        raise CadError("Размер бумаги nanoCAD не совпадает с форматом. Проверьте параметры листа.")
+    _print_window(layout,width,height)
+
+
 def configure_pdf_layout(layout, width, height):
+    if is_nano():
+        return configure_nano_pdf(layout,width,height)
     cad_call(lambda: setattr(layout, "ConfigName", "DWG To PDF.pc3"), property_name="ConfigName")
     cad_call(lambda: layout.RefreshPlotDeviceInfo())
     choices = []
@@ -414,6 +498,10 @@ def configure_pdf_layout(layout, width, height):
     layout.CanonicalMediaName = media
     layout.PaperUnits = 1
     layout.PlotRotation = int(rotate)
+    _print_window(layout,width,height)
+
+
+def _print_window(layout,width,height):
     layout.SetWindowToPlot(array((0.0, 0.0)), array((float(width), float(height))))
     layout.PlotType = 4
     layout.CenterPlot = True
@@ -436,11 +524,19 @@ def new_layout(doc, stamp, orientation, *, frame_only=False):
     while get_item(layouts, name) is not None:
         name = f"{base} ({index})"
         index += 1
+    previous=doc.ActiveLayout if is_nano() else None
     layout = layouts.Add(name)
     try:
+        # nanoCAD initialises a new layout's paper device on first activation.
+        if previous is not None:
+            doc.ActiveLayout=layout
+            if doc.ActiveLayout.Handle!=layout.Handle:
+                raise CadError("Не удалось активировать новый лист nanoCAD.")
         configure_pdf_layout(layout, width, height)
         return layout
     except BaseException:
+        if previous is not None and doc.ActiveLayout.Handle==layout.Handle:
+            doc.ActiveLayout=previous
         cad_call(lambda: layout.Delete())
         raise
 
@@ -1758,7 +1854,7 @@ def stamp_anchor(doc, layout, stamp, info, framed):
 
 
 def selected_stamp(doc, stamp, layout):
-    picked = doc.PickfirstSelectionSet
+    picked = selection(doc)
     if picked.Count != 1:
         raise CadError("Выдели одну таблицу штампа целиком на текущем листе AutoCAD.")
     table = picked.Item(0)

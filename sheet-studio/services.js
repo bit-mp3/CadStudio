@@ -94,10 +94,11 @@ window.openNetwork=async function openServices(){
   };
   function sync(){
     const stale=busy||!session||dirty;
+    window.modelTools?.sync(stale||conflict||window.studioNano?.stale(session),busy);
     for(const k of ["demo","capture","load","close"])by(k).disabled=busy;
     for(const k of ["copy","report","spec","expand","plan","axon"])by(k).disabled=stale;
     by("reset").disabled=!dirty;
-    by("insert").disabled=stale||!session?.bound||conflict;
+    by("insert").disabled=stale||!session?.bound||conflict||!!window.studioNano?.stale(session);
     by("insert").title=session?.bound?"":tr("Для вставки считайте оси в DWG.");
     by("form").disabled=busy||!session;
     by("list").inert=by("map").inert=stale;
@@ -105,6 +106,7 @@ window.openNetwork=async function openServices(){
     panel.classList.toggle("net-stale",dirty);
     panel.setAttribute("aria-busy",String(busy));
   }
+  if(window.studioNano)window.addEventListener("cad-selection-change",sync);
   function reportState(){
     if(conflict)return status("Сеть изменена в другом окне. Сохраните свою копию и перечитайте оси.",true);
     if(session.bound&&session.markers&&session.restored)return status("Восстановлен расчёт по осям. Сверьте приборы и расходы с блоками в модели.");
@@ -715,5 +717,6 @@ window.openNetwork=async function openServices(){
   by("copy").onclick=()=>send("copy");
   by("report").onclick=()=>send("xlsx","report");
   by("spec").onclick=()=>send("xlsx","spec");
+  window.modelTools?.mount(medium,open,payload,status);
   await open({origin:"example"});
 };

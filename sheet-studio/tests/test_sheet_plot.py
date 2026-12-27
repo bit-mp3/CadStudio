@@ -33,6 +33,57 @@ def make(width=420, height=297, *, text=b"1 0 0 RG 0 0 m 100 200 l S", date="202
 
 @unittest.skipUnless(PdfReader, "Use the verified pypdf wheel from bundle.py on PYTHONPATH")
 class PlotTests(unittest.TestCase):
+    def test_viewer_does_not_cancel_successful_job(self):
+        error=PermissionError()
+        error.winerror=32
+        temp=Mock()
+        temp.name="test"
+        temp.cleanup.side_effect=error
+        for host in ("autocad","nanocad"):
+            with self.subTest(host=host),patch.object(plot.tempfile,"TemporaryDirectory",return_value=temp), \
+                    patch.object(plot.time,"sleep"),patch.object(autocad,"CAD_HOST",host), \
+                    patch.object(plot,"defer_locked") as later:
+                with plot.plot_folder() as root:
+                    self.assertEqual(root,Path("test"))
+                later.assert_called_once_with(Path("test"))
+
+    def test_deferred_cleaner_respects_modified_files(self):
+        folder=Path(self.temp.name)
+        pages=[folder/f"{i:04d}.pdf" for i in range(2)]
+        for p in pages:
+            p.write_bytes(b"test")
+        pending={p:plot._file_id(p) for p in pages}
+        pages[0].write_bytes(b"replaced")
+        other=folder/"unrelated.pdf"
+        other.write_bytes(b"other")
+        with patch.object(plot.time,"sleep"):
+            plot._retry_locked(folder,pending)
+        self.assertTrue(pages[0].exists())
+        self.assertFalse(pages[1].exists())
+        self.assertTrue(other.exists())
+
+    def test_driver_lock_wait_is_bounded_and_only_for_sharing(self):
+        error=PermissionError()
+        error.winerror=32
+        temp=Mock(name="dir")
+        temp.name="test"
+        with patch.object(plot.tempfile,"TemporaryDirectory",return_value=temp),patch.object(plot.time,"sleep") as pause:
+            temp.cleanup.side_effect=[error,error,None]
+            with plot.plot_folder() as root:
+                self.assertEqual(root,Path("test"))
+            self.assertEqual(temp.cleanup.call_count,3)
+            self.assertEqual(pause.call_count,2)
+            error.winerror=33
+            temp.cleanup.side_effect=error
+            with patch.object(plot,"defer_locked") as later,plot.plot_folder():
+                pass
+            later.assert_called_once_with(Path("test"))
+            self.assertEqual(temp.cleanup.call_count,6)
+            error.winerror=5
+            with self.assertRaises(PermissionError),plot.plot_folder():
+                pass
+            self.assertEqual(temp.cleanup.call_count,7)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -52,6 +103,32 @@ class PlotTests(unittest.TestCase):
 
     def run_job(self, **opts):
         return self.manager.run(self.app, {**self.raw, **opts})
+
+    def test_plot_fingerprint_ignores_only_independent_legacy_cmap(self):
+        from struct import pack
+        from pypdf.generic import ArrayObject,DictionaryObject
+
+        def identity(mac=1,unicode=85,encoding="/Identity-H",registry="PDFAUTOCAD",glyph=64):
+            font=DecodedStreamObject()
+            # Synthetic sfnt. One independent Mac Roman format 6 and a shared Unicode table.
+            cmap=(pack(">HH",0,3)+pack(">HHI",0,3,28)+pack(">HHI",1,0,52)+pack(">HHI",3,1,28)+
+                  pack(">12H",4,24,0,2,2,0,0,65535,0,65535,unicode,0)+pack(">6H",6,12,0,32,1,mac))
+            font.set_data(pack(">I4H",65536,3,32,1,16)+pack(">4sIII",b"cmap",mac,60,len(cmap))+
+                          pack(">4sIII",b"head",0,124,54)+pack(">4sIII",b"glyf",glyph,180,4)+
+                          cmap+bytes(8)+pack(">I",mac)+bytes(44)+pack(">I",glyph))
+            def d(**kw):
+                return DictionaryObject({NameObject("/"+k):NameObject(v) if type(v) is str else v
+                                         for k,v in kw.items()})
+            desc=d(Type="/Font",Subtype="/CIDFontType2",FontDescriptor=d(Type="/FontDescriptor",FontFile2=font),
+                   CIDSystemInfo=d(Registry=TextStringObject(registry)))
+            parent=d(Type="/Font",Subtype="/Type0",Encoding=encoding,DescendantFonts=ArrayObject([desc]))
+            return plot.fingerprint(d(Type="/Page",Resources=d(Font=d(F1=parent))))
+        self.assertEqual(identity(),identity(mac=0))
+        self.assertNotEqual(identity(),identity(unicode=86))
+        self.assertNotEqual(identity(),identity(glyph=65))
+        for kw in [dict(encoding="/SomeCMap"),dict(registry="other printer")]:
+            self.assertNotEqual(identity(**kw),identity(mac=0,**kw))
+
 
     def test_multi_drawing_restores_active_sheet_and_uses_actual_order(self):
         other = Obj(**vars(self.doc))

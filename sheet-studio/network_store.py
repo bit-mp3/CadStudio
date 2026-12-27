@@ -6,6 +6,7 @@ import secrets
 import threading
 
 import autocad
+import nano_pick
 import network_cad
 import network_model as model
 import pipe_model
@@ -18,6 +19,7 @@ from workspace import database, Conflict
 
 
 FORMAT = "CadStudio.Network.1"
+MEDIA=("air","water","drain","heat")
 
 
 def _key(source, medium):
@@ -56,9 +58,50 @@ def _encode(data):
         raise ValueError("Проверьте размер и формат параметров сети.") from error
 
 
+def portable(source,settings,medium):
+    """Data only. Excludes DWG handles, file paths, access tickets and computed results."""
+    if medium=="heat":
+        data=dict(format=heat_cad.FORMAT,rooms=source["rooms"],settings=settings)
+    else:
+        paths,anchors=model.source_data(source if medium=="air" else dict(source,origin="manual"))
+        data=dict(format=FORMAT,paths=paths,anchors=anchors,settings=settings)
+        if medium!="air":
+            data["medium"]=medium
+            if source.get("invert"):
+                data["invert"]=True
+        if source.get("guidePorts"):
+            data["guidePorts"]=source["guidePorts"]
+    _encode(data)
+    return data
+
+
+def from_copy(data,medium):
+    _encode(data)
+    if medium=="heat":
+        return heat_cad.start(None,dict(origin="manual",model=data))
+    if medium not in MEDIA or not isinstance(data,dict) or data.get("format")!=FORMAT:
+        raise ValueError("Нужен файл сети CadStudio.")
+    model.mapping(data,("format","medium","paths","anchors","guidePorts","invert","settings"))
+    if data.get("medium","air")!=medium or medium!="air" and data.get("guidePorts"):
+        raise ValueError("Откройте копию в соответствующем разделе CadStudio.")
+    source=dict(origin="manual",paths=data.get("paths"),anchorPoints=data.get("anchors"),
+                guidePorts=data.get("guidePorts",[]))
+    if "invert" in data:
+        if medium!="drain" or type(data["invert"]) is not bool:
+            raise ValueError("Проверьте тип отметок в файле.")
+        source["invert"]=data["invert"]
+    return source,data.get("settings")
+
+
 def _init(db):
     db.execute("CREATE TABLE IF NOT EXISTS networks(id TEXT PRIMARY KEY, rev INTEGER NOT NULL,"
                " data TEXT NOT NULL, updated TEXT DEFAULT CURRENT_TIMESTAMP)")
+
+
+def _recovery(db):
+    db.execute("CREATE TABLE IF NOT EXISTS network_recovery(seq INTEGER PRIMARY KEY AUTOINCREMENT,"
+               " id TEXT UNIQUE, medium TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL,"
+               " updated TEXT DEFAULT CURRENT_TIMESTAMP)")
 
 
 class Networks:
@@ -74,9 +117,9 @@ class Networks:
         if not isinstance(medium,str) or medium not in ("air","heat",*pipe_model.SYSTEMS):
             raise ValueError("Выберите тип сети.")
         pipes = medium in pipe_model.SYSTEMS
-        if medium=="heat":
-            if mode=="manual":
-                _encode(raw.get("model"))
+        if mode=="manual":
+            source,settings=from_copy(raw.get("model"),medium)
+        elif medium=="heat":
             source,settings=heat_cad.start(app,raw)
         elif mode == "example":
             if pipes:
@@ -84,20 +127,6 @@ class Networks:
                 settings=pipe_model.start(medium,source)
             else:
                 source = {"origin":"example","example":raw.get("example","network")}
-        elif mode == "manual":
-            data = raw.get("model")
-            if not isinstance(data,dict) or data.get("format") != FORMAT:
-                raise ValueError("Нужен файл сети CadStudio.")
-            if data.get("medium","air")!=medium or pipes and data.get("guidePorts"):
-                raise ValueError("Откройте копию в соответствующем разделе CadStudio.")
-            source = dict(origin="manual",paths=data.get("paths"),anchorPoints=data.get("anchors"),
-                          guidePorts=data.get("guidePorts",[]))
-            if "invert" in data:
-                if medium!="drain" or type(data["invert"]) is not bool:
-                    raise ValueError("Проверьте тип отметок в файле.")
-                source["invert"]=data["invert"]
-            settings = data.get("settings")
-            _encode(data)
         elif mode == "selection":
             adapter = service_cad if pipes else network_cad
             source = app.read_cad(lambda:adapter.capture(raw,app.key),timeout=0)
@@ -107,6 +136,8 @@ class Networks:
             raise ValueError("Выберите пример или выделите сеть в модели.")
         rev = 0
         key = _key(source,medium)
+        if key and autocad.is_nano():
+            source["_selection"]=nano_pick.current()
         if key:
             with database(self.storage.path) as db:
                 _init(db)
@@ -165,7 +196,37 @@ class Networks:
                 raise Conflict("Расчёт изменён. Сохраните свою копию и перечитайте оси перед вставкой.")
             yield
 
+    def remember(self,token,medium,name,data):
+        # A draft per window. A concurrent editor cannot replace this window's recovery data.
+        with database(self.storage.path) as db:
+            _recovery(db)
+            db.execute("INSERT OR REPLACE INTO network_recovery(id,medium,name,data) VALUES(?,?,?,?)",
+                       (model.digest(token),medium,name,_encode(data)))
+            db.execute("DELETE FROM network_recovery WHERE medium=? AND seq NOT IN "
+                       "(SELECT seq FROM network_recovery WHERE medium=? ORDER BY seq DESC LIMIT 15)",
+                       (medium,medium))
+
+    def recent(self,raw):
+        medium=raw.get("medium")
+        if medium not in MEDIA:
+            raise ValueError("Выберите раздел.")
+        with database(self.storage.path) as db:
+            _recovery(db)
+            if "id" not in raw:
+                return {"rows":[dict(id=i,name=n,updated=t) for i,n,t in db.execute(
+                    "SELECT seq,name,updated FROM network_recovery WHERE medium=? ORDER BY seq DESC LIMIT 15",
+                    (medium,))]}
+            key=raw["id"]
+            if type(key) is not int or not 0<key<2**63:
+                raise ValueError("Выберите сохранённую копию.")
+            row=db.execute("SELECT data FROM network_recovery WHERE medium=? AND seq=?",(medium,key)).fetchone()
+            if not row:
+                raise ValueError("Копия устарела. Обновите список.")
+            return dict(model=json.loads(row[0]))
+
     def request(self,app,action,raw):
+        if action=="recent":
+            return self.recent(raw)
         if action=="open":
             return self.open(app,raw)
         key,source,medium=self.slot(raw)
@@ -182,7 +243,11 @@ class Networks:
             extra=_views(result)
             if refit is not None:
                 extra["settings"]=settings
+            saved=bool(key) and raw.get("save") is True
             rev=self.save(key,raw,settings) if raw.get("save") is True else raw.get("rev")
+            if not saved and raw.get("recover") is True:
+                self.remember(raw["token"],medium,result["system"],portable(source,settings,medium))
+                extra["recovered"]=True
             return dict(rev=rev,result=result,**extra)
         if raw.get("digest")!=result["digest"]:
             raise autocad.CadError("Расчёт изменился. Проверьте таблицу ещё раз.")
@@ -193,23 +258,12 @@ class Networks:
                 return service_excel.report(result,raw.get("kind"))
             return network_cad.export(result,raw.get("kind"))
         if action=="copy":
-            if medium=="heat":
-                data=dict(format=heat_cad.FORMAT,rooms=source["rooms"],settings=settings)
-                _encode(data)
-                return data
-            paths,anchors=model.source_data(source if medium=="air" else dict(source,origin="manual"))
-            data = dict(format=FORMAT,paths=paths,anchors=anchors,settings=settings)
-            if medium!="air":
-                data["medium"]=medium
-                if source.get("invert"):
-                    data["invert"]=True
-            if source.get("guidePorts"):
-                data["guidePorts"]=source["guidePorts"]
-            _encode(data)
-            return data
+            return portable(source,settings,medium)
         if action=="insert":
             if not key:
                 raise autocad.CadError("Для вставки выберите оси в DWG.")
+            if autocad.is_nano() and source.get("_selection")!=nano_pick.current():
+                raise autocad.CadError("Выделение изменилось. Нажмите «Считать DWG» перед вставкой.")
             guard = lambda:self.current(key,raw,settings)
             adapter = {"air":network_cad,"heat":heat_cad}.get(medium,service_cad)
             return app.read_cad(lambda:adapter.insert(source,app.key,result,raw,guard),timeout=0)

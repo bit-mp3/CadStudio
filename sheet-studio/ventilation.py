@@ -76,7 +76,7 @@ def _axis(item, budget=MAX_AXES):
 
 def _snapshot(doc, expected, handles=None):
     units = _check_document(doc, expected)
-    count = doc.PickfirstSelectionSet.Count
+    count = autocad.selection(doc).Count
     if not 1 <= count <= MAX_AXES:
         raise CadError(f"Выдели оси воздуховодов в модели. Допускается от 1 до {MAX_AXES} прямых звеньев.")
     selected = geometry_tools.checked_selection(doc, expected, handles)

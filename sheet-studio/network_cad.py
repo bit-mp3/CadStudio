@@ -20,6 +20,12 @@ def millimeters(doc,expected):
     return 4
 
 
+def snapshot_key(data):
+    # Window handles change across reopen. Units, file identity, model owner and handles
+    # are checked separately, including on both sides of the interactive point prompt.
+    return model.digest({k:v for k,v in data.items() if k not in ("geometry","document")})
+
+
 def capture(raw, session):
     last = raw.get("last")
     if last is not None and not isinstance(last,dict):
@@ -45,7 +51,8 @@ def capture(raw, session):
                 raise cad.CadError(STALE)
         else:
             data = axon_selection.read(doc,expected)
-        return dict(data,origin=origin,drawing=doc.Name,drawingId=identity(doc,session))
+        return dict(data,origin=origin,drawing=doc.Name,drawingId=identity(doc,session),
+                    persistent=snapshot_key(data))
 
 
 def check(doc, source, session):
@@ -61,7 +68,9 @@ def check(doc, source, session):
         found = axon_selection.read(doc,expected,source["handles"],pinned=True)
     else:
         raise cad.CadError(STALE)
-    if (found["geometry"] != source.get("geometry") or
+    same=(snapshot_key(found)==source["persistent"] if source.get("reopened") else
+          found["geometry"]==source.get("geometry"))
+    if (not same or
             model.digest(model.source_data(found | {"origin":"selection"})) != model.digest(model.source_data(source))
             or model.digest(found.get("guidePorts",[]))!=model.digest(source.get("guidePorts",[]))):
         raise cad.CadError(STALE)

@@ -57,6 +57,14 @@ class Water(unittest.TestCase):
         self.assertEqual(self.solve()["missing"],1)
         self.assertEqual(self.solve(pipes={"N1-N2":{"zeta":0}})["missing"],0)
 
+    def test_root_tee_is_not_two_fittings_in_series(self):
+        data=dict(paths=[[[0,0,0],[1000,0,0]],[[0,0,0],[0,1000,0]]])
+        settings=dict(flow=.15,root="N1",pipes={"N1-N2":{"d":40},"N1-N3":{"d":50}})
+        result=p.solve(data,settings,"water")
+        parts=[item for item in result["spec"] if item["unit"]!="м"]
+        self.assertEqual([(t["name"],t["size"]) for t in parts],[("Узел подключения","Ø40 / Ø50")])
+        self.assertTrue(any("разветвления" in s for s in result["warnings"]))
+
     def test_diameter_rounds_up_or_signals_limit(self):
         r=self.solve(flow=.3,limit=1,series="25 15 20")
         self.assertEqual(r["segments"][0]["diameter"],20)

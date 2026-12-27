@@ -4,6 +4,14 @@ import network_model as n
 
 
 class GeometryTests(unittest.TestCase):
+    def test_supply_branches_are_not_a_continuous_elbow(self):
+        net=n.tree([[[0,0,0],[1000,0,0]],[[0,0,0],[0,1000,0]]],root="N1")
+        result=n.air(net,{})
+        items=[p["name"] for p in result["spec"]]
+        self.assertIn("Узел подключения",items)
+        self.assertNotIn("Отвод",items)
+        self.assertTrue(any("разветвления" in s for s in result["warnings"]))
+
     def test_tee_breaks_trunk_and_adds_flows(self):
         net=n.tree([[[0,0,0],[3000,0,0]],[[1500,0,0],[1500,1500,0]]])
         self.assertEqual(len(net.edges),3)

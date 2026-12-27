@@ -87,7 +87,7 @@ def snapshot(doc,expected,handles=None):
     model_space(doc,expected)
     owner=doc.ModelSpace.ObjectID
     if handles is None:
-        selected=doc.PickfirstSelectionSet
+        selected=cad.selection(doc)
         if not 1<=selected.Count<=2*n.MAX_SEGMENTS+2:
             raise CadError("Выделите оси одной системы в пространстве модели.")
         items=[selected.Item(i) for i in range(selected.Count)]

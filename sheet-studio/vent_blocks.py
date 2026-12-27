@@ -289,6 +289,9 @@ def insert(raw):
     air = raw.get("air", "exhaust")
     tgv_layers.system(air)
     with ventilation._document(expected) as doc:
+        if autocad.is_nano():
+            handle=vent_commands.nano_insert(doc,expected,air,angle,block=raw,scale=scale)
+            return {"started":True,"handle":handle}
         units = ventilation._check_document(doc, expected)
         layer = ventilation._layer(doc)
         vent_commands._check_plane(doc)

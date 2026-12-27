@@ -69,7 +69,8 @@ def report(result,kind):
         input_rows.append(dict(inputs,**label))
         c=room["circuit"]
         branch_rows.append({**inputs,**label,**c,"note":", ".join(word for flag,word in
-                            [("over","Проверьте скорость"),("incomplete","Неполные данные")] if c[flag])})
+                            [("over","Проверьте скорость"),("incomplete","Неполные данные")] if c[flag])
+                            if c["active"] else "Нет нагрузки. Подводки не учтены."})
         for wall in room["walls"]:
             side=wall["index"]+1
             if not wall["outer"]:

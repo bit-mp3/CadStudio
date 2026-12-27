@@ -79,6 +79,7 @@ window.openVentCheck=async function(){
       <button id="review-show" hidden>На плане</button>
       <button id="review-run">Проверить</button>
     </footer>`;
+  window.studioNano?.mount(el("controls"));
   let scope="network",current="",result=null,rows=[],kind="",selected=null,busy=false,fit=false,previous=null;
   function status(text,error=false){
     el("status").classList.toggle("rv-error",error);

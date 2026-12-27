@@ -129,7 +129,9 @@ def fittings(net,rows,ends,settings):
     for v in net.order:
         neighbors=net.graph[v]
         names=[sizes[net.edges[v if net.parent.get(v)==u else u]] for u in neighbors]
-        if len(names)==2:
+        if v==net.root and len(names)>1:
+            qty["Узел подключения"," / ".join(sorted(names))]+=1
+        elif len(names)==2:
             directions=[]
             for u in neighbors:
                 a,b=points[net.edges[v if net.parent.get(v)==u else u]]
@@ -410,6 +412,8 @@ def solve(source,settings,medium):
                       drawScale=number(s["drawScale"],"Масштаб оформления",.1,1000))
         if any(len(net.graph[v])>4 for v in net.nodes):
             result["warnings"].append("Проверьте состав сложных разветвлений вручную.")
+        if len(net.branches[net.root])>1:
+            result["warnings"].append("В точке подключения несколько ветвей. Уточните состав разветвления вручную.")
         return result
     result=evaluate(settings)
     t=result["topology"]

@@ -270,7 +270,10 @@ def material_list(net, segments):
         if v==net.root and net.ports:
             continue
         names = [by_edge[net.edges[v if net.parent.get(v)==u else u]]["size"] for u in neighbors]
-        if len(names)==1:
+        if v==net.root and len(names)>1:
+            # There is no modelled inlet. These are separate connections at the source.
+            fittings["Узел подключения"," / ".join(sorted(names))]+=1
+        elif len(names)==1:
             if v!=net.root:
                 fittings["Конечное устройство",names[0]] += 1
         elif len(names)==2:
@@ -331,6 +334,7 @@ def air(net, settings):
         result = friction(flow,spec["area"],spec["dh"],length,density,viscosity,roughness,zeta or 0)
         losses[v] = losses[u]+result["loss"]
         rows.append(dict(id=e,index=i,start=u,end=v,xyz=[start,end],flow=totals[v],length=length,size=spec["name"],
+                         shape=spec["shape"],width=spec["width"],height=spec["height"],
                          dh=spec["dh"]*1000,area=spec["area"],surface=spec["perimeter"]*length,
                          zeta=zeta,over=result["velocity"]>limit+1e-8,**result))
     ends = []
@@ -346,6 +350,8 @@ def air(net, settings):
         warnings.append("На части участков не заданы местные сопротивления. Потери там рассчитаны только на трение.")
     if net.ports:
         warnings.append("Длины и потери рассчитаны от граней вентблока. Перемычка на схеме в них не входит.")
+    elif len(net.branches[net.root])>1:
+        warnings.append("У источника несколько ветвей. Уточните состав разветвления и подключение к оборудованию.")
     if any(row["regime"]=="laminar" and "×" in row["size"] for row in rows):
         warnings.append("При ламинарном течении в прямоугольном канале расчёт по гидравлическому диаметру приближённый.")
     if any(row["regime"]=="transition" for row in rows):

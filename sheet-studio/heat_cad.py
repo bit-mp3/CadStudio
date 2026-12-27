@@ -28,6 +28,11 @@ def boundaries(doc,expected,groups):
     return bases
 
 
+def snapshot_key(bases):
+    return n.digest([{k:v for k,v in base.items() if k not in ("geometry","document")}
+                     for base in bases])
+
+
 def capture(raw,session):
     expected=raw.get("document")
     previous=raw.get("last")
@@ -44,7 +49,7 @@ def capture(raw,session):
                 raise CadError(STALE)
             groups=[handles]
         else:
-            picked=doc.PickfirstSelectionSet
+            picked=cad.selection(doc)
             if not 1<=picked.Count<=128:
                 raise CadError("Выберите замкнутые контуры помещений в модели.")
             items=[picked.Item(i) for i in range(picked.Count)]
@@ -63,6 +68,7 @@ def capture(raw,session):
         elif any(b["suggestedMode"]=="axes" for b in bases):
             raise CadError("Для выступающих осей задайте толщину стен в «Площади комнаты» и откройте отопление оттуда.")
         source=dict(origin="selection",document=expected,drawing=doc.Name,drawingId=identity(doc,session),
+                    persistent=snapshot_key(bases),
                     groups=groups,geometry=n.digest(bases),handles=[b.get("boundaryHandle",b["handles"][0]) for b in bases],
                     rooms=model.rooms_data([dict(path=b["rings"][0],z=b["z"]) for b in bases]))
         settings=model.defaults(source)
@@ -103,7 +109,10 @@ def start(app,raw):
 def check(doc,source,session):
     if source.get("origin")!="selection" or identity(doc,session)!=source["drawingId"]:
         raise CadError(STALE)
-    if n.digest(boundaries(doc,source["document"],source["groups"]))!=source["geometry"]:
+    bases=boundaries(doc,source["document"],source["groups"])
+    same=(snapshot_key(bases)==source["persistent"] if source.get("reopened") else
+          n.digest(bases)==source["geometry"])
+    if not same:
         raise CadError(STALE)
     if doc.GetVariable("CMDNAMES"):
         raise cad.CadBusy("Завершите текущую команду.")

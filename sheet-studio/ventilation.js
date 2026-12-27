@@ -19,9 +19,14 @@ window.ductTools = (() => {
     keywords:"ВК В1 Т3 Т4 ХВС ГВС трубы диаметр стояк насос потери давление приборы расход аксонометрия гидравлика"});
   commands.push({group:"Водоснабжение и канализация",label:"Канализация",ductTool:"drain",
     keywords:"ВК К1 К2 водоотведение стояк уклон отметка лоток слив трубы приборы аксонометрия гидравлика"});
+  commands.push({group:"Проект",label:"Инженерная модель",ductTool:"model",
+    keywords:"ОВ ВК проект сводная спецификация проверки системы привязка помещения коллизии зазоры CADBereit AP Excel"});
   commands.push({group:"Отопление",label:"Теплопотери и радиаторы",ductTool:"heat",
     keywords:"ОВ отопление тепловая нагрузка стены приборы секции подключение гидравлика комнаты расчёт батареи"});
   commands.push({group:"Оформление",label:"Площадь комнаты",ductTool:"room",keywords:"площадь помещения оси чистая площадь метраж"});
+  if(window.studioNano)for(let i=commands.length-1;i>=0;i--){
+    if(!window.studioNano.tools.has(commands[i].ductTool))commands.splice(i,1);
+  }
   let axon, balance, library, outlets;
   const air=()=>id("air").value;
   function setAir(value){
@@ -273,6 +278,7 @@ window.ductTools = (() => {
       if(data.document&&drawing.document!==data.document||Object.values(data.endBlocks||{}).some(b=>b.document!==drawing.document))throw Error("Чертёж сменился. Обнови список блоков.");
       const body={...data,document:drawing.document,air:air()};
       if(!blockAction)body.action=action;
+      if(window.studioNano&&action==="insert")status("Укажите точку в nanoCAD. Esc отменяет вставку.");
       const result=await api("/api/ventilation/"+(blockAction||"start"),body);
       if(!result.started)throw Error("Повтори запуск в модели.");
       if(action==="toggle-guides"){
@@ -280,6 +286,7 @@ window.ductTools = (() => {
         return;
       }
       remember();
+      if(window.studioNano&&action==="insert")return status("Блок вставлен.");
       if(blockAction==="block-import")return status("Выбери DWG в AutoCAD, затем укажи точку вставки.");
       status(action==="path"?"Щёлкай точки оси в модели. Заверши по Enter, выдели полилинию и нажми «Считать оси».":"Укажи точку вставки на плане. Esc отменяет вставку.");
     }catch(e){status(e.message,true);}
@@ -440,6 +447,7 @@ window.ductTools = (() => {
     if(pending)return;
     if(stage==="node"&&next!=="node")library.leave();
     stage=next;
+    if(window.studioNano)id("body").querySelector(".nano-pick").hidden=!["plan","balance","axon"].includes(stage);
     if(id("section-view"))id("section-view").hidden=stage!=="size";
     dialog.classList.toggle("vent-library-open",stage==="node");
     const drawing=stage==="plan",nodes=stage==="node",scheme=stage==="axon", exchange=stage==="balance";
@@ -726,6 +734,7 @@ window.ductTools = (() => {
       '<p id="vent-status" role="status"></p>'+
       '<footer><button id="vent-next" class="vent-primary">К трассе</button><button id="vent-cancel" title="Снять команду AutoCAD">Снять команду</button><button id="vent-capture">Считать оси</button><button id="vent-apply" class="vent-primary">Построить</button><button id="vent-insert" class="vent-primary">Вставить на план</button></footer>';
     document.body.append(dialog);
+    window.studioNano?.mount(id("body"));
     balance=window.airExchange({id,api,status,utility,number,
       lock(value){pending=value;sync();},
       apply(duct){

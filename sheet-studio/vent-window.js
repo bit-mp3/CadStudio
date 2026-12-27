@@ -4,7 +4,9 @@ const localKey=document.querySelector('meta[name="local-token"]').content;
 let canceling=false;
 
 async function api(path, body) {
+  if(path==="/api/network/solve")body={...body,recover:true};
   const options={headers:{"X-Local-Token":localKey}};
+  if(body!==undefined && window.studioNano?.ticket)options.headers["X-Cad-Selection"]=window.studioNano.ticket;
   if(body!==undefined){
     options.method="POST";
     options.headers["Content-Type"]="application/json";
@@ -15,6 +17,7 @@ async function api(path, body) {
   catch { throw Error("Открой окно «Вентиляция» заново."); }
   const data=await response.json();
   if(!response.ok)throw Object.assign(Error(data.error||"Не удалось выполнить действие."),{code:data.code});
+  if(path==="/api/network/open")window.studioNano?.bind(data,options.headers["X-Cad-Selection"]);
   return data;
 }
 
@@ -41,7 +44,7 @@ if(utilityHost){
   if(window.ductTools || window.openNetwork){
     utilityHost.addEventListener("message",async({data})=>{
       if(data?.action!=="prepare-tool-change")return;
-      const ready=window.openNetwork ? await window.networkCanClose() : await window.ductTools.prepareClose();
+      const ready=!window.studioNano?.busy && (window.openNetwork ? await window.networkCanClose() : await window.ductTools.prepareClose());
       utilityHost.postMessage({action:ready?"tool-change-ready":"tool-change-blocked",request:data.request});
     });
     utilityHost.postMessage({action:"tool-bridge-ready"});
@@ -58,7 +61,13 @@ async function bootUtility(){
   const tool=params.get("tool")||"node";
   const ticket=params.get("ticket");
   const source=ticket?await api("/api/window/source",{ticket}):{};
-  if(window.openNetwork){await window.openNetwork(source);return;}
+  if(window.openNetwork){
+    const opening=window.openNetwork(source);
+    const tools=document.querySelector("#network-root .net-head .net-tools");
+    if(tools)window.studioNano?.mount(tools);
+    await opening;
+    return;
+  }
   const start=()=>window.ductTools.open(tool,source);
   document.getElementById("open-vent").onclick=start;
   start();

@@ -64,8 +64,9 @@ window.openNetwork = async function openNetwork(source) {
   };
   const sync = () => {
     const bad=!session||!result||dirty||busy||loading;
+    window.modelTools?.sync(bad||conflict||window.studioNano?.stale(session),busy||loading);
     for(const k of ["copy","report","spec","insert"])by(k).disabled=bad;
-    by("insert").disabled=bad||!session?.bound||conflict;
+    by("insert").disabled=bad||!session?.bound||conflict||!!window.studioNano?.stale(session);
     by("insert").title=session?.bound?"":tr("Для вставки считайте оси в DWG.");
     for(const k of ["demo","load","capture","close"])by(k).disabled=busy||loading;
     by("form").disabled=busy||loading||!session;
@@ -74,6 +75,7 @@ window.openNetwork = async function openNetwork(source) {
     panel.classList.toggle("net-stale",dirty);
     panel.setAttribute("aria-busy",String(loading||busy));
   };
+  if(window.studioNano)window.addEventListener("cad-selection-change",sync);
   function showDimensions(shape,box,h) {
     by(box).hidden=shape!=="rect"&&shape!=="round";
     by(h).parentElement.hidden=shape!=="rect";
@@ -454,6 +456,7 @@ window.openNetwork = async function openNetwork(source) {
   new ResizeObserver(()=>{
     clearTimeout(resize);resize=setTimeout(()=>{if(result)graph();},100);
   }).observe(by("map"));
+  window.modelTools?.mount("air",open,()=>({token:session.token,settings,rev:revision,digest:result.digest}),display);
   const last=source?.last;
   if(last?.origin==="example")await open(last);
   else if(last?.paths)await open({origin:"selection",last});

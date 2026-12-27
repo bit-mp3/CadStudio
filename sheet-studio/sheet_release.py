@@ -24,6 +24,12 @@ def digest(value):
 
 def identity(doc, session_key):
     path = str(getattr(doc, "FullName", "") or "")
+    if cad.is_nano():
+        try:
+            if int(doc.GetVariable("DWGTITLED"))!=1:
+                path=""
+        except Exception:
+            path=""
     try:
         guid = str(doc.GetVariable("FINGERPRINTGUID")).strip().casefold()
     except Exception:
@@ -40,7 +46,7 @@ def _paper(layout):
                       if tuple(sorted((width, height))) == pair), f"{width:g} × {height:g}")
         device = str(layout.ConfigName or "").strip()
         return dict(width=width, height=height, paper=paper, setup=_plot_settings(layout),
-                    pdf=bool(PLOTTER.fullmatch(device)), plotter=device,
+                    pdf=(device in cad.NANO_PDF if cad.is_nano() else bool(PLOTTER.fullmatch(device))), plotter=device,
                     media=str(getattr(layout, "CanonicalMediaName", "")),
                     rotation=int(layout.PlotRotation))
     except Exception:

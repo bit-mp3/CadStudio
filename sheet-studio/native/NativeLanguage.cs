@@ -24,12 +24,17 @@ namespace CadStudio
 
         internal static NativeLanguage Current()
         {
+            return ForHost(false);
+        }
+
+        internal static NativeLanguage ForHost(bool nano)
+        {
             // The local service replaces this tiny file atomically. Read it when
             // opening a window, never on a background timer or a drawing event.
             try
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "SheetStudio", "language.json");
+                    "SheetStudio", nano ? "nanoCAD" : "", "language.json");
                 if (File.Exists(path))
                     using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
                     {
@@ -92,6 +97,15 @@ namespace CadStudio
         // Entries follow Languages above. The source string is also the fallback.
         private static readonly Dictionary<string, string[]> Messages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            { "Не удалось подключиться к nanoCAD. Запустите обе программы от одного пользователя с одинаковыми правами.", new[] { "Could not connect to nanoCAD. Run both applications as the same user with the same permissions.", "Keine Verbindung zu nanoCAD. Starten Sie beide Programme mit demselben Benutzerkonto und denselben Rechten.", "No se pudo conectar a nanoCAD. Ejecute ambos programas con el mismo usuario y los mismos permisos.",
+                "Connexion à nanoCAD impossible. Lancez les deux applications avec le même compte et les mêmes droits.", "Não foi possível conectar ao nanoCAD. Execute os dois programas com o mesmo usuário e as mesmas permissões.", "无法连接到 nanoCAD。请使用相同的用户和权限运行两个程序。", "nanoCAD से कनेक्ट नहीं हो सका। दोनों ऐप एक ही उपयोगकर्ता और समान अनुमतियों से चलाएँ।",
+                "تعذر الاتصال بـ nanoCAD. شغّل البرنامجين بالحساب نفسه والصلاحيات نفسها.", "nanoCAD এর সঙ্গে সংযোগ করা যায়নি। একই ব্যবহারকারী ও একই অনুমতি দিয়ে উভয় অ্যাপ চালান।", "nanoCAD سے رابطہ نہیں ہو سکا۔ دونوں پروگرام ایک ہی صارف اور یکساں اجازتوں کے ساتھ چلائیں۔" } },
+            { "Откройте один экземпляр nanoCAD с чертежом и повторите запуск палитры.", new[] { "Open one instance of nanoCAD with a drawing and restart the palette.", "Öffnen Sie eine nanoCAD-Instanz mit Zeichnung und starten Sie die Palette erneut.", "Abra una instancia de nanoCAD con un dibujo y vuelva a iniciar la paleta.",
+                "Ouvrez une instance de nanoCAD avec un dessin et relancez la palette.", "Abra uma instância do nanoCAD com um desenho e reinicie a paleta.", "请只在一个 nanoCAD 实例中打开图纸并重新启动面板。", "एक ड्रॉइंग के साथ nanoCAD की एक विंडो खोलें और पैलेट फिर से चलाएँ।",
+                "افتح نسخة واحدة من nanoCAD مع رسم وأعد تشغيل اللوحة.", "একটি অঙ্কনসহ nanoCAD-এর একটি সেশন খুলে প্যালেটটি আবার চালু করুন।", "ایک ڈرائنگ کے ساتھ nanoCAD کی ایک ونڈو کھول کر پیلیٹ دوبارہ چلائیں۔" } },
+            { "Инженерная модель", new[] { "Engineering model", "Fachmodell", "Modelo de instalaciones",
+                "Modèle technique", "Modelo de instalações", "机电模型", "इंजीनियरिंग मॉडल",
+                "النموذج الهندسي", "প্রকৌশল মডেল", "انجینئرنگ ماڈل" } },
             { "Отопление", new[] { "Heating", "Heizung", "Calefacción",
                 "Chauffage", "Aquecimento", "采暖", "हीटिंग",
                 "التدفئة", "উত্তাপন", "حرارت" } },

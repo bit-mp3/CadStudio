@@ -22,6 +22,8 @@ def imports():
     import win32com.client
     import server, room_area, vent_commands, build_ribbon, ribbon_map
     import sheet_excel, sheet_plot, sheet_register, sheet_release
+    import network_model, network_cad, pipe_model, heat_model, service_cad, heat_cad
+    import nano_pick, engineering, coordination, cadbereit, model_store, model_excel
     from pypdf import PdfReader, PdfWriter
     assert PdfReader and PdfWriter and sheet_plot.MAX_PAGES == 100
     assert sys.flags.isolated
@@ -35,6 +37,10 @@ def imports():
             autocad.run_command(cmd["command"],"1")
     assert len(calls)==72 and "_.QUICKCALC\n" in calls and "CADSTUDIOSTAMP\n" in calls
     assert all((server.ROOT / name).is_file() for name,_ in server.ASSETS.values())
+    view=engineering.evaluate(engineering.example())
+    assert len(view["systems"])==4 and len(view["rooms"])==2 and view["totalConflicts"]>0
+    assert model_excel.report(view).startswith(b"PK") and "CS_Version" in cadbereit.source(view)
+    print("Bundled engineering model, calculations, CADBereit and Excel OK")
     print("Isolated runtime and 72 command dispatches to a simulated document OK")
 
 
@@ -101,6 +107,7 @@ def verify(bundle):
                     time.sleep(.1)
             else:raise RuntimeError("No health response")
             assert health["version"]==root.getroot().get("AppVersion") and health["ownerPid"] == owner.pid
+            assert health.get("cadHost")=="autocad"
             body=urlopen(url+"/",timeout=3).read().decode()
             key=re.search(r'<meta name="local-token" content="([^"]+)"',body)[1]
             for resource in re.findall(r'(?:src|href)="(/[^"]+)"',body):
@@ -127,6 +134,16 @@ def verify(bundle):
             assert api("/api/state")["stamp"]["fields"]["title"]=="QA"
             assert health.get("ventBlocks") and health.get("ventCheck")
             assert b'vent-check.js' in urlopen(url+"/utility?tool=check",timeout=5).read()
+            for tool in ("model","network","water","drain","heat"):
+                page=urlopen(url+"/utility?host=1&tool="+tool,timeout=5).read().decode()
+                assert "model-add.js" in page and "nano.js" not in page
+                for resource in re.findall(r'(?:src|href)="(/[^"]+)"',page):
+                    assert urlopen(url+resource,timeout=3).status==200
+            preview=api("/api/model/preview",{"operation":"example"})
+            project=api("/api/model/commit",dict(ticket=preview["ticket"],confirm=True))
+            assert project["rev"]==1 and len(project["view"]["systems"])==4
+            assert len(api("/api/model/list",{})["rows"])==1
+            print("Packaged tool assets, project preview and persisted version OK")
             assert len(api("/api/ventilation/designs",{"kind":"unit","style":"tgv"})["designs"])==5
             assembly=api("/api/ventilation/symbol",{"kind":"assembly","style":"tgv","endDesigns":{"0":2,"1":4}})
             assert len(assembly["grilles"])==3

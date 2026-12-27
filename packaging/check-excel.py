@@ -13,6 +13,8 @@ import pipe_model
 import service_excel
 import heat_model
 import heat_excel
+import engineering as building
+import model_excel
 
 
 def engineering(excel,folder):
@@ -79,6 +81,26 @@ def engineering(excel,folder):
     finally:
         book.Close(False)
     print("Excel verified 6 heating sheets, numeric device counts, loads, sills, branch flows and text safety")
+    project=building.example()
+    project["items"][0]["label"]="=TEST"
+    model=building.evaluate(project)
+    filename=Path(folder).resolve()/"model.xlsx"
+    filename.write_bytes(model_excel.report(model))
+    book=excel.Workbooks.Open(str(filename),UpdateLinks=0,ReadOnly=True,AddToMru=False,CorruptLoad=0)
+    try:
+        assert book.Worksheets.Count==7
+        assert book.Worksheets(1).Range("B2").Value2=="=TEST" and not book.Worksheets(1).Range("B2").HasFormula
+        assert abs(excel.WorksheetFunction.Sum(book.Worksheets(1).Range("F2:F5"))-model["total"]["length"])<.00001
+        assert book.Worksheets(2).UsedRange.Rows.Count==1+len(model["materials"])
+        assert book.Worksheets(3).UsedRange.Rows.Count==1+len(model["routes"])
+        assert excel.WorksheetFunction.Sum(book.Worksheets(4).Range("E2:E3"))==40
+        assert excel.WorksheetFunction.Sum(book.Worksheets(4).Range("M2:M3"))==model["total"]["sections"]
+        assert book.Worksheets(5).Range("C2").Value2=="S4.R1"
+        assert abs(book.Worksheets(6).Range("E2").Value2-model["conflicts"][0]["gap"])<.00001
+        assert book.Worksheets(7).Range("C2").Value2==model["title"]
+    finally:
+        book.Close(False)
+    print("Excel verified 7 model sheets, route lengths, thermal totals, links and clearances")
 
 
 def check(root):

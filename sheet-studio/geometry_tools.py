@@ -1,6 +1,7 @@
 """Apply geometry tools to the current AutoCAD selection without CAD prompts."""
 
 import math
+import autocad
 import re
 from collections import Counter
 
@@ -44,6 +45,8 @@ PIVOTS = {
 
 def select_preserving_pickfirst(doc, group, *args):
     """AutoCAD 2027 drops the implied selection on SelectionSet.Select."""
+    if autocad.is_nano():
+        raise CadError("В nanoCAD считайте объекты напрямую из модели.")
     send = getattr(doc, "SendCommand", None)
     if not callable(send):
         return group.Select(*args)
@@ -73,7 +76,7 @@ def checked_selection(doc, expected, handles=None):
         raise CadError("Текущий чертёж сменился. Считай выделение заново.")
     space = doc.ActiveLayout.Block if doc.GetVariable("CVPORT") == 1 else doc.ModelSpace
     owner = space.ObjectID
-    picked = doc.PickfirstSelectionSet
+    picked = autocad.selection(doc)
     selected = []
     for index in range(picked.Count):
         item = picked.Item(index)

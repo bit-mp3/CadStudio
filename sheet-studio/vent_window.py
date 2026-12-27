@@ -10,6 +10,7 @@ from urllib.parse import urlsplit, parse_qs
 from server import Handler, Storage, LocalApp, Studio, UTILITIES, open_window, utility_page
 from workspace import Workspace
 from network_store import Networks
+from model_store import Models, ACTIONS
 
 
 class VentSession:
@@ -19,6 +20,7 @@ class VentSession:
         self.language_store = Storage(data_path or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "SheetStudio")
         self.workspace = Workspace(self.language_store)
         self.networks = Networks(self.language_store)
+        self.models = Models(self.language_store)
         self.host = "%s:%s" % address
         self.origin = "http://" + self.host
         self.key = secrets.token_urlsafe(32)
@@ -37,7 +39,8 @@ class VentHandler(Handler):
         if path in {"/api/language","/language.js","/language.css","/health","/utility","/api/cad","/api/pulse","/ventilation.js","/vent-blocks.js","/vent-blocks.css","/vent-axon.js",
                     "/vent-check.css","/vent-check.js","/vent-axon.css","/vent-window.js","/style.css","/ventilation.css","/favicon.ico",
                     "/room-area.js","/room-area.css","/air-exchange.js","/air-exchange.css","/network.js","/network.css",
-                    "/services.js","/services.css","/heat.js","/heat.css"}:
+                    "/services.js","/services.css","/heat.js","/heat.css",
+                    "/model.js","/model.css","/model-add.js","/model-add.css","/model-scene.js"}:
             return super().do_GET()
         return self.send_json({},404)
 
@@ -49,7 +52,8 @@ class VentHandler(Handler):
                                                                "living-area","axon-read", "axon-preview", "axon-insert")} | {
                 "/api/cad/cancel","/api/room/read","/api/room/preview","/api/room/insert",
                 "/api/language","/api/window/utility","/api/window/source",
-                "/api/network/open","/api/network/solve","/api/network/copy","/api/network/insert","/api/network/xlsx"}:
+                "/api/network/open","/api/network/solve","/api/network/copy","/api/network/insert","/api/network/xlsx",
+                "/api/network/recent"} | {"/api/model/"+k for k in ACTIONS}:
             return self.send_json({}, 404)
         return super().do_POST()
 

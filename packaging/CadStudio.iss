@@ -1,7 +1,7 @@
 ﻿#ifndef Bundle
   #error Specify /DBundle=path to the staged CadStudio.bundle
 #endif
-#define Version "2.3.0"
+#define Version "3.0.0"
 #define Marker(str Path) Local[0] = FileOpen(Path), Local[1] = FileRead(Local[0]), FileClose(Local[0]), Local[1]
 #define ModuleVersion(str Id) Marker(Bundle + "\Contents\modules\" + Id + ".version")
 #if Marker(Bundle + "\CadStudio.version") != Version
@@ -22,7 +22,7 @@ DefaultDirName={code:InstallFolder}
 OutputBaseFilename=CadStudio-Setup-x64
 VersionInfoVersion={#Version}.0
 VersionInfoProductName=CadStudio
-VersionInfoDescription=CadStudio for AutoCAD
+VersionInfoDescription=CadStudio for AutoCAD and nanoCAD
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -56,27 +56,27 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 [Messages]
-ru.ReadyLabel1=CadStudio {#Version} для AutoCAD под Windows x64
-en.ReadyLabel1=CadStudio {#Version} for AutoCAD on Windows x64
-de.ReadyLabel1=CadStudio {#Version} für AutoCAD unter Windows x64
-es.ReadyLabel1=CadStudio {#Version} para AutoCAD en Windows x64
-fr.ReadyLabel1=CadStudio {#Version} pour AutoCAD sous Windows x64
-pt.ReadyLabel1=CadStudio {#Version} para AutoCAD no Windows x64
-ar.ReadyLabel1=CadStudio {#Version} لبرنامج AutoCAD على Windows x64
-ru.ReadyLabel2a=Сохраните чертежи и закройте AutoCAD. Установщик скопирует файлы для версий с 2007 по 2027 год. До 2012 года нужна ручная загрузка через APPLOAD.
-en.ReadyLabel2a=Save your drawings and close AutoCAD. Setup will copy the files for AutoCAD 2007 to 2027. Versions before 2012 require manual loading with APPLOAD.
-de.ReadyLabel2a=Speichern Sie die Zeichnungen und schließen Sie AutoCAD. Das Setup kopiert die Dateien für AutoCAD 2007 bis 2027. In Versionen vor 2012 laden Sie das Modul manuell über APPLOAD.
-es.ReadyLabel2a=Guarde los dibujos y cierre AutoCAD. Se copiarán los archivos de AutoCAD 2007 a 2027. Las versiones anteriores a 2012 requieren la carga manual con APPLOAD.
-fr.ReadyLabel2a=Enregistrez vos dessins et fermez AutoCAD. Les fichiers pour AutoCAD de 2007 à 2027 seront copiés. Avant 2012, utilisez APPLOAD pour le chargement manuel.
-pt.ReadyLabel2a=Salve os desenhos e feche o AutoCAD. O instalador copiará os arquivos para o AutoCAD de 2007 a 2027. Antes da versão 2012, use APPLOAD para o carregamento manual.
-ar.ReadyLabel2a=احفظ الرسومات وأغلق AutoCAD. سينسخ برنامج التثبيت ملفات الإصدارات من 2007 إلى 2027. للإصدارات السابقة لعام 2012 حمّل الإضافة يدويا باستخدام APPLOAD.
-ru.FinishedLabel=Откройте DWG в AutoCAD. Найдите вкладку «Чертежи» или введите CADSTUDIOPALETTE. В AutoCAD с 2007 по 2011 год сначала загрузите Start.lsp через APPLOAD. Папку с файлом можно открыть из меню «Пуск».
-en.FinishedLabel=Open a DWG in AutoCAD and run CADSTUDIOPALETTE. In versions 2007 to 2011, first load Start.lsp with APPLOAD. Open the file location from the Start menu.
-de.FinishedLabel=Öffnen Sie eine DWG in AutoCAD und geben Sie CADSTUDIOPALETTE ein. Laden Sie in den Versionen 2007 bis 2011 zuerst Start.lsp über APPLOAD. Den Ordner finden Sie im Startmenü.
-es.FinishedLabel=Abra un DWG en AutoCAD y ejecute CADSTUDIOPALETTE. De 2007 a 2011, cargue primero Start.lsp con APPLOAD. Abra la carpeta desde el menú Inicio.
-fr.FinishedLabel=Ouvrez un fichier DWG dans AutoCAD et lancez CADSTUDIOPALETTE. Pour les versions 2007 à 2011, chargez d’abord Start.lsp avec APPLOAD. Le dossier est accessible depuis le menu Démarrer.
-pt.FinishedLabel=Abra um DWG no AutoCAD e digite CADSTUDIOPALETTE. De 2007 a 2011, carregue primeiro Start.lsp com APPLOAD. Abra a pasta pelo menu Iniciar.
-ar.FinishedLabel=افتح ملف DWG في AutoCAD ثم نفّذ CADSTUDIOPALETTE. في الإصدارات من 2007 إلى 2011 حمّل Start.lsp أولا باستخدام APPLOAD. يمكنك فتح المجلد من قائمة ابدأ.
+ru.ReadyLabel1=CadStudio {#Version} для AutoCAD + nanoCAD 25 под Windows x64
+en.ReadyLabel1=CadStudio {#Version} for AutoCAD + nanoCAD 25 on Windows x64
+de.ReadyLabel1=CadStudio {#Version} für AutoCAD + nanoCAD 25 unter Windows x64
+es.ReadyLabel1=CadStudio {#Version} para AutoCAD + nanoCAD 25 en Windows x64
+fr.ReadyLabel1=CadStudio {#Version} pour AutoCAD + nanoCAD 25 sous Windows x64
+pt.ReadyLabel1=CadStudio {#Version} para AutoCAD + nanoCAD 25 no Windows x64
+ar.ReadyLabel1=CadStudio {#Version} لبرنامج AutoCAD + nanoCAD 25 على Windows x64
+ru.ReadyLabel2a=Закройте AutoCAD, nanoCAD и палитру. Установщик добавит файлы для AutoCAD 2007-2027 и отдельную палитру для nanoCAD 25. Для неё нужны .NET Framework 4.8 и WebView2.
+en.ReadyLabel2a=Close AutoCAD, nanoCAD and the palette. Setup includes AutoCAD 2007-2027 tools and a separate palette for nanoCAD 25. The latter requires .NET Framework 4.8 and WebView2.
+de.ReadyLabel2a=Schließen Sie AutoCAD, nanoCAD und die Palette. Die Installation enthält Werkzeuge für AutoCAD 2007-2027 und eine Palette für nanoCAD 25. Diese benötigt .NET Framework 4.8 und WebView2.
+es.ReadyLabel2a=Cierre AutoCAD, nanoCAD y la paleta. Se incluyen herramientas para AutoCAD 2007-2027 y una paleta para nanoCAD 25. Esta requiere .NET Framework 4.8 y WebView2.
+fr.ReadyLabel2a=Fermez AutoCAD, nanoCAD et la palette. Le programme installe les outils pour AutoCAD 2007-2027 et une palette pour nanoCAD 25. Celle-ci nécessite .NET Framework 4.8 et WebView2.
+pt.ReadyLabel2a=Feche o AutoCAD, o nanoCAD e a paleta. A instalação inclui ferramentas para AutoCAD 2007-2027 e uma paleta para nanoCAD 25. Ela requer .NET Framework 4.8 e WebView2.
+ar.ReadyLabel2a=أغلق AutoCAD وnanoCAD واللوحة. يتضمن التثبيت أدوات AutoCAD 2007-2027 ولوحة منفصلة لـ nanoCAD 25. تتطلب اللوحة .NET Framework 4.8 وWebView2.
+ru.FinishedLabel=Откройте DWG. В nanoCAD 25 выберите в меню «Пуск» ярлык «CadStudio nanoCAD». В AutoCAD введите CADSTUDIOPALETTE. В версиях 2007-2011 сначала загрузите Start.lsp через APPLOAD.
+en.FinishedLabel=Open a DWG. For nanoCAD 25, launch CadStudio nanoCAD from Start. For AutoCAD, enter CADSTUDIOPALETTE. In versions 2007-2011, first load Start.lsp with APPLOAD.
+de.FinishedLabel=Öffnen Sie eine DWG. Starten Sie für nanoCAD 25 im Startmenü CadStudio nanoCAD. In AutoCAD geben Sie CADSTUDIOPALETTE ein. Vor 2012 laden Sie zuerst Start.lsp über APPLOAD.
+es.FinishedLabel=Abra un DWG. Para nanoCAD 25, inicie CadStudio nanoCAD desde Inicio. En AutoCAD, ejecute CADSTUDIOPALETTE. En versiones anteriores a 2012, cargue primero Start.lsp con APPLOAD.
+fr.FinishedLabel=Ouvrez un DWG. Pour nanoCAD 25, lancez CadStudio nanoCAD depuis le menu Démarrer. Dans AutoCAD, saisissez CADSTUDIOPALETTE. Avant 2012, chargez d’abord Start.lsp avec APPLOAD.
+pt.FinishedLabel=Abra um DWG. Para o nanoCAD 25, abra CadStudio nanoCAD pelo menu Iniciar. No AutoCAD, digite CADSTUDIOPALETTE. Antes de 2012, carregue primeiro Start.lsp com APPLOAD.
+ar.FinishedLabel=افتح ملف DWG. عند استخدام nanoCAD 25 شغّل CadStudio nanoCAD من قائمة ابدأ. في AutoCAD أدخل CADSTUDIOPALETTE. قبل إصدار 2012 حمّل Start.lsp أولاً باستخدام APPLOAD.
 [CustomMessages]
 ru.CenterTitle=Центр обновлений
 en.CenterTitle=Update center
@@ -120,13 +120,13 @@ es.AutodeskFolder=La extensión requiere la carpeta predeterminada de Autodesk.
 fr.AutodeskFolder=Le module nécessite le dossier Autodesk par défaut.
 pt.AutodeskFolder=A extensão requer a pasta padrão da Autodesk.
 ar.AutodeskFolder=تتطلب الإضافة مجلد Autodesk الافتراضي.
-ru.CloseAutoCAD=Сохраните чертежи и закройте AutoCAD.
-en.CloseAutoCAD=Save your drawings and close AutoCAD.
-de.CloseAutoCAD=Speichern Sie die Zeichnungen und schließen Sie AutoCAD.
-es.CloseAutoCAD=Guarde los dibujos y cierre AutoCAD.
-fr.CloseAutoCAD=Enregistrez vos dessins et fermez AutoCAD.
-pt.CloseAutoCAD=Salve os desenhos e feche o AutoCAD.
-ar.CloseAutoCAD=احفظ الرسومات وأغلق AutoCAD.
+ru.CloseAutoCAD=Сохраните чертежи и закройте AutoCAD, nanoCAD и палитру CadStudio.
+en.CloseAutoCAD=Save your drawings and close AutoCAD, nanoCAD and the CadStudio palette.
+de.CloseAutoCAD=Speichern Sie die Zeichnungen und schließen Sie AutoCAD, nanoCAD und die CadStudio-Palette.
+es.CloseAutoCAD=Guarde los dibujos y cierre AutoCAD, nanoCAD y la paleta de CadStudio.
+fr.CloseAutoCAD=Enregistrez vos dessins et fermez AutoCAD, nanoCAD et la palette CadStudio.
+pt.CloseAutoCAD=Salve os desenhos e feche o AutoCAD, o nanoCAD e a paleta do CadStudio.
+ar.CloseAutoCAD=احفظ الرسومات وأغلق AutoCAD وnanoCAD ولوحة CadStudio.
 ru.WebViewNeeded=Установите Microsoft Edge WebView2 Runtime с сайта Microsoft и повторите установку.
 en.WebViewNeeded=Install Microsoft Edge WebView2 Runtime from Microsoft and try again.
 de.WebViewNeeded=Installieren Sie die Microsoft Edge WebView2 Runtime von Microsoft und versuchen Sie es erneut.
@@ -174,6 +174,7 @@ Source: "{#Bundle}\*"; DestDir: "{app}"; Excludes: "\CadStudio.version,\Contents
 Source: "{#Bundle}\Contents\modules\*.version"; DestDir: "{app}\Contents\modules"; Flags: ignoreversion
 Source: "{#Bundle}\CadStudio.version"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
+Name: "{commonprograms}\CadStudio\CadStudio nanoCAD"; Filename: "{app}\Contents\compat\CadStudio.Window.exe"; Parameters: "--nanocad"; Check: IsAdminInstallMode
 Name: "{commonprograms}\CadStudio\CadStudio {cm:CenterTitle}"; Filename: "{app}\Contents\tray\CadStudio.Tray.exe"; Parameters: "--show"; Check: IsAdminInstallMode
 Name: "{commonprograms}\CadStudio\{cm:LegacyFolder}"; Filename: "{app}\Contents\legacy"; Check: IsAdminInstallMode
 [Code]
@@ -203,10 +204,10 @@ begin
   try
     locator := CreateOleObject('WbemScripting.SWbemLocator');
     wmi := locator.ConnectServer('.', 'root\CIMV2');
-    procs := wmi.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name="acad.exe"');
+    procs := wmi.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name="acad.exe" OR Name="nCad.exe" OR Name="CadStudio.Window.exe"');
     Result := procs.Count > 0;
   except
-    Log('Could not query AutoCAD. Operation blocked.');
+    Log('Could not query active CAD applications. Operation blocked.');
   end;
 end;
 

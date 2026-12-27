@@ -183,7 +183,7 @@ internal sealed class ToolDialog : Window
     internal static bool IsCompanion(string name) => name is "room" or "check";
 
     internal static bool IsUtility(string name) =>
-        IsCompanion(name) || name is "balance" or "size" or "route" or "node" or "label" or "axon" or "network" or "water" or "drain" or "heat";
+        IsCompanion(name) || name is "balance" or "size" or "route" or "node" or "label" or "axon" or "network" or "water" or "drain" or "heat" or "model";
 
     internal static ToolPresentation? Presentation(string name) => name switch
     {
@@ -196,6 +196,7 @@ internal sealed class ToolDialog : Window
         "water" => new("Водоснабжение", 1130, 810),
         "drain" => new("Канализация", 1130, 810),
         "heat" => new("Отопление", 1130, 810),
+        "model" => new("Инженерная модель", 1180, 820),
         "room" => new("Площадь комнаты", 540, 730),
         "check" => new("Проверка трасс", 560, 760),
         "balance" or "size" or "route" or "node" or "label" => new("Вентиляция", 520, 800),

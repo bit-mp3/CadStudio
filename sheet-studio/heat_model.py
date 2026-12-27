@@ -210,23 +210,24 @@ def hydraulics(room,power,s):
     mass=power/(s["cp"]*(s["supply"]-s["returnT"]))
     volume=mass/s["rho"]
     diameter=pipes.optional(room["d"],"Внутренний диаметр, мм",3,3000)
+    zeta=pipes.optional(room["zeta"],"Сумма местных сопротивлений",0,10000)
+    if not volume:
+        # Keep entered lengths in inputs. Do not select or order a pipe for zero load.
+        return dict(active=False,flow=0.,mass=0.,diameter=None,length=0.,velocity=0.,over=False,
+                    linear=0.,local=0.,loss=0.,valve=0.,zeta=zeta,incomplete=False)
     if diameter is None:
         desired=1000*math.sqrt(4*volume/(math.pi*s["limit"]))
         diameter=next((d for d in s["diameters"] if d>=desired),s["diameters"][-1])
-    zeta=pipes.optional(room["zeta"],"Сумма местных сопротивлений",0,10000)
     d=diameter/1000
     length=room["supplyM"]+room["returnM"]
     velocity=volume/(math.pi*d**2/4)
-    if volume>0:
-        flow=n.friction(volume,math.pi*d**2/4,d,length or 1,s["rho"],s["viscosity"]*.001,s["roughness"]*.001,zeta or 0)
-        linear=flow["rate"]*length
-        local=flow["local"]
-    else:
-        linear=local=0
-    return dict(flow=volume*3.6e6,mass=mass*3600,diameter=diameter,length=length,
+    flow=n.friction(volume,math.pi*d**2/4,d,length or 1,s["rho"],s["viscosity"]*.001,s["roughness"]*.001,zeta or 0)
+    linear=flow["rate"]*length
+    local=flow["local"]
+    return dict(active=True,flow=volume*3.6e6,mass=mass*3600,diameter=diameter,length=length,
                 velocity=velocity,over=velocity>s["limit"]+1e-8,linear=linear/1000,local=local/1000,
-                loss=(linear+local)/1000+room["valve"] if volume else 0,valve=room["valve"] if volume else 0,zeta=zeta,
-                incomplete=power>0 and (not room["returnM"] or not room["supplyM"] or zeta is None))
+                loss=(linear+local)/1000+room["valve"],valve=room["valve"],zeta=zeta,
+                incomplete=not room["returnM"] or not room["supplyM"] or zeta is None)
 
 
 def measure_room(geometry,data):
@@ -336,6 +337,8 @@ def room_load(geometry,raw,s,index):
         warnings.append("Не все высоты подоконников заданы. Проверьте зазоры под окнами.")
     if circuit["over"]:
         warnings.append("Превышено заданное ограничение скорости.")
+    if not circuit["active"] and (data["supplyM"] or data["returnM"]):
+        warnings.append("Нет нагрузки. Подводки не включены в спецификацию. Введённые длины сохранены.")
     if circuit["incomplete"]:
         warnings.append("Укажите длины подачи, обратки и сумму местных сопротивлений.")
     output=sum(item["output"] for item in devices)

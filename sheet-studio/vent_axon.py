@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 
+import autocad
 import ventilation
 import vent_commands
 from autocad import CadError
@@ -169,5 +170,12 @@ def insert(raw):
         shape = _view(raw,doc)
         if shape["digest"] != raw.get("digest"):
             raise CadError("Параметры схемы изменились. Обнови предпросмотр перед вставкой.")
+        if autocad.is_nano():
+            def recheck():
+                if _view(raw,doc)["digest"]!=shape["digest"]:
+                    raise CadError("План изменился. Обновите предпросмотр перед вставкой.")
+            handle=vent_commands.nano_insert(doc,expected,raw.get("air","exhaust"),
+                                            shape["angle"],shape=shape,verify=recheck)
+            return {"started":True,"handle":handle,"stats":shape["stats"]}
         vent_commands.queue_shape(doc,expected,shape, raw.get("air", "exhaust"))
         return {"started":True, "stats":shape["stats"]}

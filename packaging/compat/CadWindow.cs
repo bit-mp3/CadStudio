@@ -1,4 +1,4 @@
-// Window owned by AutoCAD for releases that cannot load our managed palette.
+// Window owned by nanoCAD or by AutoCAD releases without a managed palette.
 // Uses the same local editor, the same WebView2 runtime and the COM drawing path.
 using System;
 using System.Collections.Generic;
@@ -15,15 +15,16 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("3.0.0.0")]
 [assembly: System.Reflection.AssemblyProduct("CadStudio")]
-[assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD")]
+[assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD and nanoCAD")]
 
 internal sealed class CadWindow : Form
 {
-    const string Origin = "http://127.0.0.1:8766";
-    const string Root = Origin + "/?compact=1&host=1";
-    const string Dialog = Root + "&dialog=1";
+    static bool nano;
+    static string Origin { get { return nano ? "http://127.0.0.1:8767" : "http://127.0.0.1:8766"; } }
+    static string Root { get { return Origin + "/?compact=1&host=1"; } }
+    static string Dialog { get { return Root + "&dialog=1"; } }
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 4096, RecursionLimit = 12 };
     static readonly Dictionary<string, CadWindow> Windows = new Dictionary<string, CadWindow>();
     static int processId;
@@ -48,7 +49,7 @@ internal sealed class CadWindow : Form
             case "stamp": return Dialog + "&view=frames&tab=stamp";
             case "book": return Dialog + "&view=book";
             case "release": return Dialog + "&view=release";
-            case "room": case "check": case "size": case "node": case "balance": case "route": case "label": case "axon": case "network": case "water": case "drain": case "heat":
+            case "room": case "check": case "size": case "node": case "balance": case "route": case "label": case "axon": case "network": case "water": case "drain": case "heat": case "model":
                 return Origin + "/utility?host=1&tool=" + tool;
             case "CSTMULTIROTATE": case "CSTMULTISCALE": case "CSTMULTIMIRROR": case "CSTMULTIOFFSET":
             case "CSTSETZ": case "CADSTUDIOLENGTH": case "CSTTOTALAREA":
@@ -69,17 +70,22 @@ internal sealed class CadWindow : Form
             using (var response = await responseTask)
             using (var reader = new StreamReader(response.GetResponseStream())) {
                 var data = Json.Deserialize<Dictionary<string, object>>(await reader.ReadToEndAsync());
-                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "2.3.0"
+                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "3.0.0"
+                    && (string)data["cadHost"] == (nano ? "nanocad" : "autocad")
                     && Convert.ToInt32(data["ownerPid"]) == processId;
             }
         } catch (WebException) { return false; }
+        catch (KeyNotFoundException) { return false; }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
     }
 
     static ProcessStartInfo ServerStart(int pid)
     {
         string app = Path.Combine(Folder, "app");
         return new ProcessStartInfo(Path.Combine(Folder, "runtime", "pythonw.exe"),
-            "-B \"" + Path.Combine(app, "server.py") + "\" --port 8766 --owner-pid " +
+            "-B \"" + Path.Combine(app, "server.py") + "\"" +
+            (nano ? " --host-cad nanocad --port 8767" : " --port 8766") + " --owner-pid " +
             pid.ToString(CultureInfo.InvariantCulture)) {
                 WorkingDirectory = app, UseShellExecute = false, CreateNoWindow = true
             };
@@ -94,7 +100,8 @@ internal sealed class CadWindow : Form
                 if (await IsReady()) return;
             }
         }
-        throw new InvalidOperationException(NativeLanguage.Current().Text("Не удалось подключиться к редактору. Проверьте, открыт ли только один экземпляр AutoCAD и свободен ли порт 8766."));
+        string failed = NativeLanguage.ForHost(nano).Text("Не удалось подключиться к редактору. Проверьте, открыт ли только один экземпляр AutoCAD и свободен ли порт 8766.");
+        throw new InvalidOperationException(nano ? failed.Replace("AutoCAD","nanoCAD").Replace("8766","8767") : failed);
     }
 
     readonly WebView2 web = new WebView2();
@@ -119,6 +126,7 @@ internal sealed class CadWindow : Form
             case "water": Text = "Водоснабжение"; size = new Size(1130, 810); break;
             case "drain": Text = "Канализация"; size = new Size(1130, 810); break;
             case "heat": Text = "Отопление"; size = new Size(1130, 810); break;
+            case "model": Text = "Инженерная модель"; size = new Size(1180, 820); break;
             case "room": Text = "Площадь комнаты"; size = new Size(540, 730); break;
             case "check": Text = "Проверка трасс"; size = new Size(560, 760); break;
             case "CSTMULTIROTATE": Text = "Мультиповорот"; break;
@@ -134,7 +142,8 @@ internal sealed class CadWindow : Form
                 }
                 break;
         }
-        Text = NativeLanguage.Current().Text(Text);
+        Text = NativeLanguage.ForHost(nano).Text(Text);
+        if (nano) Text += " · nanoCAD";
         ShowInTaskbar = false;
         FormBorderStyle = FormBorderStyle.SizableToolWindow;
         StartPosition = FormStartPosition.Manual;
@@ -149,7 +158,7 @@ internal sealed class CadWindow : Form
         web.Dock = DockStyle.Fill;
         web.CreationProperties = new CoreWebView2CreationProperties {
             UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                          "SheetStudio", "WebView2-Compat")
+                                          "SheetStudio", nano ? "WebView2-nanoCAD" : "WebView2-Compat")
         };
         Controls.Add(web);
         timeout.Tick += delegate { timeout.Stop(); saving = false; };
@@ -218,7 +227,7 @@ internal sealed class CadWindow : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (ready && !saved && (target == "frames" || target == "stamp" || target == "balance" || target == "release" ||
-            target == "route" || target == "label" || target == "size" || target == "node" || target == "axon" || target == "network" || target == "water" || target == "drain" || target == "heat") &&
+            target == "route" || target == "label" || target == "size" || target == "node" || target == "axon" || target == "network" || target == "water" || target == "drain" || target == "heat" || target == "model") &&
             e.CloseReason == CloseReason.UserClosing) {
             e.Cancel = true;
             if (!saving) {
@@ -253,7 +262,7 @@ internal sealed class CadWindow : Form
     static bool Check()
     {
         foreach (string tool in new [] { "palette", "frames", "stamp", "book", "release", "room", "check", "size", "node",
-            "balance", "route", "label", "axon", "network", "water", "drain", "heat", "CSTMULTIROTATE", "CSTMULTISCALE", "CSTMULTIMIRROR",
+            "balance", "route", "label", "axon", "network", "water", "drain", "heat", "model", "CSTMULTIROTATE", "CSTMULTISCALE", "CSTMULTIMIRROR",
             "CSTMULTIOFFSET", "CSTSETZ", "CADSTUDIOLENGTH", "CSTTOTALAREA" }) {
             string url = Route(tool);
             if (url == null || new Uri(url).GetLeftPart(UriPartial.Authority) != Origin) return false;
@@ -261,16 +270,48 @@ internal sealed class CadWindow : Form
         if (NativeLanguage.Parse("{\"language\":\"de\"}").Text("Штампы") != "Schriftfelder" ||
             NativeLanguage.Parse("{bad").Text("Чертежи") != "Чертежи") return false;
         var launch = ServerStart(123);
-        return Route("check") == Origin + "/utility?host=1&tool=check" &&
+        bool ok = Route("check") == Origin + "/utility?host=1&tool=check" &&
             Route("unknown") == null && File.Exists(launch.FileName) &&
             File.Exists(Path.Combine(launch.WorkingDirectory, "server.py")) &&
             launch.Arguments.EndsWith("--port 8766 --owner-pid 123");
+        nano = true;
+        return ok && Origin == "http://127.0.0.1:8767" &&
+            Route("palette").StartsWith(Origin + "/?compact=1") &&
+            Route("water") == Origin + "/utility?host=1&tool=water" &&
+            ServerStart(124).Arguments.EndsWith("--host-cad nanocad --port 8767 --owner-pid 124");
+    }
+
+    static IntPtr FindNano()
+    {
+        Process[] hosts = null;
+        try {
+            hosts = Process.GetProcessesByName("nCad");
+            if (hosts.Length != 1 || hosts[0].HasExited) return IntPtr.Zero;
+            return hosts[0].MainWindowHandle;
+        } catch (InvalidOperationException) { return IntPtr.Zero; }
+        finally { if (hosts != null) foreach (Process item in hosts) item.Dispose(); }
     }
 
     [STAThread]
     static int Main(string[] args)
     {
         if (args.Length == 1 && args[0] == "--check") return Check() ? 0 : 1;
+        if (args.Length == 1 && args[0] == "--nanocad") {
+            nano = true;
+            IntPtr frame;
+            try { frame = FindNano(); }
+            catch (Exception) {
+                MessageBox.Show(NativeLanguage.ForHost(true).Text("Не удалось подключиться к nanoCAD. Запустите обе программы от одного пользователя с одинаковыми правами."),
+                                "CadStudio", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 3;
+            }
+            if (frame == IntPtr.Zero) {
+                MessageBox.Show(NativeLanguage.ForHost(true).Text("Откройте один экземпляр nanoCAD с чертежом и повторите запуск палитры."),
+                                "CadStudio", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return 3;
+            }
+            args = new [] {frame.ToInt64().ToString(CultureInfo.InvariantCulture), "palette"};
+        }
         long handle;
         if (args.Length != 2 || !long.TryParse(args[0], out handle) || handle == 0 || Route(args[1]) == null)
             return 2;
@@ -278,18 +319,36 @@ internal sealed class CadWindow : Form
         if (GetWindowThreadProcessId(acad.Handle, out processId) == 0) return 3;
         try {
             using (var host = Process.GetProcessById(processId)) {
-                if (!string.Equals(host.ProcessName, "acad", StringComparison.OrdinalIgnoreCase)) return 4;
-                SetProcessDPIAware();
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-                var follow = new Timer { Interval = 1500 };
-                follow.Tick += delegate { if (host.HasExited) Application.ExitThread(); };
-                follow.Start();
-                Open(args[1]);
-                Application.Run();
-                follow.Dispose();
+                if (!string.Equals(host.ProcessName, nano ? "nCad" : "acad", StringComparison.OrdinalIgnoreCase)) return 4;
+                // A second use of the nanoCAD shortcut raises the existing palette, even
+                // when only one of its child tools remains open. Scope by Windows session and host.
+                bool first = true;
+                using (var signal = !nano ? null : new System.Threading.EventWaitHandle(false,
+                    System.Threading.EventResetMode.AutoReset, @"Local\CadStudio.Nano." +
+                    processId.ToString(CultureInfo.InvariantCulture), out first))
+                {
+                    if (!first) { signal.Set(); return 0; }
+                    SetProcessDPIAware();
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    using (var follow = new Timer { Interval = nano ? 400 : 1500 })
+                    {
+                        follow.Tick += delegate {
+                            if (host.HasExited) Application.ExitThread();
+                            else if (signal != null && signal.WaitOne(0)) Open("palette");
+                        };
+                        follow.Start();
+                        Open(args[1]);
+                        Application.Run();
+                    }
+                }
             }
-        } catch (Exception) { return 5; }
+        } catch (Exception) {
+            if (nano)
+                MessageBox.Show(NativeLanguage.ForHost(true).Text("Не удалось подключиться к nanoCAD. Запустите обе программы от одного пользователя с одинаковыми правами."),
+                                "CadStudio", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 5;
+        }
         return 0;
     }
 }

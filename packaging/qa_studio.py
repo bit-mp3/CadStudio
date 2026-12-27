@@ -21,14 +21,38 @@ class DemoHandler(server.Handler):
             "/api/release/list", "/api/release/preview", "/api/release/import", "/api/release/export",
             "/api/release/register-preview", "/api/release/locate", "/api/release/print",
             "/api/release/cancel", "/api/release/progress", "/api/release/accept",
-            "/api/network/open", "/api/network/solve", "/api/network/copy", "/api/network/xlsx",
-            "/api/ventilation/axon-preview",
+            "/api/network/open", "/api/network/solve", "/api/network/copy", "/api/network/xlsx","/api/network/recent",
+            "/api/ventilation/axon-preview","/api/nano/select","/api/selection","/api/room/read","/api/room/preview",
+            "/api/ventilation/preview","/api/ventilation/symbol",
             "/api/ventilation/balance", "/api/ventilation/balance-save", "/api/ventilation/balance-open",
             "/api/ventilation/balance-recent", "/api/ventilation/balance-import",
             "/api/ventilation/designs", "/api/ventilation/blocks", "/api/ventilation/context",
-        }:
+        } | {"/api/model/"+k for k in server.model_store.ACTIONS if k!="insert"}:
             return self.send_json({"error": "Unsupported fixture operation"}, 404)
         return super().do_POST()
+
+
+def nano_fixture(test):
+    """Named sets for the UI tests. The object list changes at each explicit pick."""
+    doc=test.doc
+    autocad.CAD_HOST="nanocad"
+    original=doc.GetVariable
+    values={"CVPORT":2,"INSUNITS":4}
+    doc.GetVariable=lambda name:values[name] if name in values else original(name)
+    doc.ModelSpace=SimpleNamespace(ObjectID=42)
+    doc.ActiveLayer=SimpleNamespace(Name="0",Lock=False,LayerOn=True,Plottable=True)
+    axes=[SimpleNamespace(Handle=f"A{i}",ObjectName="AcDbLine",ObjectID=i+11,OwnerID=42,
+                      Layer="0",StartPoint=[0,0,0],EndPoint=[3000+2000*i,0,0]) for i in range(2)]
+    doc.HandleToObject={a.Handle:a for a in axes}.__getitem__
+    doc.PickfirstSelectionSet=SimpleNamespace(Count=0)
+    state=[0]
+    def selected(name):
+        i=state[0]
+        state[0]=1-i
+        return SimpleNamespace(Count=1,Item=lambda _:axes[i],SelectOnScreen=lambda:None,Delete=lambda:None)
+    doc.SelectionSets=SimpleNamespace(Add=selected)
+    for layout in doc.Layouts:
+        layout.ConfigName=autocad.NANO_PDF[0]
 
 
 def fixture(http, path):
@@ -86,9 +110,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18819)
     parser.add_argument("--stop-file", type=Path)
+    parser.add_argument("--nano",action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp, server.LocalApp(("127.0.0.1", args.port), DemoHandler) as http:
         test = fixture(http, Path(temp))
+        if args.nano:
+            nano_fixture(test)
         print(http.app.origin, flush=True)
         http.timeout = 0.3
         try:

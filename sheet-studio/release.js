@@ -256,7 +256,9 @@ window.openRelease = async function openRelease() {
     receipt = undefined;
     review(tr("Печать в PDF") + " · " + picked.length, ["Чертёж","Лист","Наименование","Формат","Проверка"],
       picked.map(r => [r.drawing,r.fields.number,r.fields.title || r.layout,r.paper,[...r.errors,...r.notes].map(t=>tr(t)).join(", ")]),
-      {action:"print",button:"Начать печать",note:"Во время печати не переключайте листы и чертежи в AutoCAD."});
+      {action:"print",button:"Начать печать",note:window.studioNano?
+        "Не переключайте листы. Чтобы не открывать каждую страницу, в свойствах PDF-принтера nanoCAD выберите «После печати» и «Ничего не делать».":
+        "Во время печати не переключайте листы и чертежи в AutoCAD."});
     controls();
   };
   el("export").onclick = () => run(async () => {

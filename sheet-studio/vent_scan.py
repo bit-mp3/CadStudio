@@ -54,7 +54,7 @@ def _model(doc, names, deadline):
     owner = space.ObjectID
     layers = {n.casefold() for n in names}
     pattern = ",".join(_literal(n) for n in names)
-    sets = getattr(doc, "SelectionSets", None)
+    sets = autocad.native_sets(doc)
     if sets is not None and len(pattern) < 500:
         import pythoncom
         import pywintypes
@@ -358,7 +358,7 @@ class _Scan:
                 self.add(handle, layer, path)
 
     def selection(self, doc, wall_key):
-        if doc.PickfirstSelectionSet.Count > MAX_SEGMENTS:
+        if autocad.selection(doc).Count > MAX_SEGMENTS:
             raise CadError(_LIMIT)
         picked = geometry_tools.checked_selection(doc, doc.HWND)
         rows = [(o,o.Layer) for o in picked if o.Layer.casefold() != wall_key]
@@ -403,7 +403,7 @@ def capture(doc, scope, wall_layer=""):
     names = list(tgv_layers.SYSTEMS.values()) if scope == "network" else []
     if wall_layer:
         names.append(wall_layer)
-    if names and getattr(doc, "PickfirstSelectionSet", None) is not None and doc.PickfirstSelectionSet.Count > MAX_SEGMENTS:
+    if names and getattr(doc, "PickfirstSelectionSet", None) is not None and autocad.selection(doc).Count > MAX_SEGMENTS:
         raise CadError(_LIMIT)
     rows = _model(doc, names, scan.deadline) if names else []
     if scope == "network":
