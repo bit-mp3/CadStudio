@@ -426,5 +426,5 @@ def solve(source,settings,medium):
     return result
 
 
-def previews(result):
-    return {view:service_shape.diagram(result,view,result["drawScale"]) for view in ("plan","axon")}
+def previews(result,tr=str):
+    return {view:service_shape.diagram(result,view,result["drawScale"],tr=tr) for view in ("plan","axon")}

@@ -9,6 +9,7 @@ window.openNetwork=async function openServices(){
   const panel=document.getElementById("network-root");
   const by=k=>document.getElementById("net-"+k);
   const tr=value=>window.studioLanguage?.translate(value)||value;
+  const {terminalName}=window.studioLanguage;
   const call=(action,body)=>api("/api/network/"+action,body);
   const clone=structuredClone;
   const el=(tag,value,css)=>{
@@ -17,7 +18,7 @@ window.openNetwork=async function openServices(){
     if(css)node.className=css;
     return node;
   };
-  const fmt=(value,digits=3)=>value==null?"·":Number(value).toLocaleString("ru-RU",{maximumFractionDigits:digits});
+  const fmt=(value,digits=3)=>value==null?"·":Number(value).toLocaleString(document.documentElement.lang||"ru",{maximumFractionDigits:digits});
   const field=(k,label,max=0)=>'<label><span id="label-'+k+'">'+label+'</span><input id="net-'+k+
     '" translate="no" autocomplete="off" '+(max?'maxlength="'+max+'"':'inputmode="decimal" maxlength="24"')+'></label>';
   const select=(k,label,options="")=>'<label><span>'+label+'</span><select id="net-'+k+'">'+options+'</select></label>';
@@ -129,9 +130,10 @@ window.openNetwork=async function openServices(){
   }
   function fill(){
     const t=result.topology;
-    opts("system",session.systems.map(k=>[k,k]),result.code);
+    opts("system",session.systems.map(k=>[k,tr(k)]),result.code);
     by("groups").hidden=t.components.length<2;
     opts("component",t.components.map((_,i)=>[String(i),(i+1)+" / "+t.components.length]),String(t.component));
+    by("root").dir="ltr";
     opts("root",t.nodes.map(p=>[p.id,p.id+" · "+p.xyz.map(c=>fmt(c,1)).join(" / ")]),t.root);
     const values={...session.defaults,...settings,system:result.code};
     if(!water)values.mode=result.design.mode;
@@ -326,7 +328,7 @@ window.openNetwork=async function openServices(){
     if(dirty||busy)return;
     const current=settings.pipes?.[row.id]||{};
     const secondary=water?"zeta":"slope";
-    modal(tr("Участок")+" "+row.index,row.id+" · "+fmt(row.length)+" м · "+row.size,
+    modal(tr("Участок")+" "+row.index,row.id+" · "+fmt(row.length)+" "+tr("м")+" · "+row.size,
       field("diameter","Внутренний Ø, мм")+'<small>Оставьте диаметр пустым для автоподбора.</small>'+
       (water?field("zeta","Сумма местных сопротивлений Σζ"):
        row.vertical?'<p>Пропускную способность стояка следует проверить отдельно.</p>':
@@ -360,7 +362,7 @@ window.openNetwork=async function openServices(){
       if(result.code==="К2")return ["point","rain","drain","custom"].includes(id);
       return !map[result.code].includes(id);
     });
-    modal(tr("Приборы")+" · "+row.id,result.system+" · "+fmt(row.z)+" м",
+    modal(tr("Приборы")+" · "+row.id,systemCaption()+" · "+fmt(row.z)+" "+tr("м"),
       select("device","Тип прибора")+field("device-name","Наименование",40)+
       pair(field("count","Количество"),field("unit-flow","На один, л/с"))+
       (water?field("device-head",result.code==="Т4"?"Перепад, м":"У прибора, м"):"")+
@@ -458,17 +460,25 @@ window.openNetwork=async function openServices(){
       columns(["Узел","Прибор","Кол-во","На один, л/с","Итого, л/с",water?"Z, м":"Лоток, м",
         ...(water?["Потери, м","Требуется, м","Невязка, м"]:["Путь от выпуска"])]);
       for(const r of result.ends){
-        add([r.id,action(r.kind==="custom"?r.name:tr(r.name),()=>editFixture(r),r.id+" · "+tr(r.name)),
+        const name=terminalName(r);
+        const button=action(name,()=>editFixture(r),r.id+" · "+name);
+        button.setAttribute("translate","no");
+        add([r.id,button,
           r.count,fmt(r.unitFlow),fmt(r.flow),fmt(r.z),...(water?[fmt(r.loss),fmt(r.required),fmt(r.balance)]:[r.path.join(", ")])],
           r.blocked?"svc-block":r.id===result.critical?"net-critical":"");
       }
     }else if(active==="spec"){
       columns(["Поз.","Наименование","Размер, мм","Ед.","Количество"]);
-      result.spec.forEach((v,i)=>add([i+1,v.name,v.size,v.unit,fmt(v.quantity)]));
+      const personal=new Set(result.ends.filter(t=>t.kind==="custom").map(t=>t.name));
+      result.spec.forEach((v,i)=>{
+        const name=el("span",v.name);
+        if(v.unit==="м"||(!v.size&&personal.has(v.name)))name.setAttribute("translate","no");
+        add([i+1,name,v.size,v.unit,fmt(v.quantity)]);
+      });
     }else if(active==="pump"){
       const p=result.pump;
       const top=el("div",null,"svc-caption");
-      const info=el("strong","Q "+fmt(p.flow)+" м³/ч · H "+fmt(p.required)+" м");
+      const info=el("strong",duty(p));
       const catalog=action(tr("Каталог насосов"),editCatalog);catalog.id="net-catalog";
       top.append(info,catalog);
       if(p.source){
@@ -519,9 +529,9 @@ window.openNetwork=async function openServices(){
   function plot(item){
     const graph=by("curve").querySelector("svg"),p=result.pump,rows=item.curve;
     by("curve-name").textContent=item.name;
-    by("curve-info").textContent=tr("Требуемая точка")+" · Q "+fmt(p.flow)+" м³/ч · H "+fmt(p.required)+" м";
+    by("curve-info").textContent=tr("Требуемая точка")+" · "+duty(p);
     by("curve-note").textContent=item.status==="outside"?tr("Вне диапазона"):
-      tr("Напор насоса")+" "+fmt(item.head)+" м · ΔH "+fmt(item.margin)+" м";
+      tr("Напор насоса")+" "+fmt(item.head)+" "+tr("м")+" · ΔH "+fmt(item.margin)+" "+tr("м");
     by("curve-source").textContent=p.source||tr("Каталог пользователя");
     const upper=v=>{
       const step=10**Math.floor(Math.log10(v/5));
@@ -586,7 +596,7 @@ window.openNetwork=async function openServices(){
       nodes.set(row.start,[x,y]);nodes.set(row.end,[x2,y2]);
       const distance=Math.hypot(x2-x,y2-y),angle=Math.atan2(y2-y,x2-x)*180/Math.PI+(result.reverse?180:0);
       const group=svg("g",{class:"net-link"+(row.critical?" is-main":"")+(row.issues.length?" is-over":"")+(row.blocked?" svc-alert":"")});
-      const desc=tr("Участок")+" "+row.index+" · "+row.id+" · "+row.size+" · "+fmt(row.flow)+" л/с";
+      const desc=tr("Участок")+" "+row.index+" · "+row.id+" · "+row.size+" · "+fmt(row.flow)+" "+tr("л/с");
       activation(group,desc,()=>editPipe(row));
       if(distance>1){
         group.append(svg("line",{x1:x,y1:y,x2,y2,class:"net-hit"}),svg("line",{x1:x,y1:y,x2,y2,class:"net-trace"}));
@@ -618,8 +628,9 @@ window.openNetwork=async function openServices(){
       if(seen.some(([a,b])=>Math.hypot(a-x,b-y)<4)&&!terminal)continue;
       seen.push([x,y]);
       const g=svg("g",{class:"svc-dot",transform:"translate("+x+" "+y+")"});
+      if(root||terminal)g.setAttribute("translate","no");
       if(terminal){
-        activation(g,id+" · "+tr(terminal.name),()=>editFixture(terminal));
+        activation(g,id+" · "+terminalName(terminal),()=>editFixture(terminal));
         g.append(svg("circle",{r:14,fill:"transparent"}));
       }
       if(terminal||root)g.append(svg("circle",{r:6,class:root?"net-feed":"net-node"}));
@@ -627,25 +638,41 @@ window.openNetwork=async function openServices(){
       if(root||terminal||width>540&&nodes.size<18){
         const side=x>width*.74?-1:1;
         const text=(root||terminal)&&width>620&&nodes.size<=13?
-          id+" · "+(root?result.riser:tr(terminal.name)):id;
+          id+" · "+(root?result.riser:terminalName(terminal)):id;
         const dy=y>height*.62?18:-11;
         g.append(svg("text",{x:side*8,y:dy,class:"net-name","text-anchor":side<0?"end":"start"},text));
       }
       target.append(g);
     }
   }
+  function duty(p){
+    return "Q "+fmt(p.flow)+" "+tr("м³/ч")+" · H "+fmt(p.required)+" "+tr("м");
+  }
+  function systemCaption(){
+    return tr(result.code)+result.system.slice(result.code.length);
+  }
   function fullDrawing(){
     const scene=views[view],paper=by("paper"),container=paper.querySelector("svg");
     const [x,y,a,b]=scene.box,pad=scene.height*1.6;
+    container.setAttribute("translate","no");
     container.replaceChildren();
     container.setAttribute("viewBox",[x-pad,-b-pad,a-x+2*pad,b-y+2*pad].join(" "));
     for(const item of scene.entities){
       const [x,y]=item.a;
       if(item.shape==="line")container.append(svg("line",{x1:x,y1:-y,x2:item.b[0],y2:-item.b[1]}));
       else if(item.shape==="circle")container.append(svg("circle",{cx:x,cy:-y,r:item.radius}));
-      else container.append(svg("text",{x,y:-y,"font-size":item.height*1.14},item.value));
+      else {
+        const label=svg("text",{x,y:-y,"font-size":item.height*1.14},item.value);
+        // Keep the sign with the elevation after an Arabic or Urdu fixture name.
+        const level=!water&&item.value.match(/([+-]\d+\.\d{3})$/);
+        if(level&&document.documentElement.dir==="rtl"){
+          label.textContent=item.value.slice(0,level.index);
+          label.append(svg("tspan",{direction:"ltr","unicode-bidi":"isolate"},level[1]));
+        }
+        container.append(label);
+      }
     }
-    by("view-title").textContent=result.system+" · "+tr(view==="plan"?"План":"Аксонометрия");
+    by("view-title").textContent=systemCaption()+" · "+tr(view==="plan"?"План":"Аксонометрия");
     const resize=()=>{
       container.style.width=container.style.height=zoom*100+"%";
       by("minus").disabled=zoom<=1;by("plus").disabled=zoom>=8;

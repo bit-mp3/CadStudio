@@ -10,6 +10,7 @@ import time
 import autocad as cad
 import engineering as eng
 import heat_cad
+import languages
 import model_excel
 import nano_pick
 import network_cad
@@ -330,7 +331,7 @@ class Models:
         if action=="create":
             return new_record(eng.empty(raw.get("title")),"Создание"),None,[]
         if action=="example":
-            return new_record(eng.example(),"Учебный пример"),None,[]
+            return new_record(eng.example(languages.translator(self.storage)),"Учебный пример"),None,[]
         if action=="import":
             data=raw.get("data")
             encode(data)

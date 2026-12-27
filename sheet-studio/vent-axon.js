@@ -193,7 +193,8 @@ window.ventAxon=({dialog,id,status,api,setBusy,sync,blocked,utility,air,setAir})
     });
     updatePort();
     const side=shape.direction==="mixed"?"↖ ↗":shape.direction==="left"?"↖":"↗";
-    el("count").textContent=side+" 45°   ·   Стояки "+(shape.stats.risers??1)+"   ·   Ярусы "+shape.stats.floors+"   ·   Выходы "+shape.stats.outlets;
+    const tr=text=>window.studioLanguage?.translate(text)||text;
+    el("count").textContent=side+" 45°   ·   "+tr("Стояки")+" "+(shape.stats.risers??1)+"   ·   "+tr("Ярусы")+" "+shape.stats.floors+"   ·   "+tr("Выходы")+" "+shape.stats.outlets;
     el("title").textContent="Аксонометрия · "+el("count").textContent;
   }
 

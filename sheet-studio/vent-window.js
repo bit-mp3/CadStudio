@@ -56,6 +56,9 @@ if(utilityHost){
   window.closeUtility=()=>window.close();
 }
 async function bootUtility(){
+  // Captions in SVGs, read-only values and input defaults are built once.
+  // Load the locale before drawing them. The generic DOM observer skips these fields.
+  await window.studioLanguage?.initialized;
   if(window.openRoomArea){window.openRoomArea();return;}
   if(window.openVentCheck){await window.openVentCheck();return;}
   const tool=params.get("tool")||"node";

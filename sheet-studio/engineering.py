@@ -350,15 +350,15 @@ def evaluate(data):
     return view
 
 
-def example():
+def example(tr=str):
     import heat_model
     import pipe_model
-    data=empty("Учебный корпус")
+    data=empty(tr("Учебный корпус"))
     for kind in net.MEDIA:
         if kind=="air":
             source=dict(origin="example")
             settings=dict(system="П1")
-            props=dict(shift=[750,2000,2700],role="supply")
+            props=dict(shift=[750,2000,2700],role="supply",label=tr(settings["system"]))
         elif kind=="heat":
             source=dict(origin="example",rooms=heat_model.EXAMPLE)
             settings=heat_model.defaults(source)
@@ -366,8 +366,10 @@ def example():
         else:
             source=pipe_model.example(kind)
             settings=pipe_model.start(kind,source)
-            props=(dict(shift=[1000,300,0],cover=9,material="Сталь") if kind=="water" else
-                   dict(shift=[1200,480,0],cover=6,material="Полимер"))
+            props=(dict(shift=[1000,300,0],cover=9,material=tr("Сталь")) if kind=="water" else
+                   dict(shift=[1200,480,0],cover=6,material=tr("Полимер")))
+            props["label"]=tr(settings["system"])
+        net.default_labels(kind,settings,tr)
         model=net.portable(source,settings,kind)
         add(data,make(kind,model,net._solve(source,settings,kind),props))
     return data

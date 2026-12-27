@@ -6,7 +6,7 @@ window.openNetwork = async function openNetwork(source) {
   const tr = text => window.studioLanguage?.translate(text) || text;
   const by = key => document.getElementById("net-"+key);
   const apiCall = (action,body) => api("/api/network/"+action,body);
-  const number = (v,places=2) => v == null ? "·" : Number(v).toLocaleString("ru-RU",{maximumFractionDigits:places});
+  const number = (v,places=2) => v == null ? "·" : Number(v).toLocaleString(document.documentElement.lang||"ru",{maximumFractionDigits:places});
   const create = (tag,text,css) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -57,6 +57,7 @@ window.openNetwork = async function openNetwork(source) {
   const defaults={medium:"air",system:"В1",component:0,flow:120,limit:4,density:"1,2",viscosity:"18,1",roughness:"0,1",
     size:{shape:"auto",width:160,height:100},flows:{},devices:{},zeta:{},sizes:{}};
   let session, settings=structuredClone(defaults), result, tab="segments", selected=null;
+  let useExampleLabel=false;
   let revision=0, dirty=false, busy=false, loading=false, delay, serial=0, sending, conflict=false;
   const display = (msg,bad=false) => {
     by("status").textContent=msg;
@@ -82,13 +83,17 @@ window.openNetwork = async function openNetwork(source) {
   }
   function fill() {
     for(const k of inputNames)by(k).value=settings[k];
+    if(useExampleLabel)by("system").value=tr(settings.system);
     by("shape").value=settings.size.shape;
     by("width").value=settings.size.width??160;
     by("height").value=settings.size.height??100;
     showDimensions(settings.size.shape,"manual","height");
   }
   function getForm() {
-    for(const k of inputNames)settings[k]=by(k).value;
+    for(const k of inputNames){
+      if(k==="system" && useExampleLabel)continue;
+      settings[k]=by(k).value;
+    }
     settings.size={shape:by("shape").value,width:by("width").value,height:by("height").value};
   }
   function graph() {
@@ -117,7 +122,7 @@ window.openNetwork = async function openNetwork(source) {
       const [x1,y1]=pos.get(r.start),[x2,y2]=pos.get(r.end);
       const group=svg("g",{class:"net-link"+(r.critical?" is-main":"")+(r.over?" is-over":""),
         role:"button","aria-label":tr("Участок")+" "+r.index+" · "+r.id+" · "+r.size,tabindex:0});
-      svg("title",{},group,r.id+" · "+r.size+" · "+number(r.flow)+" м³/ч");
+      svg("title",{},group,r.id+" · "+r.size+" · "+number(r.flow)+" "+tr("м³/ч"));
       svg("line",{x1,y1,x2,y2,class:"net-hit"},group);
       svg("line",{x1,y1,x2,y2,class:"net-trace"},group);
       if(!compact&&Math.hypot(x2-x1,y2-y1)>36){
@@ -141,7 +146,7 @@ window.openNetwork = async function openNetwork(source) {
     if(dirty||busy||loading)return;
     selected=row;
     by("edit-title").textContent=tr("Участок")+" "+row.index;
-    by("segment").textContent=[row.id,row.size,number(row.length,3)+" м",number(row.flow)+" м³/ч"].join(" · ");
+    by("segment").textContent=[row.id,row.size,number(row.length,3)+" "+tr("м"),number(row.flow)+" "+tr("м³/ч")].join(" · ");
     const size=settings.sizes[row.id];
     by("custom").value=size?.shape||"common";
     by("d").value=size?.width||settings.size.width||160;
@@ -255,6 +260,7 @@ window.openNetwork = async function openNetwork(source) {
     by("groups").hidden=t.components.length<2;
     by("component").replaceChildren(...t.components.map((_,i)=>new Option(String(i+1)+" / "+t.components.length,String(i))));
     by("component").value=String(t.component);
+    by("root").dir="ltr";
     by("root").replaceChildren(...t.nodes.map(n=>new Option(n.id+" · "+n.xyz.map(c=>number(c,1)).join(" / "),n.id)));
     by("root").value=t.root;
     by("root").disabled=t.fixedRoot;
@@ -352,6 +358,7 @@ window.openNetwork = async function openNetwork(source) {
   }
   by("form").oninput=e=>{
     if(e.target===by("root")||e.target===by("component"))return void changeView(e.target,e.target.value);
+    if(e.target===by("system"))useExampleLabel=false;
     getForm();
     changed();
   };
@@ -387,6 +394,7 @@ window.openNetwork = async function openNetwork(source) {
       session=data;
       result=data.result;
       settings={...structuredClone(defaults),...data.settings};
+      useExampleLabel=data.origin==="example" && settings.system===defaults.system;
       revision=data.rev;
       dirty=conflict=unsaved=false;
       serial++;
@@ -398,6 +406,11 @@ window.openNetwork = async function openNetwork(source) {
     }catch(error){display(error.message,true);}
     finally{loading=false;sync();}
   }
+  document.addEventListener("studio-language",()=>{
+    if(useExampleLabel)by("system").value=tr(settings.system);
+    if(session?.origin==="example")by("source").textContent=tr("Учебный пример");
+    if(result&&!loading&&!busy&&!dirty)redraw();
+  });
   by("capture").onclick=()=>open({origin:"selection"});
   by("demo").onclick=()=>open({origin:"example"});
   by("load").onclick=()=>by("file").click();

@@ -190,7 +190,8 @@ window.modelScene=function modelScene(svg,onChoose){
       const point=marker(p,px*(selected?5.5:3.4),selected?"#fff":"#182638",colors[t.medium],1.7);
       point.dataset.terminal=t.id;
       point.setAttribute("class","ms-pick");
-      point.append(shape("title",{},t.id+" · "+t.name));
+      point.setAttribute("translate","no");
+      point.append(shape("title",{},t.id+" · "+window.studioLanguage.terminalName(t)));
       overlay.append(point);
     }
     const dots=scene.conflicts.map((item,i)=>({item,i})).filter(({item})=>!hidden.has(item.first)&&!hidden.has(item.second));

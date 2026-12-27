@@ -4,6 +4,11 @@
 window.modelTools=(()=>{
   let serial=0;
   const tr=value=>window.studioLanguage?.translate(value)||value;
+  const actionName=value=>{
+    // The part after the separator can be a user-defined room or system.
+    const split=value.indexOf(" · ");
+    return split<0?tr(value):tr(value.slice(0,split))+value.slice(split);
+  };
   const call=(action,body={})=>api("/api/model/"+action,body);
   const number=(value,places=2)=>value==null?"·":Number(value).toLocaleString(document.documentElement.lang||"ru",{maximumFractionDigits:places});
   const when=stamp=>new Date(stamp.replace(" ","T")+"Z").toLocaleString(document.documentElement.lang||"ru",
@@ -120,14 +125,14 @@ window.modelTools=(()=>{
       line.append(el("th",title),el("td",number(old,d)),el("td",number(now,d),warning?"md-risk":changed?"md-change":""));
     }
     const parts=[literal("strong",plan.title+" · "+(plan.drawing||tr("Локальная копия"))+" · #"+plan.id.slice(0,6)),
-      literal("p",plan.action,"md-note")];
+      literal("p",actionName(plan.action),"md-note")];
     if(plan.labels.length)parts.push(literal("p",plan.labels.join("  /  "),"md-systems"));
     if(plan.changes.length){
       parts.push(note(plan.operation==="sync"?"Изменятся только расходы. Автоматические сечения будут пересчитаны.":
         "Проверьте изменения расходов по точкам.",true));
       const list=el("ul",null,"md-diff");
       for(const item of plan.changes){
-        list.append(literal("li",item.id+" · "+item.name+"   "+number(item.before,6)+" → "+number(item.after,6)+" "+item.unit));
+        list.append(literal("li",item.id+" · "+item.name+"   "+number(item.before,6)+" → "+number(item.after,6)+" "+tr(item.unit)));
       }
       parts.push(list);
     }
@@ -249,5 +254,5 @@ window.modelTools=(()=>{
     window.networkCanClose=async()=>!pending&&!opened()&&await previous();
     sync(true,true);
   }
-  return {el,literal,tr,number,when,call,button,input,field,row,select,note,roles,popup,review,mount,sync,opened,offer};
+  return {el,literal,tr,actionName,number,when,call,button,input,field,row,select,note,roles,popup,review,mount,sync,opened,offer};
 })();

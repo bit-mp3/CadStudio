@@ -41,6 +41,13 @@ def messages(code):
             for key, row in _load().items()}}
 
 
+def translator(store):
+    """Translate a known UI label. Never pass arbitrary drawing or imported data here."""
+    code = current(store)
+    labels = messages(code) if code in COLUMNS else {}
+    return lambda key: labels.get(key, key)
+
+
 def preference(store, change=None, known=None):
     if change is not None:
         code = change.get("language")

@@ -4,6 +4,7 @@ window.networkCanClose=()=>true;
 window.openNetwork=async function openModel(source={}){
   const root=document.getElementById("model-root");
   const m=window.modelTools;
+  const {terminalName}=window.studioLanguage;
   const {el,literal,tr,number,when,call,button,input,field,row,select,note,roles,popup,review}=m;
   const by=k=>document.getElementById("md-"+k);
   const title={air:"Вентиляция",water:"Водоснабжение",drain:"Канализация",heat:"Отопление"};
@@ -67,6 +68,11 @@ window.openNetwork=async function openModel(source={}){
   const system=key=>view.systems.find(s=>s.id===key);
   const nameOf=key=>key+" · "+system(key).label;
   const nameOfRoom=id=>view.rooms.find(r=>r.id===id)?.name;
+  function coordinates(point,places){
+    const xyz=literal("bdi",point.map(v=>number(v,places)).join(" / "));
+    xyz.dir="ltr";
+    return xyz;
+  }
   const cssType=type=>"md-"+type;
   const close=()=>{if(!pending&&!m.opened())window.closeUtility();};
   window.networkCanClose=()=>!pending&&!m.opened();
@@ -339,8 +345,8 @@ window.openNetwork=async function openModel(source={}){
       columns("Место","Участок A","Участок B","Зазор, мм","Состояние","Координаты XYZ, мм");
       for(const [i,t] of view.conflicts.entries()){
         const gap=el("strong",number(t.gap,2),t.overlap?"md-bad":"md-low");
-        line(String(i),locate(String(i),"№ "+(i+1)),t.first+" · "+t.a,t.second+" · "+t.b,gap,
-          el("span",t.overlap?"Пересечение":t.gap<=1e-7?"Касание":"Малый зазор"),t.point.map(v=>number(v,1)).join(" / "));
+        line(String(i),locate(String(i),tr("№")+" "+number(i+1)),t.first+" · "+t.a,t.second+" · "+t.b,gap,
+          el("span",t.overlap?"Пересечение":t.gap<=1e-7?"Касание":"Малый зазор"),coordinates(t.point,1));
       }
       if(!view.conflicts.length)blank(view.systems.length<2?"Для проверки добавьте вторую систему.":
         "По указанным габаритам конфликтов между системами не найдено.");
@@ -362,7 +368,7 @@ window.openNetwork=async function openModel(source={}){
         change.setAttribute("aria-label",tr("Назначить")+" "+t.id);
         const unit=system(t.key).unit;
         const desc=t.medium==="air"?" · "+tr(direction[t.role]):"";
-        line(t.id,locate(t.id,t.id),tr(t.name)+desc,number(t.flow,5)+" "+tr(unit),
+        line(t.id,locate(t.id,t.id),terminalName(t)+desc,number(t.flow,5)+" "+tr(unit),
           nameOfRoom(t.room)||"·",el("span",modeName[t.mode]),number(t.point[2]),change);
       }
       if(!view.terminals.length)blank("Добавьте сеть с конечными точками.");
@@ -380,7 +386,8 @@ window.openNetwork=async function openModel(source={}){
     if(active==="materials"){
       columns("Поз.","Система","Наименование","Материал","Параметры","Ед.","Количество","Поверхность, м²");
       for(const p of view.materials){
-        line(null,p.num,nameOf(p.key),tr(p.name),p.material||"·",p.size||"·",tr(p.unit),number(p.quantity,3),number(p.surface,3));
+        const personal=!p.size&&view.terminals.some(t=>t.key===p.key&&t.kind==="custom"&&t.name===p.name);
+        line(null,p.num,nameOf(p.key),personal?p.name:tr(p.name),p.material||"·",tr(p.size)||"·",tr(p.unit),number(p.quantity,3),number(p.surface,3));
       }
       if(!view.materials.length)blank("В модели пока нет позиций.");
     }
@@ -434,7 +441,7 @@ window.openNetwork=async function openModel(source={}){
       if(!t)return;
       const link=view.routes.find(r=>r.key===t.key&&r.end===t.part);
       target={type:"terminal",terminal:t.id,room:t.room,point:t.point,refs:new Set(link?[link.key+"."+link.part]:[])};
-      text=id+" · "+tr(t.name)+" · "+(nameOfRoom(t.room)||tr(modeName[t.mode]));
+      text=id+" · "+terminalName(t)+" · "+(nameOfRoom(t.room)||tr(modeName[t.mode]));
       hidden.delete(t.key);
       if(t.room)hidden.delete(t.room.split(".")[0]);
     }
@@ -468,7 +475,7 @@ window.openNetwork=async function openModel(source={}){
       "Проверить",()=>review({...address(),operation:"settings",title:title.value,clearance:clearance.value}),{name:"md-settings"}));
   }
   async function history(){
-    const versions=state.versions.slice(1).map(x=>[x.rev,"v"+x.rev+" · "+when(x.updated)+" · "+x.action,true]);
+    const versions=state.versions.slice(1).map(x=>[x.rev,"v"+x.rev+" · "+when(x.updated)+" · "+m.actionName(x.action),true]);
     const choices=select(versions);
     await accept(await popup("История версий",[literal("strong",view.title+" · v"+state.rev),
       note("Восстановление создаёт новую версию. Хранятся 10 последних версий этой модели."),field("Версия",choices)],
@@ -480,7 +487,8 @@ window.openNetwork=async function openModel(source={}){
     const material=input(s.material);material.maxLength=60;
     const cover=input(s.cover,true);
     const shift=s.shift.map(v=>input(v,true));
-    const data=[literal("strong",s.id+" · "+s.system),field("Название системы",label)];
+    const sourceName=s.label===tr(s.system)?s.label:s.system;
+    const data=[literal("strong",s.id+" · "+sourceName),field("Название системы",label)];
     if(s.medium==="air")data.push(field("Направление воздуха",role));
     const props=row(field("Материал",material));
     if(s.medium!=="heat")props.append(field("Добавка к радиусу, мм",cover));
@@ -554,7 +562,9 @@ window.openNetwork=async function openModel(source={}){
   async function assign(t){
     const choice=select([["","По координатам"],["-","Исключить"],...view.rooms.map(r=>[r.id,r.id+" · "+r.name,true])],
       view.assignments[t.id]||"");
-    const parts=[literal("strong",t.id+" · "+tr(t.name)),literal("p","XYZ  "+t.point.map(v=>number(v,2)).join(" / ")+" "+tr("мм")),
+    const position=literal("p","XYZ  ");
+    position.append(coordinates(t.point,2)," "+tr("мм"));
+    const parts=[literal("strong",t.id+" · "+terminalName(t)),position,
       field("Помещение",choice),note("Автопривязка учитывает границу комнаты и её высоту. Спорные точки требуют ручного выбора.")];
     await accept(await popup("Назначить помещение",parts,"Проверить",()=>{
       const assignments={...view.assignments};
@@ -737,5 +747,6 @@ window.openNetwork=async function openModel(source={}){
     if(["CadStudio.Network.1","CadStudio.Heating.1"].includes(data?.format))return partFile(data);
     return importReport(data);
   });
+  document.addEventListener("studio-language",()=>{if(view)render(state);});
   await run(()=>load(typeof source.last==="string"?source.last:null));
 };

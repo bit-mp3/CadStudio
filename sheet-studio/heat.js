@@ -6,7 +6,7 @@ window.openNetwork=async function openHeating(handoff={}){
   const by=key=>document.getElementById("net-"+key);
   const tr=text=>window.studioLanguage?.translate(text)||text;
   const call=(action,body)=>api("/api/network/"+action,body);
-  const fmt=(n,d=2)=>n==null?"·":Number(n).toLocaleString("ru-RU",{maximumFractionDigits:d});
+  const fmt=(n,d=2)=>n==null?"·":Number(n).toLocaleString(document.documentElement.lang||"ru",{maximumFractionDigits:d});
   const el=(name,value,css)=>{
     const node=document.createElement(name);
     if(value!=null)node.textContent=value;

@@ -726,6 +726,96 @@ def check_model(page,base,out,store):
     print("Four discipline handoffs, independent recovery after window closes and valid downloads OK")
 
 
+def check_languages(page,base,out,store):
+    """Scan real sample content, including protected fields, SVG labels and numeric units."""
+    import languages
+    import re
+    problems=[]
+    page.on("pageerror",lambda e:problems.append(str(e)))
+    q=page.locator
+    page.set_default_timeout(7000)
+    def visit(tool,code):
+        store.write("language",{"language":code})
+        page.goto(base+"/utility?host=1&tool="+tool,wait_until="networkidle")
+        expect(q("html")).to_have_attribute("lang",code)
+    def check_sample(selector,code):
+        region=q(selector)
+        # innerText of a select includes old, user-named projects. Check the active sample.
+        values=region.evaluate("""root=>{
+          const texts=[], walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+          while(walk.nextNode()){
+            const node=walk.currentNode,el=node.parentElement;
+            if(!el.closest("select,script,style")&&el.getClientRects().length)texts.push(node.data);
+          }
+          for(const el of root.querySelectorAll("input,select")){
+            if(el.getClientRects().length && el.type!=="hidden")
+               texts.push(el.tagName==="SELECT"?el.selectedOptions[0]?.textContent:el.value);
+          }
+          return texts;
+        }""")
+        missed=[line for value in values for line in (value or "").splitlines() if re.search("[А-Яа-яЁё]",line)]
+        assert not missed,(code,selector,missed[:3])
+    def download_system():
+        expect(q("#net-copy")).to_be_enabled()
+        with page.expect_download() as downloaded:
+            q("#net-copy").click()
+        return json.loads(downloaded.value.path().read_bytes())["settings"]["system"]
+    page.set_viewport_size(dict(width=1250,height=865))
+    for code in languages.COLUMNS:
+        visit("model",code)
+        # A previous model can exist in the fixture. Always create a new sample.
+        q("#md-example:visible, #md-try:visible").first.click()
+        expect(q("#md-preview")).to_be_visible()
+        check_sample("#md-preview",code)
+        q("#md-preview [data-confirm]").click()
+        expect(q("#md-preview")).to_have_count(0)
+        expect(q("#md-list tbody tr")).to_have_count(3)
+        expect(q("#md-project option:checked")).to_contain_text(languages.messages(code)["Учебный корпус"])
+        expect(q("html")).to_have_attribute("dir","rtl" if code in ("ar","ur") else "ltr")
+        assert q("#md-list bdi").first.evaluate("e=>getComputedStyle(e).direction==='ltr'")
+        check_sample("#model-root",code)
+        for tab in ("rooms","terminals","routes","materials","issues"):
+            q("#md-tab-"+tab).click()
+            check_sample("#md-list",code)
+        if code in ("ar","ur"):
+            visit("drain",code)
+            q("#net-axon").click()
+            q("#net-expand").click()
+            elevation=q("#net-paper text").filter(has_text="+3.194")
+            expect(elevation).to_be_visible()
+            # Logical text order alone cannot detect a sign drawn after the number.
+            assert elevation.evaluate(r"""el=>{
+              const i=el.textContent.replace(/\s+/g," ").indexOf("+");
+              return el.getStartPositionOfChar(i).x<el.getStartPositionOfChar(i+1).x;
+            }"""),code
+    visit("network","en")
+    expect(q("#net-system")).to_have_value("V1")
+    store.write("language",{"language":"ru"})
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(q("#net-system")).to_have_value("В1")
+    q("#net-flow").fill("130")
+    assert download_system()=="В1"
+    q("#net-system").fill("V1")
+    store.write("language",{"language":"de"})
+    page.evaluate("window.dispatchEvent(new Event('focus'))")
+    expect(q("html")).to_have_attribute("lang","de")
+    assert download_system()=="V1"
+    visit("water","en")
+    q("[data-tab=ends]").click()
+    q("#net-list .net-select").first.click()
+    q("#net-device").select_option("custom")
+    q("#net-device-name").fill("В1")
+    q("#net-editor [type=submit]").click()
+    expect(q("#net-list .net-select").first).to_have_text("В1")
+    expect(q("#net-list .net-select").first).to_have_attribute("aria-label",re.compile("В1$"))
+    expect(q("#net-map [aria-label$='В1']")).to_have_count(1)
+    q("[data-tab=spec]").click()
+    expect(q("#net-list")).to_contain_text("В1")
+    assert not problems,problems[:3]
+    store.write("language",{"language":"ru"})
+    print("All localized models, coordinate order, language changes and user names OK")
+
+
 def check_nano(page,base,out,store):
     problems=[]
     page.on("response",lambda r:problems.append((r.status,r.url.split("?")[0])) if r.status>=400 else None)
@@ -783,7 +873,7 @@ def check_nano(page,base,out,store):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path)
-    parser.add_argument("--only",choices=["main","network","services","heat","model","nano"])
+    parser.add_argument("--only",choices=["main","network","services","heat","model","languages","nano"])
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True,exist_ok=True)
@@ -806,6 +896,8 @@ def main():
                         check_heat(page,http.app.origin,args.out,http.app.storage)
                     if args.only in (None,"model"):
                         check_model(page,http.app.origin,args.out,http.app.storage)
+                    if args.only in (None,"languages"):
+                        check_languages(page,http.app.origin,args.out,http.app.storage)
                     if args.only in (None,"nano"):
                         nano_fixture(test)
                         check_nano(page,http.app.origin,args.out,http.app.storage)

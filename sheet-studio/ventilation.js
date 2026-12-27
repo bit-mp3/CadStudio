@@ -49,7 +49,9 @@ window.ductTools = (() => {
   const prefs=["system","flow","limit","height","step","diameter","width","text-height","mode","trace-width","radius","kind","box-width","box-depth","duct","end","angle","style","terminal","ends","wall-length","wall-width","shadow"];
   let dialog, pick, section, pending=false, stage="size", shape="round", automatic=true;
   const id=name=>document.getElementById("vent-"+name);
-  const number=(value,digits=2)=>value.toLocaleString("ru-RU",{maximumFractionDigits:digits,useGrouping:false});
+  // Values are also copied into editable fields, which accept Latin digits and a comma or dot.
+  const number=(value,digits=2)=>value.toLocaleString(document.documentElement.lang||"ru",
+    {numberingSystem:"latn",maximumFractionDigits:digits,useGrouping:false});
   const val=name=>id(name).value.trim();
   const measure=name=>{
     const v=val(name);

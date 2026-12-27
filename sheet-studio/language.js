@@ -18,6 +18,8 @@ window.studioLanguage = (() => {
     ".hyt-chip[data-personal]","option[data-personal]","#signature-presets option[data-personal]"
   ].join(",");
   const catalogue = new WeakMap();
+  let ready;
+  const initialized=new Promise(resolve=>{ready=resolve;});
   const hostKey = document.querySelector('meta[name="local-token"]').content;
   let language = "", labels = {}, templates = [], picker, trigger, saving=false, sequence=0;
   let syncChannel;
@@ -34,7 +36,7 @@ window.studioLanguage = (() => {
     }).sort((a,b) => b.weight-a.weight);
   }
   function translate(source, air=false, depth=0) {
-    if (!language || language==="ru" || !source || !/[А-Яа-яЁё]/.test(source)) return source;
+    if (!language || language==="ru" || !source || !/[А-Яа-яЁё№]/.test(source)) return source;
     const key=normalize(source);
     if (!key || key.length>1600) return source;
     if (air && own(labels,"air/"+key)) return labels["air/"+key];
@@ -65,7 +67,7 @@ window.studioLanguage = (() => {
     const cache=catalogue.get(node);
     const prev=cache?.[attr];
     const raw=prev && prev.rendered===rendered ? prev.raw : rendered;
-    if(!raw || !/[А-Яа-яЁё]/.test(raw)) return;
+    if(!raw || !/[А-Яа-яЁё№]/.test(raw)) return;
     let text=translate(raw,air);
     if(window.studioNano && raw.includes("AutoCAD") && (attr || /^(Команды|Объекты|Передаём|Открой|Ждём|AutoCAD|Укажи|Вставка|В AutoCAD|Выдел|Выбери|Считай|Проверь|Снять|Дождис)/.test(raw.trim()))){
       text=text.replaceAll("AutoCAD","nanoCAD");
@@ -237,8 +239,9 @@ window.studioLanguage = (() => {
       syncChannel.onmessage=()=>void refresh();
     } catch { /* Older WebViews refresh on focus. */ }
     window.addEventListener("focus",()=>void refresh());
-    void refresh();
+    void refresh().finally(ready);
   }
   document.addEventListener("DOMContentLoaded",mount,{once:true});
-  return {translate,original,get code(){return language;}};
+  const terminalName=item=>item.kind==="custom"?item.name:translate(item.name);
+  return {translate,terminalName,original,initialized,get code(){return language;}};
 })();

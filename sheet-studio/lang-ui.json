@@ -461,7 +461,7 @@
   "Как считается": ["Method","Methode","Método","Méthode","Método","计算方法","गणना विधि","الطريقة","পদ্ধতি","طریقہ"],
   "Вставить в DWG": ["Insert in DWG","In DWG einfügen","Insertar en DWG","Insérer dans le DWG","Inserir no DWG","插入 DWG","DWG में डालें","إدراج في DWG","DWG-তে যোগ করুন","DWG میں ڈالیں"],
   "Параметры сети": ["Network settings","Netzparameter","Parámetros de red","Paramètres du réseau","Parâmetros da rede","管网参数","नेटवर्क सेटिंग","إعدادات الشبكة","নেটওয়ার্ক সেটিংস","نیٹ ورک سیٹنگ"],
-  "Учебный пример": ["Example network","Beispielnetz","Red de ejemplo","Réseau exemple","Rede de exemplo","示例管网","उदाहरण नेटवर्क","شبكة توضيحية","নমুনা নেটওয়ার্ক","مثالی نیٹ ورک"],
+  "Учебный пример": ["Worked example","Beispiel","Ejemplo","Exemple","Exemplo","示例","उदाहरण","مثال تطبيقي","উদাহরণ","مثال"],
   "Вставлено строк": ["Rows inserted","Zeilen eingefügt","Filas insertadas","Lignes insérées","Linhas inseridas","已插入行","जोड़ी गई पंक्तियाँ","الصفوف المدرجة","যোগ করা সারি","شامل قطاریں"],
   "Исходные данные": ["Inputs","Eingaben","Datos de entrada","Données d’entrée","Dados de entrada","输入数据","इनपुट","المدخلات","ইনপুট","ان پٹ"],
   "Локальная копия": ["Local copy","Lokale Kopie","Copia local","Copie locale","Cópia local","本地副本","स्थानीय प्रति","نسخة محلية","স্থানীয় অনুলিপি","مقامی نقل"],

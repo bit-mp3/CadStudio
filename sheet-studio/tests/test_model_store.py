@@ -11,6 +11,7 @@ from zipfile import ZipFile
 import autocad
 import engineering as eng
 import heat_model
+import languages
 import model_store
 import network_cad
 import server
@@ -87,6 +88,46 @@ class Projects(unittest.TestCase):
             self.begin("restore",version=1,**address(state))
         restored=self.apply("restore",version=5,**address(state))
         self.assertEqual((restored["rev"],restored["view"]["title"]),(13,"Дом 4"))
+
+    def test_new_examples_follow_the_interface_without_translating_existing_user_data(self):
+        source=self.apply("example")
+        original=self.model("copy",**address(source))
+        source_view=source["view"]
+        for code in languages.COLUMNS:
+            with self.subTest(language=code):
+                self.store.write("language",{"language":code})
+                current=self.apply("example")
+                view=current["view"]
+                self.assertEqual(source_view["total"],view["total"])
+                self.assertEqual(source_view["conflicts"],view["conflicts"])
+                text=[view["title"],*(s["label"] for s in view["systems"]),
+                      *(r["name"] for r in view["rooms"]),*(p["material"] for p in view["materials"])]
+                self.assertNotRegex(" ".join(text),"[А-Яа-яЁё]")
+                data=self.model("copy",**address(current))
+                self.assertEqual([x["model"]["settings"]["system"] for x in data["items"][:3]],
+                                 ["П1","В1","К1"])
+        self.assertEqual(self.model("copy",**address(source)),original)
+        imported=self.apply("import",data=original)
+        self.assertEqual(self.model("copy",**address(imported)),original)
+
+    def test_pipe_preview_translates_the_labels_only(self):
+        self.store.write("language",{"language":"en"})
+        sample=self.net("open",medium="drain",origin="example")
+        self.assertEqual(sample["result"]["code"],"К1")
+        self.assertEqual(sample["settings"]["riser"],"R1")
+        labels=[e["value"] for e in sample["views"]["axon"]["entities"] if e["shape"]=="text"]
+        self.assertTrue(any("Shower" in s for s in labels))
+        self.assertNotRegex(" ".join(labels),"[А-Яа-яЁё]")
+        settings=sample["settings"]
+        settings["riser"]="Мой стояк"
+        settings["tag"]="Корпус Б"
+        first=next(iter(settings["fixtures"].values()))
+        first.update(kind="custom",name="Пользовательский прибор")
+        result=self.net("solve",**calculation(sample))
+        entities=result["views"]["plan"]["entities"]
+        labels=" ".join(e["value"] for e in entities if e["shape"]=="text")
+        for name in ("Корпус Б","Мой стояк","Пользовательский прибор"):
+            self.assertIn(name,labels)
 
     def test_offline_snapshot_air_links_and_report(self):
         state=self.apply("example")

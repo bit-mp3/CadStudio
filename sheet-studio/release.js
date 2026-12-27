@@ -1,6 +1,7 @@
 "use strict";
 
 window.openRelease = async function openRelease() {
+  await window.studioLanguage?.initialized;
   if (document.getElementById("release-dialog")) return;
   const dialog = document.createElement("dialog");
   dialog.id = "release-dialog";

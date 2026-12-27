@@ -6,6 +6,7 @@ import secrets
 import threading
 
 import autocad
+import languages
 import nano_pick
 import network_cad
 import network_model as model
@@ -44,8 +45,22 @@ def _solve(source,settings,medium):
     return pipe_model.solve(source,settings,medium)
 
 
-def _views(result):
-    return {} if result["medium"] in ("air","heat") else dict(views=pipe_model.previews(result))
+def default_labels(medium,settings,tr):
+    """Translate built-in names before applying user edits or DWG markers."""
+    if medium=="heat":
+        for key in ("system","model"):
+            settings[key]=tr(settings[key])
+        for room in settings["rooms"]:
+            room["name"]=tr(room["name"])
+    elif medium in pipe_model.SYSTEMS:
+        for key in ("riser","material"):
+            settings[key]=tr(settings[key])
+
+
+def _views(result,storage):
+    if result["medium"] in ("air","heat"):
+        return {}
+    return dict(views=pipe_model.previews(result,languages.translator(storage)))
 
 
 def _encode(data):
@@ -131,9 +146,13 @@ class Networks:
             adapter = service_cad if pipes else network_cad
             source = app.read_cad(lambda:adapter.capture(raw,app.key),timeout=0)
             if pipes:
-                settings=service_cad.marker_settings(source,pipe_model.start(medium,source),pipe_model.SYSTEMS[medium])
+                settings=pipe_model.start(medium,source)
+                default_labels(medium,settings,languages.translator(self.storage))
+                settings=service_cad.marker_settings(source,settings,pipe_model.SYSTEMS[medium])
         else:
             raise ValueError("Выберите пример или выделите сеть в модели.")
+        if mode=="example":
+            default_labels(medium,settings,languages.translator(self.storage))
         rev = 0
         key = _key(source,medium)
         if key and autocad.is_nano():
@@ -146,7 +165,7 @@ class Networks:
                 rev = saved[0]
                 settings = json.loads(saved[1])
         result = _solve(source,settings,medium)
-        extra = _views(result)
+        extra = _views(result,self.storage)
         if medium=="heat" and rev and "measurement" in source:
             extra["measurement"]=source["measurement"]
         if pipes:
@@ -240,7 +259,7 @@ class Networks:
             settings=heat_model.refit(source,settings,refit)
         result=_solve(source,settings,medium)
         if action=="solve":
-            extra=_views(result)
+            extra=_views(result,self.storage)
             if refit is not None:
                 extra["settings"]=settings
             saved=bool(key) and raw.get("save") is True

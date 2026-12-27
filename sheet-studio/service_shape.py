@@ -86,7 +86,7 @@ def crosses(box,p,q):
     return True
 
 
-def diagram(result,view,scale=None):
+def diagram(result,view,scale=None,*,tr=str):
     spans=axes(result,view)
     px=[p[0] for _,a,b in spans for p in (a,b)]
     py=[p[1] for _,a,b in spans for p in (a,b)]
@@ -128,13 +128,17 @@ def diagram(result,view,scale=None):
             kind=end["kind"] if end else "riser"
             for item in symbol(kind,p,h*.82):
                 shapes.append(dict(item,**tags))
-            value=(end["name"] if end else result["system"]+"  "+result["riser"])
+            if end:
+                value=end["name"] if kind=="custom" else tr(end["name"])
+            else:
+                code=result["code"]
+                value=tr(code)+result["system"][len(code):]+"  "+result["riser"]
             if end and end["count"]>1:
                 value+=f" ×{end['count']}"
             if end and result["medium"]=="drain":
                 value+=f"  {end['z']:+.3f}"
             elif end and result["medium"]=="water":
-                value+=f"  {end['flow']:.3g} л/с"
+                value+=f"  {end['flow']:.3g} "+tr("л/с")
             elif not end and "outlet" in result:
                 value+=f"  {result['outlet']:+.3f}"
             notes.insert(0,(p,node+"  "+value,tags))
