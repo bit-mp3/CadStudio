@@ -197,12 +197,23 @@ def _boundary_for_text(doc, point):
     return found
 
 
-def _snapshot(doc, expected, handles=None):
+def _snapshot(doc, expected, handles=None, *, pinned=False):
     units = _check(doc, expected)
-    n = doc.PickfirstSelectionSet.Count
+    n = len(handles) if pinned and isinstance(handles,list) else doc.PickfirstSelectionSet.Count
     if not 1 <= n <= 1024:
         raise CadError("Выдели в модели границу комнаты или четыре пересекающиеся оси.")
-    items = checked_selection(doc, expected, handles)
+    if pinned:
+        if not isinstance(handles,list) or not handles:
+            raise CadError("Обновите границы помещений.")
+        try:
+            items=[doc.HandleToObject(h) for h in handles]
+            owner=doc.ModelSpace.ObjectID
+            if any(item.Handle!=h or item.OwnerID!=owner for item,h in zip(items,handles)):
+                raise CadError("Объекты больше не находятся в модели.")
+        except Exception as error:
+            raise CadError("Исходные границы изменились. Считайте помещения заново.") from error
+    else:
+        items = checked_selection(doc, expected, handles)
     if len(items) != n:
         raise CadError("Выдели границу только в модели.")
     items.sort(key=lambda i:int(i.Handle,16))

@@ -57,9 +57,10 @@ UTILITIES = {"check": (560,760), "room": (540,730), "node": (460,785), "route": 
 if VENT_AXON_ENABLED:
     UTILITIES["axon"] = (974,726)
 UTILITIES["network"] = (1080,770)
-SERVICES={"water":"Водоснабжение","drain":"Канализация"}
+SERVICES={"water":"Водоснабжение","drain":"Канализация","heat":"Отопление"}
 UTILITIES.update({name:(1130,810) for name in SERVICES})
 ASSETS.update({"/services.js":("services.js","text/javascript"),"/services.css":("services.css","text/css")})
+ASSETS.update({"/heat.js":("heat.js","text/javascript"),"/heat.css":("heat.css","text/css")})
 ASSETS.update({"/network.js":("network.js","text/javascript"),"/network.css":("network.css","text/css")})
 
 
@@ -73,7 +74,10 @@ def utility_page(key, tool):
     if tool not in UTILITIES:
         tool = "node"
     title = {"check":"Проверка трасс","room":"Площадь комнаты","axon":"Аксонометрия"}.get(tool,"Вентиляция")
-    if tool in SERVICES:
+    if tool=="heat":
+        title=SERVICES[tool]
+        css,js,content=["network","services","heat"],["heat"],'<main id="network-root"></main>'
+    elif tool in SERVICES:
         title=SERVICES[tool]
         css,js,content=["network","services"],["services"],'<main id="network-root"></main>'
     elif tool == "network":
@@ -105,7 +109,7 @@ def utility_request(app, raw):
         pending = {key:value for key,value in getattr(app,"handoffs",{}).items() if now-value[0]<60}
         if len(pending)>=12:
             raise ValueError("Слишком много открывающихся окон. Подожди минуту.")
-        pending[ticket] = now, {"last":raw.get("last") if tool in ("axon","network") else None,
+        pending[ticket] = now, {"last":raw.get("last") if tool in ("axon","network","heat") else None,
                                 "air": "supply" if raw.get("air")=="supply" else "exhaust"}
         app.handoffs = pending
     open_window(app.origin+"/utility?"+urlencode({"tool":tool,"ticket":ticket}))
@@ -341,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
             name, mime = ASSETS[url.path]
             return self.respond(200, (ROOT / name).read_bytes(), mime)
         if url.path == "/health":
-            return self.send_json({"app": "sheet-studio", "version": "2.2.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
+            return self.send_json({"app": "sheet-studio", "version": "2.3.0", "ownerPid": autocad.OWNER_PID, "paperRepair": True, "placementPdfSetup": True,
                                    "newViewportNoPlot": True, "gostAutoFit": True, "frameStamp": True,
                                    "nextSheetFromPrevious": True, "cadCancel": True, "stampRibbon": True,
                                    "ventilation": True, "ventBlocks": True, "ventCheck": True, "autoStampAnchor": True, "ventRoutes": True, "ventTgv": True,

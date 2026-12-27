@@ -83,6 +83,7 @@ body.vent-window:has(#room-root) { background:#e2e7ee; display:grid; min-height:
 #room-root #room-facades button {min-width:32px;padding:3px 7px}
 #room-facades button[aria-pressed=true] {background:#fff0d6;color:#783700;border-color:#b05c19;box-shadow:inset 0 -3px #b05c19}
 #room-rule {grid-column:1/-1;color:var(--subtle);font-size:12px}
+#room-root #room-heating{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;justify-self:start}
 #room-preview .room-thermal {fill:none;stroke:#ffb54d;stroke-width:2.4}
 #room-root .room-results:has(#room-thermal-card:not([hidden])) {grid-template-columns:repeat(3,minmax(0,1fr))}
 #room-root .room-results:has(#room-thermal-card:not([hidden]))>div {padding-inline:7px}

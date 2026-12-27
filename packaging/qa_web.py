@@ -438,10 +438,126 @@ def check_services(page,base,out,store):
     assert not problems, problems[:3]
 
 
+def check_heat(page,base,out,store):
+    from zipfile import ZipFile
+    problems=[]
+    page.on("pageerror",lambda e:problems.append(str(e)))
+    page.on("console",lambda msg:problems.append(msg.text) if msg.type=="error" else None)
+    page.set_default_timeout(6200)
+    q=page.locator
+    store.write("language",{"language":"ru"})
+    def visit(w=1130,h=810):
+        page.set_viewport_size(dict(width=w,height=h))
+        page.goto(base+"/utility?host=1&tool=heat",wait_until="networkidle")
+        expect(q("#net-list tbody tr")).to_have_count(3)
+        assert q("#network-root").evaluate("e=> e.scrollWidth<=e.clientWidth+1"),w
+        assert q("#net-form input").evaluate_all("es=>es.every(i=>i.labels.length>0)")
+        expect(q("#net-insert")).to_be_disabled()
+        expect(q("#net-map .heat-rad")).to_have_count(2)
+    def snap(name):
+        if out:
+            page.screenshot(path=out/(name+".png"),animations="disabled")
+    for w,h in ((316,649),(1130,810)):
+        visit(w,h)
+        expect(q("#net-stats strong").first).to_have_text("2,173")
+        expect(q("#net-stats strong").nth(2)).to_have_text("18")
+        if w>720:snap("heating")
+        q("#net-map .heat-side[role=button]").nth(2).focus()
+        page.keyboard.press("Enter")
+        expect(q("#net-edit-title")).to_contain_text("3")
+        assert q("#net-edit").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        if w>720:snap("heat-wall")
+        q("#net-w1-sill").fill("350")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-edit")).not_to_be_visible()
+        q("[data-tab=issues]").click()
+        expect(q("#net-list")).to_contain_text("не помещается")
+        expect(q("#net-spec")).to_be_disabled()
+        expect(q("#net-report")).to_be_enabled()
+        expect(q("#net-map .heat-rad.is-bad")).to_have_count(1)
+        q("[data-tab=walls]").click()
+        q("#net-list .net-select").nth(2).click()
+        q("#net-w2-sill").fill("800")
+        q("#net-add-window").click()
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-edit-error")).to_contain_text("перекрываются")
+        q("#net-w3-center").fill("1000")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-map .heat-rad")).to_have_count(3)
+        expect(q("#net-map .heat-rad.is-bad")).to_have_count(0)
+        expect(q("#net-spec")).to_be_enabled()
+        q("#net-mode").locator("..").locator("..").locator("summary").click()
+        q("#net-thickness").fill("400")
+        q("#net-mode").select_option("axes")
+        expect(q("#net-spec")).to_be_enabled()
+        q("#net-list .net-select").nth(2).click()
+        expect(q("#net-openings [id$=-center]").first).to_have_value("800")
+        q("#net-discard").click()
+        q("#net-mode").select_option("inside")
+        expect(q("#net-spec")).to_be_enabled()
+        q("#net-mode").locator("..").locator("..").locator("summary").click()
+        q("#net-room").select_option("1")
+        expect(q("#net-name")).to_have_value("Кабинет")
+        q("#net-one").click()
+        expect(q("#net-map .heat-rad")).to_have_count(1)
+        q("#net-height").fill("0")
+        expect(q("#net-status")).to_have_class("net-bad")
+        expect(q("#net-copy")).to_be_disabled()
+        q("#net-reset").click()
+        expect(q("#net-height")).to_have_value("3")
+        q("#net-supply").fill("55")
+        q("#net-returnT").fill("45")
+        expect(q("#net-report")).to_be_enabled()
+        assert int(q("#net-stats strong").nth(2).inner_text())>25
+        q("[data-tab=losses]").click()
+        expect(q(".heat-share")).to_have_count(8)
+        if w>720:snap("heat-losses")
+        q("[data-tab=flow]").click()
+        expect(q("#net-list tbody tr")).to_have_count(2)
+        q("[data-tab=radiators]").click()
+        expect(q("#net-list tbody tr")).to_have_count(3)
+        with page.expect_download() as downloaded:
+            q("#net-copy").click()
+        data=json.loads(downloaded.value.path().read_bytes())
+        assert data["format"]=="CadStudio.Heating.1" and data["settings"]["supply"]=="55"
+        assert len(data["settings"]["rooms"][0]["faces"]["2"]["windows"])==2
+        page.once("dialog",lambda dialog:dialog.accept())
+        q("#net-file").set_input_files({"name":"heat.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+        expect(q("#net-source")).to_have_text("Локальная копия")
+        expect(q("#net-map .heat-rad")).to_have_count(3)
+        with page.expect_download() as downloaded:
+            q("#net-report").click()
+        with ZipFile(downloaded.value.path()) as book:
+            assert "Кабинет" in book.read("xl/worksheets/sheet4.xml").decode()
+            assert len([n for n in book.namelist() if n.startswith("xl/worksheets/")])==6
+        q("#net-rectangle").click()
+        q("#net-x").fill("0")
+        q("#net-new [type=submit]").click()
+        expect(q("#net-new-error")).not_to_have_text("")
+        q("#net-x").fill("5000")
+        q("#net-new [type=submit]").click()
+        expect(q("#net-source")).to_have_text("Новая комната")
+        expect(q("#net-stats strong").first).to_have_text("0")
+        q("#net-list .net-select").first.click()
+        q("#net-outer").check()
+        expect(q("#net-emit")).to_be_checked()
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-stats strong").first).to_have_text("0,24")
+        expect(q("#net-map .heat-rad")).to_have_count(1)
+        print("Heating",w,"rooms, clearances, openings, temperatures, typed XLSX and JSON OK")
+    for language in ("en","de","ar"):
+        store.write("language",{"language":language})
+        visit(352,722)
+        expect(q(".net-head h1")).not_to_have_text("Отопление")
+    store.write("language",{"language":"ru"})
+    print("Heating: English, German and Arabic at 352 OK")
+    assert not problems, problems[:3]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path)
-    parser.add_argument("--only",choices=["main","network","services"])
+    parser.add_argument("--only",choices=["main","network","services","heat"])
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True,exist_ok=True)
@@ -460,6 +576,8 @@ def main():
                         check_network(page,http.app.origin,args.out,http.app.storage)
                     if args.only in (None,"services"):
                         check_services(page,http.app.origin,args.out,http.app.storage)
+                    if args.only in (None,"heat"):
+                        check_heat(page,http.app.origin,args.out,http.app.storage)
                 finally:
                     browser.close()
         finally:

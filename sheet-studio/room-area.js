@@ -38,6 +38,7 @@ window.openRoomArea = function openRoomArea() {
           <span id="room-facade-note">Наружные стены</span>
           <div id="room-facades" role="group" aria-labelledby="room-facade-note"></div>
           <small id="room-rule"></small>
+          <button type="button" class="secondary" id="room-heating" disabled>Теплопотери и радиаторы</button>
         </div>
         <p id="room-scale" hidden>В DWG единицы не заданы. Размеры считаются в мм.</p>
         <div id="room-canvas">
@@ -93,6 +94,7 @@ window.openRoomArea = function openRoomArea() {
   };
   function sync() {
     el("insert").disabled = busy || placed || !ready;
+    el("heating").disabled = busy || placed || !ready || ready.mode==="pair";
     for (const id of ["cancel", "read", "close"]) el(id).disabled = busy;
     el("options").disabled = busy || placed || !base;
     el("canvas").setAttribute("aria-busy", String(busy || calculating));
@@ -351,6 +353,14 @@ window.openRoomArea = function openRoomArea() {
     } catch (e) { status(e.message,true); }
     finally { busy = false; sync(); }
   }
+  el("heating").onclick = async () => {
+    if (busy || placed || !ready || ready.mode==="pair") return;
+    busy=true;
+    sync();
+    try { await window.api("/api/window/utility",{tool:"heat",last:ready}); }
+    catch(e){status(e.message,true);}
+    finally {busy=false; sync();}
+  };
   el("options").oninput = e => {
     if (e.target===el("vary") && el("vary").checked) edgeFields();
     if (e.target===el("heat")) el("target").value=el("heat").checked?"thermal":el("mode").value;

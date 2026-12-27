@@ -13,7 +13,7 @@ const sheetTools = {
   CADSTUDIOBOOK: "book", CSTSHEETNUMBER: "book", CSTSHEETBOOK: "release",
 };
 const formatGroup = "Оформление";
-const compactGroupOrder = [formatGroup, "Вентиляция", "Водоснабжение и канализация", "Аннотации", "Редактирование", "Утилиты", "Сведения и расчёты",
+const compactGroupOrder = [formatGroup, "Вентиляция", "Водоснабжение и канализация", "Отопление", "Аннотации", "Редактирование", "Утилиты", "Сведения и расчёты",
   "Изделия", "Листы и PDF", "СПДС"];
 const compactShortcuts = [
   {command: "CSTSHEETFRAME", label: "Форматки", keywords: "рамки формат листа"},
@@ -1425,7 +1425,7 @@ if (nativeHost && dialogMode) {
 function openUtility(tool) {
   if (nativeHost && !dialogMode) {
     if (query.get("utilityHost") === "1") return openTool(tool);
-    if (["check","axon","network","water","drain"].includes(tool)) return api("/api/window/utility", {tool});
+    if (["check","axon","network","water","drain","heat"].includes(tool)) return api("/api/window/utility", {tool});
     // The 1.1 palette only accepts sheet tools. Stay inside its WebView until it is updated.
     window.openOwnedRoom = openPaletteRoom;
     return tool === "room" ? openPaletteRoom() : window.ductTools.open(tool);

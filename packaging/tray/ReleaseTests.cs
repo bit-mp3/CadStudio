@@ -15,7 +15,7 @@ namespace CadStudio
 {
     internal static class ReleaseTests
     {
-        private const string ExpectedVersion = "2.2.0";
+        private const string ExpectedVersion = "2.3.0";
         private static readonly string[] Ids = { "core", "sheets", "ventilation", "areas", "languages" };
 
         private static void Require(bool ok, string detail)

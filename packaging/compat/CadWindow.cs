@@ -15,7 +15,7 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyVersion("2.2.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
 [assembly: System.Reflection.AssemblyProduct("CadStudio")]
 [assembly: System.Reflection.AssemblyDescription("CadStudio for AutoCAD")]
 
@@ -48,7 +48,7 @@ internal sealed class CadWindow : Form
             case "stamp": return Dialog + "&view=frames&tab=stamp";
             case "book": return Dialog + "&view=book";
             case "release": return Dialog + "&view=release";
-            case "room": case "check": case "size": case "node": case "balance": case "route": case "label": case "axon": case "network": case "water": case "drain":
+            case "room": case "check": case "size": case "node": case "balance": case "route": case "label": case "axon": case "network": case "water": case "drain": case "heat":
                 return Origin + "/utility?host=1&tool=" + tool;
             case "CSTMULTIROTATE": case "CSTMULTISCALE": case "CSTMULTIMIRROR": case "CSTMULTIOFFSET":
             case "CSTSETZ": case "CADSTUDIOLENGTH": case "CSTTOTALAREA":
@@ -69,7 +69,7 @@ internal sealed class CadWindow : Form
             using (var response = await responseTask)
             using (var reader = new StreamReader(response.GetResponseStream())) {
                 var data = Json.Deserialize<Dictionary<string, object>>(await reader.ReadToEndAsync());
-                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "2.2.0"
+                return (string)data["app"] == "sheet-studio" && (string)data["version"] == "2.3.0"
                     && Convert.ToInt32(data["ownerPid"]) == processId;
             }
         } catch (WebException) { return false; }
@@ -118,6 +118,7 @@ internal sealed class CadWindow : Form
             case "network": Text = "Аэродинамика и спецификация"; size = new Size(1080, 770); break;
             case "water": Text = "Водоснабжение"; size = new Size(1130, 810); break;
             case "drain": Text = "Канализация"; size = new Size(1130, 810); break;
+            case "heat": Text = "Отопление"; size = new Size(1130, 810); break;
             case "room": Text = "Площадь комнаты"; size = new Size(540, 730); break;
             case "check": Text = "Проверка трасс"; size = new Size(560, 760); break;
             case "CSTMULTIROTATE": Text = "Мультиповорот"; break;
@@ -217,7 +218,7 @@ internal sealed class CadWindow : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (ready && !saved && (target == "frames" || target == "stamp" || target == "balance" || target == "release" ||
-            target == "route" || target == "label" || target == "size" || target == "node" || target == "axon" || target == "network" || target == "water" || target == "drain") &&
+            target == "route" || target == "label" || target == "size" || target == "node" || target == "axon" || target == "network" || target == "water" || target == "drain" || target == "heat") &&
             e.CloseReason == CloseReason.UserClosing) {
             e.Cancel = true;
             if (!saving) {
@@ -252,7 +253,7 @@ internal sealed class CadWindow : Form
     static bool Check()
     {
         foreach (string tool in new [] { "palette", "frames", "stamp", "book", "release", "room", "check", "size", "node",
-            "balance", "route", "label", "axon", "network", "water", "drain", "CSTMULTIROTATE", "CSTMULTISCALE", "CSTMULTIMIRROR",
+            "balance", "route", "label", "axon", "network", "water", "drain", "heat", "CSTMULTIROTATE", "CSTMULTISCALE", "CSTMULTIMIRROR",
             "CSTMULTIOFFSET", "CSTSETZ", "CADSTUDIOLENGTH", "CSTTOTALAREA" }) {
             string url = Route(tool);
             if (url == null || new Uri(url).GetLeftPart(UriPartial.Authority) != Origin) return false;

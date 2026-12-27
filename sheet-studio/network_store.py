@@ -11,6 +11,9 @@ import network_model as model
 import pipe_model
 import service_cad
 import service_excel
+import heat_model
+import heat_cad
+import heat_excel
 from workspace import database, Conflict
 
 
@@ -20,6 +23,8 @@ FORMAT = "CadStudio.Network.1"
 def _key(source, medium):
     if source.get("origin") not in ("selection","last"):
         return None
+    if medium=="heat":
+        return model.digest([medium,source["drawingId"],source["groups"],source["rooms"]])
     paths,anchors = model.source_data(source)
     if medium!="air":
         return model.digest([source["drawingId"],sorted(source["axes"]),
@@ -30,13 +35,15 @@ def _key(source, medium):
 
 
 def _solve(source,settings,medium):
+    if medium=="heat":
+        return heat_model.solve(source,settings)
     if medium=="air":
         return model.solve(source,settings)
     return pipe_model.solve(source,settings,medium)
 
 
 def _views(result):
-    return {} if result["medium"]=="air" else dict(views=pipe_model.previews(result))
+    return {} if result["medium"] in ("air","heat") else dict(views=pipe_model.previews(result))
 
 
 def _encode(data):
@@ -64,10 +71,14 @@ class Networks:
         mode = raw.get("origin","example")
         settings = {}
         medium = raw.get("medium","air")
-        if not isinstance(medium,str) or medium not in ("air",*pipe_model.SYSTEMS):
+        if not isinstance(medium,str) or medium not in ("air","heat",*pipe_model.SYSTEMS):
             raise ValueError("Выберите тип сети.")
-        pipes = medium!="air"
-        if mode == "example":
+        pipes = medium in pipe_model.SYSTEMS
+        if medium=="heat":
+            if mode=="manual":
+                _encode(raw.get("model"))
+            source,settings=heat_cad.start(app,raw)
+        elif mode == "example":
             if pipes:
                 source=pipe_model.example(medium)
                 settings=pipe_model.start(medium,source)
@@ -105,6 +116,8 @@ class Networks:
                 settings = json.loads(saved[1])
         result = _solve(source,settings,medium)
         extra = _views(result)
+        if medium=="heat" and rev and "measurement" in source:
+            extra["measurement"]=source["measurement"]
         if pipes:
             extra.update(defaults=pipe_model.defaults(medium,source),fixtures=pipe_model.FIXTURES,
                          systems=pipe_model.SYSTEMS[medium],markers=bool(source.get("markers")))
@@ -159,18 +172,31 @@ class Networks:
         settings=raw.get("settings")
         if not isinstance(settings,dict) or settings.get("medium",medium)!=medium:
             raise ValueError("Проверьте тип сети и параметры.")
+        refit=raw.get("refit")
+        if refit is not None:
+            if action!="solve" or medium!="heat":
+                raise ValueError("Обновить обмер можно только при расчёте отопления.")
+            settings=heat_model.refit(source,settings,refit)
         result=_solve(source,settings,medium)
         if action=="solve":
             extra=_views(result)
+            if refit is not None:
+                extra["settings"]=settings
             rev=self.save(key,raw,settings) if raw.get("save") is True else raw.get("rev")
             return dict(rev=rev,result=result,**extra)
         if raw.get("digest")!=result["digest"]:
             raise autocad.CadError("Расчёт изменился. Проверьте таблицу ещё раз.")
         if action=="xlsx":
+            if medium=="heat":
+                return heat_excel.report(result,raw.get("kind"))
             if medium!="air":
                 return service_excel.report(result,raw.get("kind"))
             return network_cad.export(result,raw.get("kind"))
         if action=="copy":
+            if medium=="heat":
+                data=dict(format=heat_cad.FORMAT,rooms=source["rooms"],settings=settings)
+                _encode(data)
+                return data
             paths,anchors=model.source_data(source if medium=="air" else dict(source,origin="manual"))
             data = dict(format=FORMAT,paths=paths,anchors=anchors,settings=settings)
             if medium!="air":
@@ -185,6 +211,6 @@ class Networks:
             if not key:
                 raise autocad.CadError("Для вставки выберите оси в DWG.")
             guard = lambda:self.current(key,raw,settings)
-            adapter = network_cad if medium=="air" else service_cad
+            adapter = {"air":network_cad,"heat":heat_cad}.get(medium,service_cad)
             return app.read_cad(lambda:adapter.insert(source,app.key,result,raw,guard),timeout=0)
         raise ValueError("Действие отсутствует.")

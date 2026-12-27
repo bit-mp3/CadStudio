@@ -5,7 +5,7 @@
   (if (or (not root) (= root "")) (setq root (getenv "ProgramFiles")))
   (setq exe (strcat root "\\Autodesk\\ApplicationPlugins\\CadStudio.bundle\\Contents\\compat\\CadStudio.Window.exe"))
   (if (or (null tool) (= tool "")) (setq tool "palette"))
-  (if (and (member tool '("palette" "frames" "stamp" "book" "release" "room" "size" "node" "route" "balance" "label" "axon" "network" "water" "drain"
+  (if (and (member tool '("palette" "frames" "stamp" "book" "release" "room" "size" "node" "route" "balance" "label" "axon" "network" "water" "drain" "heat"
            "CSTMULTIROTATE" "CSTMULTISCALE" "CSTMULTIMIRROR" "CSTMULTIOFFSET" "CSTSETZ" "CADSTUDIOLENGTH" "CSTTOTALAREA"))
            (findfile exe))
     (progn

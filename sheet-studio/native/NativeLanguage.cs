@@ -92,6 +92,9 @@ namespace CadStudio
         // Entries follow Languages above. The source string is also the fallback.
         private static readonly Dictionary<string, string[]> Messages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            { "Отопление", new[] { "Heating", "Heizung", "Calefacción",
+                "Chauffage", "Aquecimento", "采暖", "हीटिंग",
+                "التدفئة", "উত্তাপন", "حرارت" } },
             { "Канализация", new[] { "Drainage", "Entwässerung", "Saneamiento",
                 "Évacuation", "Esgoto", "排水", "जल निकासी",
                 "الصرف", "নিষ্কাশন", "نکاسی" } },

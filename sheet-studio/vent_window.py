@@ -37,7 +37,7 @@ class VentHandler(Handler):
         if path in {"/api/language","/language.js","/language.css","/health","/utility","/api/cad","/api/pulse","/ventilation.js","/vent-blocks.js","/vent-blocks.css","/vent-axon.js",
                     "/vent-check.css","/vent-check.js","/vent-axon.css","/vent-window.js","/style.css","/ventilation.css","/favicon.ico",
                     "/room-area.js","/room-area.css","/air-exchange.js","/air-exchange.css","/network.js","/network.css",
-                    "/services.js","/services.css"}:
+                    "/services.js","/services.css","/heat.js","/heat.css"}:
             return super().do_GET()
         return self.send_json({},404)
 

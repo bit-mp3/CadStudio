@@ -11,6 +11,8 @@ import network_model
 import network_cad
 import pipe_model
 import service_excel
+import heat_model
+import heat_excel
 
 
 def engineering(excel,folder):
@@ -58,6 +60,25 @@ def engineering(excel,folder):
         finally:
             book.Close(False)
     print("Excel verified water and drainage schedules, pump duty, elevations, flows and lengths")
+    source=dict(origin="example",rooms=heat_model.EXAMPLE)
+    settings=heat_model.defaults(source)
+    settings["rooms"][0]["name"]="=TEST"
+    result=heat_model.solve(source,settings)
+    filename=Path(folder).resolve()/"heating.xlsx"
+    filename.write_bytes(heat_excel.report(result,"report"))
+    book=excel.Workbooks.Open(str(filename),UpdateLinks=0,ReadOnly=True,AddToMru=False,CorruptLoad=0)
+    try:
+        assert book.Worksheets.Count==6
+        assert book.Worksheets(1).Range("B2").Value2=="=TEST" and not book.Worksheets(1).Range("B2").HasFormula
+        assert abs(excel.WorksheetFunction.Sum(book.Worksheets(1).Range("G2:G3"))-result["watts"])<.00001
+        assert book.Worksheets(2).Range("H3").Value2==800
+        assert book.Worksheets(3).Range("C2").Value2==45
+        assert excel.WorksheetFunction.Sum(book.Worksheets(4).Range("D2:D3"))==result["sections"]
+        assert abs(excel.WorksheetFunction.Sum(book.Worksheets(5).Range("C2:C3"))-result["flow"])<.00001
+        assert abs(book.Worksheets(6).Range("B3").Value2-result["watts"])<.00001
+    finally:
+        book.Close(False)
+    print("Excel verified 6 heating sheets, numeric device counts, loads, sills, branch flows and text safety")
 
 
 def check(root):
