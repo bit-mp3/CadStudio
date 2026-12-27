@@ -8,6 +8,9 @@ import threading
 import autocad
 import network_cad
 import network_model as model
+import pipe_model
+import service_cad
+import service_excel
 from workspace import database, Conflict
 
 
@@ -18,9 +21,22 @@ def _key(source, medium):
     if source.get("origin") not in ("selection","last"):
         return None
     paths,anchors = model.source_data(source)
+    if medium!="air":
+        return model.digest([source["drawingId"],sorted(source["axes"]),
+                             sorted(min(p,p[::-1]) for p in paths),bool(source.get("invert")),medium])
     return model.digest([source["drawingId"],sorted(source["handles"]),
                          sorted(min(p,p[::-1]) for p in paths),sorted(anchors),
                          model.guide_ports(source,anchors),medium])
+
+
+def _solve(source,settings,medium):
+    if medium=="air":
+        return model.solve(source,settings)
+    return pipe_model.solve(source,settings,medium)
+
+
+def _views(result):
+    return {} if result["medium"]=="air" else dict(views=pipe_model.previews(result))
 
 
 def _encode(data):
@@ -48,20 +64,34 @@ class Networks:
         mode = raw.get("origin","example")
         settings = {}
         medium = raw.get("medium","air")
-        if medium!="air":
-            raise ValueError("Выберите сеть вентиляции.")
+        if not isinstance(medium,str) or medium not in ("air",*pipe_model.SYSTEMS):
+            raise ValueError("Выберите тип сети.")
+        pipes = medium!="air"
         if mode == "example":
-            source = {"origin":"example","example":raw.get("example","network")}
+            if pipes:
+                source=pipe_model.example(medium)
+                settings=pipe_model.start(medium,source)
+            else:
+                source = {"origin":"example","example":raw.get("example","network")}
         elif mode == "manual":
             data = raw.get("model")
             if not isinstance(data,dict) or data.get("format") != FORMAT:
                 raise ValueError("Нужен файл сети CadStudio.")
+            if data.get("medium","air")!=medium or pipes and data.get("guidePorts"):
+                raise ValueError("Откройте копию в соответствующем разделе CadStudio.")
             source = dict(origin="manual",paths=data.get("paths"),anchorPoints=data.get("anchors"),
                           guidePorts=data.get("guidePorts",[]))
+            if "invert" in data:
+                if medium!="drain" or type(data["invert"]) is not bool:
+                    raise ValueError("Проверьте тип отметок в файле.")
+                source["invert"]=data["invert"]
             settings = data.get("settings")
             _encode(data)
         elif mode == "selection":
-            source = app.read_cad(lambda:network_cad.capture(raw,app.key),timeout=0)
+            adapter = service_cad if pipes else network_cad
+            source = app.read_cad(lambda:adapter.capture(raw,app.key),timeout=0)
+            if pipes:
+                settings=service_cad.marker_settings(source,pipe_model.start(medium,source),pipe_model.SYSTEMS[medium])
         else:
             raise ValueError("Выберите пример или выделите сеть в модели.")
         rev = 0
@@ -73,14 +103,18 @@ class Networks:
             if saved:
                 rev = saved[0]
                 settings = json.loads(saved[1])
-        result = model.solve(source,settings)
+        result = _solve(source,settings,medium)
+        extra = _views(result)
+        if pipes:
+            extra.update(defaults=pipe_model.defaults(medium,source),fixtures=pipe_model.FIXTURES,
+                         systems=pipe_model.SYSTEMS[medium],markers=bool(source.get("markers")))
         token = secrets.token_urlsafe(24)
         with self.lock:
             self.slots[token] = (key,source,medium)
             while len(self.slots)>64:
                 self.slots.popitem(last=False)
         return dict(token=token,rev=rev,settings=settings,result=result,origin=mode,
-                    drawing=source.get("drawing",""),bound=bool(key),restored=bool(rev))
+                    drawing=source.get("drawing",""),bound=bool(key),restored=bool(rev),**extra)
 
     def slot(self,raw):
         token=raw.get("token")
@@ -123,25 +157,34 @@ class Networks:
             return self.open(app,raw)
         key,source,medium=self.slot(raw)
         settings=raw.get("settings")
-        if not isinstance(settings,dict) or settings.get("medium","air")!=medium:
+        if not isinstance(settings,dict) or settings.get("medium",medium)!=medium:
             raise ValueError("Проверьте тип сети и параметры.")
-        result=model.solve(source,settings)
+        result=_solve(source,settings,medium)
         if action=="solve":
+            extra=_views(result)
             rev=self.save(key,raw,settings) if raw.get("save") is True else raw.get("rev")
-            return dict(rev=rev,result=result)
+            return dict(rev=rev,result=result,**extra)
         if raw.get("digest")!=result["digest"]:
             raise autocad.CadError("Расчёт изменился. Проверьте таблицу ещё раз.")
         if action=="xlsx":
+            if medium!="air":
+                return service_excel.report(result,raw.get("kind"))
             return network_cad.export(result,raw.get("kind"))
         if action=="copy":
-            paths,anchors=model.source_data(source)
+            paths,anchors=model.source_data(source if medium=="air" else dict(source,origin="manual"))
             data = dict(format=FORMAT,paths=paths,anchors=anchors,settings=settings)
+            if medium!="air":
+                data["medium"]=medium
+                if source.get("invert"):
+                    data["invert"]=True
             if source.get("guidePorts"):
                 data["guidePorts"]=source["guidePorts"]
+            _encode(data)
             return data
         if action=="insert":
             if not key:
                 raise autocad.CadError("Для вставки выберите оси в DWG.")
             guard = lambda:self.current(key,raw,settings)
-            return app.read_cad(lambda:network_cad.insert(source,app.key,result,raw,guard),timeout=0)
+            adapter = network_cad if medium=="air" else service_cad
+            return app.read_cad(lambda:adapter.insert(source,app.key,result,raw,guard),timeout=0)
         raise ValueError("Действие отсутствует.")

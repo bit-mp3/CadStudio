@@ -9,6 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sheet-studio"))
 import sheet_excel
 import network_model
 import network_cad
+import pipe_model
+import service_excel
 
 
 def engineering(excel,folder):
@@ -35,6 +37,27 @@ def engineering(excel,folder):
         finally:
             book.Close(False)
     print("Excel verified all network sheets, sums, units, missing coefficients, literal names")
+    for medium in ("water","drain"):
+        source=pipe_model.example(medium)
+        settings=pipe_model.start(medium,source)
+        result=pipe_model.solve(source,settings,medium)
+        filename=Path(folder).resolve()/(medium+".xlsx")
+        filename.write_bytes(service_excel.report(result,"report"))
+        book=excel.Workbooks.Open(str(filename),UpdateLinks=0,ReadOnly=True,AddToMru=False,CorruptLoad=0)
+        try:
+            assert book.Worksheets.Count==(5 if medium=="water" else 4)
+            assert all(book.Worksheets(i).AutoFilterMode for i in range(1,book.Worksheets.Count+1))
+            assert abs(excel.WorksheetFunction.Sum(book.Worksheets(1).Range("D2:D10"))-result["length"])<.00001
+            assert abs(excel.WorksheetFunction.Sum(book.Worksheets(2).Range("E2:E4"))-result["flow"])<.00001
+            if medium=="water":
+                assert book.Worksheets(4).Range("A2").Value2==result["pump"]["items"][0]["name"]
+                assert abs(book.Worksheets(4).Range("D2").Value2-result["pump"]["items"][0]["head"])<.00001
+            else:
+                assert book.Worksheets(1).Range("H3").Value2==.02
+                assert book.Worksheets(1).Range("J3").Value2==3
+        finally:
+            book.Close(False)
+    print("Excel verified water and drainage schedules, pump duty, elevations, flows and lengths")
 
 
 def check(root):

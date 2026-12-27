@@ -161,8 +161,8 @@ def pick(doc):
     return p
 
 
-def add_table(doc, point, result, factor):
-    columns, rows = specification(result)
+def add_table(doc, point, result, factor, table_data=None, title="Спецификация"):
+    columns, rows = table_data if table_data is not None else specification(result)
     if not rows or len(rows)>500:
         raise cad.CadError("В одну таблицу можно вставить от 1 до 500 строк.")
     table = None
@@ -175,9 +175,10 @@ def add_table(doc, point, result, factor):
         fonts = DrawingFonts(doc)
         style = fonts.table_style(table)
         table.SetTextHeight(7,2.5*factor)
-        for i,width in enumerate((16,60,63,15,28,30)):
+        widths=(16,60,63,15,28,30) if table_data is None else [max(14,col[2]*1.65) for col in columns]
+        for i,width in enumerate(widths):
             table.SetColumnWidth(i,width*factor)
-        cells = [(0,0,"Спецификация · " + result["system"])]
+        cells = [(0,0,title+" · " + result["system"])]
         for col,(key,title,_) in enumerate(columns):
             cells.append((1,col,title))
             cells.extend((i,col,row[key]) for i,row in enumerate(rows,2) if row[key]!="")

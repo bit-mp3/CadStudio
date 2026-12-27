@@ -423,7 +423,7 @@ window.openNetwork = async function openNetwork(source) {
       if(action==="copy"){
         const data=await apiCall("copy",raw);
         save(new Blob([JSON.stringify(data)],{type:"application/json"}),"CadStudio-Network.json");
-        unsaved=false;
+        // Keep the close confirmation: the file picker can be cancelled.
       }else if(action==="xlsx"){
         const response=await fetch("/api/network/xlsx",{method:"POST",
           headers:{"X-Local-Token":localKey,"Content-Type":"application/json"},body:JSON.stringify(raw)});

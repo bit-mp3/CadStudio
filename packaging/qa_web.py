@@ -280,6 +280,7 @@ def check_network(page,base,out,store):
         q("#net-copy").click()
     data=json.loads(downloaded.value.path().read_bytes())
     assert data["format"]=="CadStudio.Network.1" and data["settings"]["zeta"]["N1-N3"]=="1,2",data["settings"]
+    page.once("dialog",lambda dialog:dialog.accept())
     q("#net-file").set_input_files({"name":"example.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
     expect(q("#net-source")).to_have_text("Локальная копия")
     expect(q("#net-stats strong").first).to_have_text("480")
@@ -326,10 +327,121 @@ def check_network(page,base,out,store):
     assert not problems, problems[:3]
 
 
+def check_services(page,base,out,store):
+    problems=[]
+    page.on("pageerror",lambda e:problems.append(str(e)))
+    page.on("console",lambda msg:problems.append(msg.text) if msg.type=="error" else None)
+    page.set_default_timeout(6200)
+    q=page.locator
+    store.write("language",{"language":"ru"})
+    def visit(tool,w=1130,h=810):
+        page.set_viewport_size(dict(width=w,height=h))
+        page.goto(base+"/utility?host=1&tool="+tool,wait_until="networkidle")
+        expect(q("#net-list tbody tr")).to_have_count(9)
+        assert q("#network-root").evaluate("e=> e.scrollWidth<=e.clientWidth+1"),(w,tool)
+        assert q("#net-map .net-link").count()==9
+        assert q("#net-form input").evaluate_all("es=>es.every(i=>i.labels.length>0)")
+        expect(q("#net-insert")).to_be_disabled()
+    def snap(name):
+        if out:
+            page.screenshot(path=out/(name+".png"),animations="disabled")
+    for w,h in ((339,668),(1130,810)):
+        visit("water",w,h)
+        expect(q("#net-stats strong").first).to_have_text("0,52")
+        if w>720:snap("water")
+        q("#net-map .net-link").first.focus()
+        page.keyboard.press("Enter")
+        q("#net-diameter").fill("-2")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-edit-error")).not_to_have_text("")
+        q("#net-diameter").fill("32")
+        q("#net-zeta").fill("1,2")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-list .net-select").first).to_have_text("Ø32")
+        q("[data-tab=ends]").click()
+        q("#net-list .net-select").first.click()
+        expect(q("#net-unit-flow")).to_have_value("0.12")
+        q("#net-device").select_option("wc")
+        q("#net-count").fill("2")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-stats strong").first).to_have_text("0,64")
+        q("[data-tab=spec]").click()
+        expect(q("#net-list")).to_contain_text("Унитаз")
+        q("[data-tab=pump]").click()
+        expect(q("#net-list tbody tr")).to_have_count(3)
+        if w>720:snap("pumps")
+        q("#net-list tbody button").first.click()
+        expect(q("#net-curve")).to_be_visible()
+        assert q("#net-curve svg circle").count()>=3
+        if w>720:snap("pump-curve")
+        q("#net-curve-close").click()
+        q("#net-catalog").click()
+        q("#net-curves").fill("Проба;1;20\nПроба;4;15")
+        q("#net-editor [type=submit]").click()
+        expect(q("#net-list tbody tr")).to_have_count(1)
+        expect(q("#net-list tbody")).to_contain_text("Проба")
+        with page.expect_download() as downloaded:
+            q("#net-copy").click()
+        data=json.loads(downloaded.value.path().read_bytes())
+        assert data["medium"]=="water" and "Проба" in data["settings"]["catalog"]
+        page.once("dialog",lambda dialog:dialog.accept())
+        q("#net-file").set_input_files({"name":"water.json","mimeType":"application/json","buffer":json.dumps(data).encode()})
+        expect(q("#net-source")).to_have_text("Локальная копия")
+        expect(q("#net-stats strong").first).to_have_text("0,64")
+        with page.expect_download() as downloaded:
+            q("#net-report").click()
+        from zipfile import ZipFile
+        with ZipFile(downloaded.value.path()) as z:
+            assert "Проба" in z.read("xl/worksheets/sheet4.xml").decode()
+        q("#net-limit").fill("0")
+        expect(q("#net-status")).to_have_class("net-bad")
+        expect(q("#net-copy")).to_be_disabled()
+        q("#net-reset").click()
+        expect(q("#net-copy")).to_be_enabled()
+        visit("drain",w,h)
+        q("#net-axon").click()
+        expect(q("#net-axon")).to_have_attribute("aria-pressed","true")
+        if w>720:snap("drain")
+        q("#net-expand").click()
+        expect(q("#net-large")).to_be_visible()
+        assert q("#net-paper text").count()>6
+        if w>720:snap("drain-axon")
+        q("#net-plus").click()
+        expect(q("#net-minus")).to_be_enabled()
+        page.keyboard.press("Escape")
+        expect(q("#net-large")).to_be_hidden()
+        q("#net-mode").select_option("check")
+        expect(q("#net-list tbody")).to_contain_text("0")
+        q("[data-tab=issues]").click()
+        expect(q("#net-list")).to_contain_text("Нет уклона")
+        q("#net-mode").select_option("design")
+        expect(q("#net-list")).not_to_contain_text("Нет уклона")
+        q("#net-originZ").fill("-1,75")
+        expect(q("#net-stats strong").nth(1)).to_have_text("-1,75")
+        q("#net-mode").select_option("check")
+        expect(q("#net-originZ")).to_have_value("0")
+        q("#net-mode").select_option("design")
+        expect(q("#net-originZ")).to_have_value("-1,75")
+        q("#net-slope").fill("0,03")
+        expect(q("#net-copy")).to_be_enabled()
+        q("[data-tab=segments]").click()
+        expect(q("#net-list")).to_contain_text("0,03")
+    print("Water/drain: 339 and 1130, keyboard and validation, devices, catalog, slopes, views and files OK")
+    for language in ("en","ar","de"):
+        store.write("language",{"language":language})
+        for tool in ("water","drain"):
+            visit(tool,352,700)
+            expect(q("#net-capture")).not_to_have_text("Считать DWG")
+            expect(q("h1")).not_to_have_text("Водоснабжение" if tool=="water" else "Канализация")
+    store.write("language",{"language":"ru"})
+    print("Services: English, German and Arabic at 352 OK")
+    assert not problems, problems[:3]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out",type=Path)
-    parser.add_argument("--only",choices=["main","network"])
+    parser.add_argument("--only",choices=["main","network","services"])
     args = parser.parse_args()
     if args.out:
         args.out.mkdir(parents=True,exist_ok=True)
@@ -346,6 +458,8 @@ def main():
                         check(page,http.app.origin,args.out,http.app.storage)
                     if args.only in (None,"network"):
                         check_network(page,http.app.origin,args.out,http.app.storage)
+                    if args.only in (None,"services"):
+                        check_services(page,http.app.origin,args.out,http.app.storage)
                 finally:
                     browser.close()
         finally:

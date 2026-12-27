@@ -83,6 +83,16 @@ class VentVisibilityTests(unittest.TestCase):
         for path in ["/vent-axon.js", "/vent-axon.css", "/utility?tool=axon", "/utility?tool=network"]:
             self.assertEqual(self.request(path)[0], 200, path)
         self.assertIn("network.js", self.request("/utility?tool=network")[1])
+        for tool in ("water","drain"):
+            self.assertIn("services.js",self.request("/utility?tool="+tool)[1])
+            self.assertIn("duct:"+tool,server.favorite_keys())
+            status,raw=self.request("/api/network/open",dict(origin="example",medium=tool))
+            self.assertEqual(status,200)
+            data=json.loads(raw)
+            self.assertEqual(data["result"]["medium"],tool)
+            self.assertFalse(data["bound"])
+        for filename in ("/services.css","/services.js"):
+            self.assertEqual(self.request(filename)[0],200)
         with patch.object(server, "open_window") as launch:
             self.assertEqual(self.request("/api/window/utility", {"tool":"axon"})[0], 200)
             launch.assert_called_once()

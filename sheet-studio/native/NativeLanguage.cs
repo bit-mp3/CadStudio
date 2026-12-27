@@ -92,6 +92,12 @@ namespace CadStudio
         // Entries follow Languages above. The source string is also the fallback.
         private static readonly Dictionary<string, string[]> Messages = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
+            { "Канализация", new[] { "Drainage", "Entwässerung", "Saneamiento",
+                "Évacuation", "Esgoto", "排水", "जल निकासी",
+                "الصرف", "নিষ্কাশন", "نکاسی" } },
+            { "Водоснабжение", new[] { "Water supply", "Wasserversorgung", "Suministro de agua",
+                "Alimentation en eau", "Abastecimento de água", "给水", "जल आपूर्ति",
+                "إمدادات المياه", "জল সরবরাহ", "پانی کی فراہمی" } },
             { "Аэродинамика и спецификация", new[] { "Duct losses and quantities", "Druckverlust und Stückliste", "Pérdidas y cantidades",
                 "Pertes de charge et quantités", "Perdas e quantitativos", "风管阻力和材料表", "वायु दाब हानि और सामग्री सूची",
                 "فقد الضغط والكميات", "বায়ুচাপের ক্ষতি ও উপকরণ", "ہوا کا دباؤ اور فہرست" } },

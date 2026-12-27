@@ -35,7 +35,7 @@ internal static class CheckNative
     {
         string folder = year == 2027 ? contents : Path.Combine(contents, year.ToString());
         var dll = Assembly.LoadFrom(Path.Combine(folder, "CadStudio.Palette.dll"));
-        Require(dll.GetName().Version!.ToString(3) == "2.1.0", "Unexpected plugin version");
+        Require(dll.GetName().Version!.ToString(3) == "2.2.0", "Unexpected plugin version");
         string api = new[] { "20.0", "20.1", "21.0", "22.0", "23.0", "23.1", "24.0", "24.1",
                              "24.2", "24.3", "25.0", "25.1", "26.0" }[year - 2015];
         foreach (var name in new[] { "AcMgd", "AcDbMgd", "AcCoreMgd" })
@@ -174,11 +174,11 @@ internal static class CheckNative
 #endif
             return (bool)check.Invoke(null, new[] { root, packaged })!;
         }
-        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"2.1.0\",\"ownerPid\":";
+        const string prefix = "{\"app\":\"sheet-studio\",\"version\":\"2.2.0\",\"ownerPid\":";
         const string basic = "{\"app\":\"sheet-studio\"}";
         string current = prefix + pid + "}";
         Require(Verify(current) && !Verify("{}") && Verify(basic, false), "Editor compatibility check");
-        foreach (var bad in new[] { basic, current.Replace("2.1.0", "1.7.0"), current.Replace("ownerPid", "other"),
+        foreach (var bad in new[] { basic, current.Replace("2.2.0", "1.7.0"), current.Replace("ownerPid", "other"),
                                     prefix + "1}", prefix + "null}", prefix + "\"" + pid + "\"}" })
         {
             try
@@ -211,7 +211,7 @@ internal static class CheckNative
         const string origin = "http://127.0.0.1:8766/";
         Require(Route("") == origin + "?compact=1&host=1&utilityHost=1", "Invalid palette URL");
         panel.GetField("_dialog", Instance)!.SetValue(view, true);
-        foreach (var key in new[] { "room", "check", "balance", "size", "route", "node", "label", "frames", "stamp", "book", "release", "axon", "network" })
+        foreach (var key in new[] { "room", "check", "balance", "size", "route", "node", "label", "frames", "stamp", "book", "release", "axon", "network", "water", "drain" })
         {
             const string app = "?compact=1&host=1&dialog=1&view=";
             var expected = key switch
